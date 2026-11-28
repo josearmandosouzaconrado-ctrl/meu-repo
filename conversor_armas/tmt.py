@@ -108,6 +108,7 @@ class Arr(list):
 
 
 THIS = object()
+FLIP_ANGLES = False  # Flan/TMT doMirror does not touch rotation angles
 
 
 def extract(jc, J=None):
@@ -118,6 +119,7 @@ def extract(jc, J=None):
     if not ctor:
         return {}, (64, 64)
     stack = []
+    local = {}
     for ins in ctor[0].code:
         op = ins.op
         c = ins.const()
@@ -127,8 +129,9 @@ def extract(jc, J=None):
         try:
             if op == "aload_0":
                 stack.append(THIS)
-            elif op in ("aload", "aload_1", "aload_2", "aload_3", "iload_1", "iload_2", "fload_1"):
-                stack.append(None)
+            elif op[1:5] == "load" and op[0] in "aifdl":
+                n = int(op.split("_")[1]) if "_" in op else int(ins.arg.split()[0])
+                stack.append(local.get(n))
             elif op == "anewarray":
                 n = stack.pop()
                 stack.append(Arr([None] * (n if isinstance(n, int) else 0)))
@@ -249,12 +252,13 @@ def extract(jc, J=None):
                                     p.mirror[1] = not p.mirror[1]
                                     p.mirror[2] = not p.mirror[2]
                                     p.rp = [p.rp[0], -p.rp[1], -p.rp[2]]
-                                    p.rot = [p.rot[0], -p.rot[1], -p.rot[2]]
+                                    if FLIP_ANGLES:
+                                        p.rot = [p.rot[0], -p.rot[1], -p.rot[2]]
                 if desc_returns_value(desc):
                     stack.append(ret)
-            elif op.startswith("astore") or op.startswith("istore") or op.startswith("fstore"):
-                if stack:
-                    stack.pop()
+            elif op[1:6] == "store" and op[0] in "aifdl":
+                n = int(op.split("_")[1]) if "_" in op else int(ins.arg.split()[0])
+                local[n] = stack.pop() if stack else None
             elif op.startswith("if") or op == "goto":
                 # unexpected control flow; ignore
                 pass

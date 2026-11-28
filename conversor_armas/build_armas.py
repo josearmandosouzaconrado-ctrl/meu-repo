@@ -26,7 +26,7 @@ import tmt  # noqa: E402
 KHAN, FLAN, FLAN_DIS, OUT = sys.argv[1:5]
 BP = os.path.join(OUT, "Armas_WW2_BP")
 RP = os.path.join(OUT, "Armas_WW2_RP")
-VERSION = [1, 0, 0]
+VERSION = [1, 1, 0]
 MIN_ENGINE = [1, 21, 90]
 report = {}
 
@@ -94,15 +94,19 @@ anims = {}
 
 
 def hold_animation(aid, tp_scale, fp_scale):
-    # gun models point to -Z with the grip at the bone origin.
-    anims[aid] = {"loop": True, "bones": {
-        "gun": {
-            "position": ["c.is_first_person ? -3 : 0", "c.is_first_person ? -4 : 0.5", "c.is_first_person ? -1 : -1.5"],
-            "rotation": ["c.is_first_person ? 152 : 4", "c.is_first_person ? -9 : 0", "c.is_first_person ? 25 : 0"],
-            "scale": f"c.is_first_person ? {fp_scale} : {tp_scale}",
-        },
-        "gun_fp_fix": {"rotation": ["c.is_first_person ? -90 : 0", 0, 0]},
-    }}
+    # Gun models point to -Z with the grip at the bone origin.
+    # Third person: bound to the hand (rightitem), barrel forward.
+    # First person: bound to the body, which follows the camera; first-person space is turned 180 degrees
+    # (forward = +Z, right = +X, as the vanilla first-person arm offsets show), so the gun is turned around.
+    anims[aid + ".tp"] = {"loop": True, "bones": {"gun": {
+        "position": [0, 0, -1], "rotation": [0, 0, 0], "scale": [tp_scale, tp_scale, tp_scale]}}}
+    anims[aid + ".fp"] = {"loop": True, "bones": {"gun": {
+        "position": FP_POS, "rotation": FP_ROT, "scale": [fp_scale, fp_scale, fp_scale]}}}
+
+
+FP_POS = [4.5, -3.5, 7.0]
+FP_ROT = [0, 180, 0]
+BIND = "c.is_first_person ? 'body' : q.item_slot_to_bone_name(c.item_slot)"
 
 
 def attachable(item_id, geo_id, tex, anim_id):
@@ -111,8 +115,8 @@ def attachable(item_id, geo_id, tex, anim_id):
         "materials": {"default": "entity_alphatest", "enchanted": "entity_alphatest_glint"},
         "textures": {"default": tex, "enchanted": "textures/misc/enchanted_item_glint"},
         "geometry": {"default": geo_id},
-        "animations": {"hold": anim_id},
-        "scripts": {"animate": ["hold"]},
+        "animations": {"hold_tp": anim_id + ".tp", "hold_fp": anim_id + ".fp"},
+        "scripts": {"animate": [{"hold_fp": "c.is_first_person"}, {"hold_tp": "!c.is_first_person"}]},
         "render_controllers": ["controller.render.item_default"]}}})
 
 
@@ -199,12 +203,17 @@ def tacz_geometry(path, ident):
         if not nb.get("parent") or nb["parent"] not in by or dropped(by[nb["parent"]]):
             nb["parent"] = "gun_fp_fix"
         keep.append(nb)
-    out = [{"name": "gun", "binding": "q.item_slot_to_bone_name(c.item_slot)", "pivot": [0, 0, 0]},
+    out = [{"name": "gun", "binding": BIND, "pivot": [0, 0, 0]},
            {"name": "gun_fp_fix", "parent": "gun", "pivot": [0, 0, 0]}] + keep
     # size for scaling
     zs = [c["origin"][2] for b in keep for c in b.get("cubes", [])] + [c["origin"][2] + c["size"][2] for b in keep for c in b.get("cubes", [])]
     length = (max(zs) - min(zs)) if zs else 30
-    return {"format_version": "1.21.0", "minecraft:geometry": [{"description": {
+    for b in keep:
+        for c in b.get("cubes", []):
+            if isinstance(c.get("uv"), dict):
+                for fv in c["uv"].values():
+                    fv.pop("uv_rotation", None)
+    return {"format_version": "1.16.0", "minecraft:geometry": [{"description": {
         "identifier": ident, "texture_width": g["description"].get("texture_width", 64),
         "texture_height": g["description"].get("texture_height", 64),
         "visible_bounds_width": 4, "visible_bounds_height": 4, "visible_bounds_offset": [0, 0.5, 0]}, "bones": out}]}, length
@@ -535,7 +544,7 @@ for f in sorted(glob.glob(os.path.join(FLAN, "guns", "*.txt"))):
         wj(os.path.join(RP, "models", "entity", "flansww2", safe(sn) + ".geo.json"), {"format_version": "1.16.0", "minecraft:geometry": [{
             "description": {"identifier": geo_id, "texture_width": skin[1][0], "texture_height": skin[1][1],
                             "visible_bounds_width": 4, "visible_bounds_height": 4, "visible_bounds_offset": [0, 0.5, 0]},
-            "bones": [{"name": "gun", "binding": "q.item_slot_to_bone_name(c.item_slot)", "pivot": [0, 0, 0]},
+            "bones": [{"name": "gun", "binding": BIND, "pivot": [0, 0, 0]},
                       {"name": "gun_fp_fix", "parent": "gun", "pivot": [0, 0, 0]}, bone]}]})
         mn, mx = bounds(q, xf)
         length = max(mx[2] - mn[2], 1)
@@ -705,7 +714,10 @@ for kind, folder in (("vehicle", "vehicles"), ("plane", "planes")):
                             "visible_bounds_width": round(vw, 1), "visible_bounds_height": round(vh, 1),
                             "visible_bounds_offset": [0, round(vh / 2, 1), 0]}, "bones": bones}]})
         # ground offset: lowest point at y=0
-        ground = -mn[1] / 16
+        # ground = bottom of tracks / wheels (ignores small parts hanging below)
+        gq = quads_of(parts, [k for k in parts if "Track" in k or "Wheel" in k]) or allq
+        ys = sorted(xf(p)[1] for q in gq for p in q[0])
+        ground = -(ys[max(0, len(ys) // 50)] if ys else mn[1]) / 16
         an_id = f"animation.flansww2.{safe(sn)}.pose"
         anims[an_id] = {"loop": True, "bones": {"root": {"position": [0, r4(ground * 16), 0],
                                                          "rotation": ["-q.property('flansww2:pitch')", 0, "q.property('flansww2:roll')"]},
