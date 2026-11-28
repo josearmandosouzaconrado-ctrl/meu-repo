@@ -1,0 +1,42 @@
+{
+  "summary": {
+    "entities": 88,
+    "projectiles": 12,
+    "items": 29,
+    "blocks": 81,
+    "spawn_markers": 62,
+    "structures": 121,
+    "worldgen_features": 43,
+    "sounds": 60,
+    "entity_actions": 31,
+    "block_actions": 16,
+    "item_actions": 1,
+    "guns": 12
+  },
+  "notes": {
+    "block_scaled_to_fit": [
+      "axis_fil_ecab x0.72",
+      "block_prisoner x0.72",
+      "blockprisoner_dead x0.62",
+      "commander_block x0.72",
+      "green_flag x0.72",
+      "i_vbag x0.72",
+      "larg_enaz_radio x0.72",
+      "nazi_bunke_rflagno_trigger x0.72",
+      "rada_rboss_block x0.72",
+      "radar_base x0.62",
+      "red_fla_gmissions x0.72",
+      "redflag x0.72",
+      "roadblock x0.73",
+      "roadblock_22 x0.62",
+      "roadblock_33 x0.62",
+      "supply_officer x0.72",
+      "tent_doo_rright x0.72",
+      "tent_doorleft x0.72",
+      "town_flag x0.72"
+    ],
+    "structure_unmapped_blocks": [
+      "cbs_ww2:towerside_1 x1"
+    ]
+  }
+}
