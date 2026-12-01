@@ -1,0 +1,6 @@
+.tools/
+build/
+app/assets/
+app/build/
+app/dist/
+porto-palmeira.apk

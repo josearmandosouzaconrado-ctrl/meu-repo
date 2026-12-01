@@ -32,6 +32,9 @@ Abra http://localhost:8080 e clique para jogar. Three.js está incluído em `ven
   na prancheta (pedras, areia ou terra + destino); a escavadeira vai até o caminhão e carrega (a caçamba enche);
   o caminhão segue pelas ruas (respeitando semáforos e outros carros) até a OBRA CENTRO ou a OBRA ILHA, levanta a
   caçamba e despeja, formando um monte. Depois volta para buscar outro pedido. Dá para roubar um caminhão (E).
+- **Lanchonete COROA BURGER** e **loja GALERIA PORTO** com interior: dinheiro (R$), cardápio, catálogo de marcas
+  fictícias (VOLTA, ONDA, JAGUARA, URBANO 22, LAGO, TOPO); comprar e vestir camiseta, calça, tênis e boné (fica salvo)
+- Rodas dos carros girando e esterçando; escavadeira com lança, braço e concha articulados; material caindo na caçamba
 - Ilha maior: anel viário, quarteirões novos com torres e prédios em volta do distrito de Miami
 - Ponte (causeway) até a ilha com o distrito de Miami e anel viário na ilha
 - Subúrbios com casas estilo Miami: telhado de telha, garagem, entrada de carro, sebe, caixa de correio, piscinas
@@ -73,3 +76,8 @@ vendor/three/       Three.js r170 (licença MIT)
 ```
 
 Parâmetros de URL úteis para teste: `?t=0|1|2` (hora inicial), `?q=low` (qualidade baixa), `?play` (pula a tela inicial).
+
+## APK (Android)
+
+`android/` tem o app Android (uma tela com WebView que roda o jogo a partir dos arquivos do próprio APK).
+Para gerar: `android/build-apk.sh` (precisa de Java 17+ e internet para baixar Apktool e uber-apk-signer do GitHub).
