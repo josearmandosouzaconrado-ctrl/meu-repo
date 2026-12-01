@@ -23,7 +23,7 @@ if (isTouch) document.body.classList.add('touch');
 const params = new URLSearchParams(location.search);
 
 // ---------- Renderer ----------
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });   // MSAA na tela (barato em GPU de celular)
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true;
@@ -118,7 +118,7 @@ let cullT = 0;
 function distanceCull(dt) {
   cullT -= dt; if (cullT > 0) return; cullT = 0.4;
   const low = quality === 'low', p = camera.position;
-  for (const it of cullList) it.o.visible = !low || it.c.distanceTo(p) - it.r < (it.o.isInstancedMesh ? 260 : 340);
+  for (const it of cullList) it.o.visible = !low || it.c.distanceTo(p) - it.r < (it.o.isInstancedMesh ? 300 : 430);
 }
 
 // Distrito de Miami (modelo escaneado) numa ilha do outro lado da água
@@ -161,9 +161,9 @@ function updatePointLights(dt, focus) {
 // ---------- Hora do dia ----------
 const PRESETS = [
   { name: 'Pôr do sol', time: '18:42', elev: 9, azim: -122, light: null, sun: '#ffab70', sunI: 3.2, hemiSky: '#ffd2b4', hemiGround: '#5a4434', hemiI: 0.7,
-    exposure: 0.55, turbidity: 6, rayleigh: 2.6, mie: 0.006, mieG: 0.88, fog: '#d29a8a', fogD: 0.0009, env: 0.8, L: 0.42, bloom: 0.32, thr: 1.1, cloud: '#ffb79e', stars: 0, night: 0 },
+    exposure: 0.55, turbidity: 6, rayleigh: 2.6, mie: 0.006, mieG: 0.88, fog: '#d29a8a', fogD: 0.0007, env: 0.8, L: 0.42, bloom: 0.32, thr: 1.1, cloud: '#ffb79e', stars: 0, night: 0 },
   { name: 'Dia', time: '13:05', elev: 50, azim: -150, light: null, sun: '#fff1dc', sunI: 2.7, hemiSky: '#bcd6ff', hemiGround: '#6b5d48', hemiI: 0.7,
-    exposure: 0.42, turbidity: 3.5, rayleigh: 2.0, mie: 0.004, mieG: 0.8, fog: '#a9c3dc', fogD: 0.0008, env: 1.0, L: 0, bloom: 0.18, thr: 1.6, cloud: '#ffffff', stars: 0, night: 0 },
+    exposure: 0.44, turbidity: 2.4, rayleigh: 1.3, mie: 0.003, mieG: 0.8, fog: '#b3cce3', fogD: 0.0006, env: 1.0, L: 0, bloom: 0.18, thr: 1.6, cloud: '#ffffff', stars: 0, night: 0 },
   { name: 'Noite', time: '23:20', elev: -6, azim: -122, light: { elev: 40, azim: 40 }, sun: '#8aa4ff', sunI: 0.45, hemiSky: '#3a4f88', hemiGround: '#1a1512', hemiI: 0.75,
     exposure: 0.85, turbidity: 1.5, rayleigh: 0.6, mie: 0.002, mieG: 0.7, fog: '#121a2e', fogD: 0.0012, env: 0.35, L: 1, bloom: 0.55, thr: 0.95, cloud: '#2a3350', stars: 1, night: 1 },
 ];
@@ -202,7 +202,7 @@ function applyTime(dt) {
   }
   sun.color.copy(cur.sun); sun.intensity = cur.sunI;
   hemi.color.copy(cur.hemiSky); hemi.groundColor.copy(cur.hemiGround); hemi.intensity = cur.hemiI;
-  scene.fog.color.copy(cur.fog); scene.fog.density = cur.fogD * (quality === 'low' ? 2.6 : 1);
+  scene.fog.color.copy(cur.fog); scene.fog.density = cur.fogD * (quality === 'low' ? 1.7 : 1);
   renderer.toneMappingExposure = cur.exposure;
   scene.environmentIntensity = cur.env;
   stars.material.opacity = cur.stars;
@@ -227,7 +227,7 @@ function applyTime(dt) {
 // ---------- Pós-processamento ----------
 let composer, bloom;
 function setupComposer() {
-  const pr = quality === 'high' ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 1) * dynScale;
+  const pr = quality === 'high' ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 1.6) * dynScale;
   renderer.setPixelRatio(pr);
   renderer.setSize(innerWidth, innerHeight, false);
   renderer.shadowMap.type = quality === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
@@ -240,14 +240,18 @@ function setupComposer() {
   composer = new EffectComposer(renderer, rt);
   composer.setPixelRatio(pr); composer.setSize(innerWidth, innerHeight);
   composer.addPass(new RenderPass(scene, camera));
-  bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.5, 0.65, 0.9);
+  bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.4, 0.32, 0.95);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   composer.addPass(new ShaderPass({
-    uniforms: { tDiffuse: { value: null }, uSat: { value: 1.14 }, uVig: { value: 0.32 } },
+    uniforms: { tDiffuse: { value: null }, uSat: { value: 1.12 }, uVig: { value: 0.26 }, uTexel: { value: new THREE.Vector2(1 / (innerWidth * pr), 1 / (innerHeight * pr)) }, uSharp: { value: 0.35 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform sampler2D tDiffuse; uniform float uSat, uVig; varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tDiffuse; uniform float uSat, uVig, uSharp; uniform vec2 uTexel; varying vec2 vUv;
       void main(){ vec4 c = texture2D(tDiffuse, vUv);
+        // nitidez (unsharp mask leve, limitado para não criar halos)
+        vec3 nb = texture2D(tDiffuse, vUv + vec2(uTexel.x, 0.0)).rgb + texture2D(tDiffuse, vUv - vec2(uTexel.x, 0.0)).rgb
+                + texture2D(tDiffuse, vUv + vec2(0.0, uTexel.y)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, uTexel.y)).rgb;
+        c.rgb = clamp(c.rgb + clamp((c.rgb * 4.0 - nb) * uSharp, -0.08, 0.08), 0.0, 1.0);
         float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
         c.rgb = mix(vec3(l), c.rgb, uSat);
         c.rgb = (c.rgb - 0.5) * 1.05 + 0.5;
@@ -261,7 +265,8 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 
 // ---------- Jogador (boneco de teste) ----------
 const pick = (a, r = Math.random) => a[Math.floor(r() * a.length)];
-const hero = createHuman(ASSETS.manGeo, { hero: true, longPants: true, skin: '#d7a684', shirt: '#f4f4f1', pants: '#3a4f73', dark: '#231c18' });
+const HERO_LOOK = () => ({ skin: settings.skin || '#eac0a5', shirt: '#f4f4f1', pants: '#2c4a78', denim: 1, longPants: true, longSleeve: false, pattern: 0, shoes: '#f2f2f2', hair: '#2b1d14' });
+const hero = createHuman(ASSETS.manGeo, { hero: true, look: HERO_LOOK() });
 scene.add(hero.root);
 const shops = new Shops(scene, world, ASSETS, hero);
 if (LOW) hero.root.traverse((o) => { if (o.isMesh) o.castShadow = false; });
@@ -620,8 +625,8 @@ function frame() {
     if (dynAcc > 2) {
       const fps = dynN / dynAcc; dynAcc = 0; dynN = 0;
       const old = dynScale;
-      if (fps < 32) dynScale = Math.max(0.55, dynScale * 0.85); else if (fps > 52) dynScale = Math.min(1, dynScale * 1.1);
-      if (Math.abs(old - dynScale) > 0.01) renderer.setPixelRatio(Math.min(devicePixelRatio, 1) * dynScale);
+      if (fps < 30) dynScale = Math.max(0.7, dynScale * 0.9); else if (fps > 50) dynScale = Math.min(1, dynScale * 1.08);
+      if (Math.abs(old - dynScale) > 0.01) renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6) * dynScale);
     }
   }
   input.endFrame();
@@ -647,8 +652,9 @@ function showMenu() {
 menuShownAt = performance.now();
 window.__menu.handlers.play = begin;
 window.__menu.ready = true;
-setHeroFactory(() => createHuman(ASSETS.manGeo, { hero: true }));
+setHeroFactory(() => { const h = createHuman(ASSETS.manGeo, { hero: true, look: HERO_LOOK() }); return h; });
 onSettings((st) => {
+  if (st.skin) hero.setOutfit({ skin: st.skin });
   $('fps').style.display = st.showFps ? '' : 'none';
   $('minimapWrap').style.display = st.minimap ? '' : 'none';
   const want = params.get('q') || (st.quality === 'auto' ? (isTouch ? 'low' : 'high') : st.quality);

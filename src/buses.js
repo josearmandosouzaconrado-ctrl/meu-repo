@@ -1,8 +1,8 @@
 // Ônibus intermunicipais: rodoviária de Porto Palmeira ⇄ Serra Azul (norte) e Vale Dourado (sul) pela rodovia.
 import * as THREE from 'three';
-import { HW, FAR_CITIES, LANE, N, roadLine } from './city.js';
+import { HW, FAR_CITIES, LANE, N, roadLine, heightAt } from './city.js';
 import { followPath, makePath, labelSprite } from './works.js';
-import { createHuman } from './human.js';
+import { createHuman, createDriver } from './human.js';
 
 const V2 = (x, z) => ({ x, z });
 const CITY_N = HW.x + LANE, CITY_S = HW.x - LANE;                 // faixas da rua x = HW.x (norte / sul)
@@ -51,6 +51,7 @@ export class Buses {
     this.R = routes();
     this.list = [];
     this.respawn = [];
+    this.walkers = [];
     this.spawn('north', 12);
     this.spawn('south', 30);
   }
@@ -61,17 +62,72 @@ export class Buses {
     car.mission = true; car.speed = 0; car.heading = 0;   // estacionado virado para +z (sul)
     this.vehicles.setDriver(car, true);
     const label = labelSprite(); label.position.set(0, car.T.H + 1.8, 0); car.group.add(label);
-    // passageiros esperando na plataforma
-    const pax = [];
-    for (let i = 0; i < 3; i++) {
-      const h = createHuman(this.assets.manGeoLo, { female: i === 1 });
-      h.root.position.set(r.bay.x - 3.4, 0.15, r.bay.z - 4 + i * 3.2); h.root.rotation.y = Math.PI / 2;
-      this.scene.add(h.root); pax.push(h);
-    }
-    const bus = { key, r, car, label, pax, state: 'board', t: BOARD_TIME - wait, path: null, wait: 0, onArrive: null };
+    // poltronas: duas colunas ao longo do ônibus, na altura do banco do motorista
+    const seats = [], T = car.T, sy = car.seat.position.y - 0.33, sc = car.seat.userData.scale * 0.95;
+    for (let z = T.L / 2 - 3.0; z > -T.L / 2 + 1.6; z -= 1.0) for (const x of [-0.55, 0.55]) seats.push({ x, y: sy, z, taken: null });
+    const bus = { key, r, car, label, pax: [], seats, sc, state: 'board', t: BOARD_TIME - wait, path: null, wait: 0, onArrive: null };
+    this.spawnWaiting(bus, r.bay.x - 3.4, r.bay.z, Math.PI / 2, 5);
     this.vehicles.place(car);
     this.list.push(bus);
     return bus;
+  }
+
+  // ---- passageiros ----
+  spawnWaiting(b, x, z, ry, n) {
+    for (let i = 0; i < n; i++) {
+      const h = createHuman(this.assets.manGeoLo, { female: Math.random() < 0.5 });
+      h.root.position.set(x + (Math.random() - 0.5) * 1.2, heightAt(x, z) + 0, z - 5 + i * 2.4); h.root.rotation.y = ry;
+      this.scene.add(h.root); b.pax.push({ h, state: 'wait' });
+    }
+  }
+  doorWorld(b) {   // porta dianteira, lado direito (-x local)
+    const c = b.car, lx = -(c.T.W / 2 + 0.7), lz = c.T.L / 2 - 1.6, cs = Math.cos(c.heading), sn = Math.sin(c.heading);
+    return { x: c.x + lx * cs + lz * sn, z: c.z - lx * sn + lz * cs };
+  }
+  seatPassenger(b) {
+    const s = b.seats.find((q) => !q.taken); if (!s) return;
+    const d = createDriver({ scale: b.sc }); d.position.set(s.x, s.y, s.z);
+    b.car.chassis.add(d); s.taken = d;
+  }
+  unseatAll(b) {   // todos descem: cada um sai pela porta e vai embora andando
+    const door = this.doorWorld(b); let k = 0;
+    for (const s of b.seats) if (s.taken) {
+      s.taken.removeFromParent(); s.taken = null;
+      const h = createHuman(this.assets.manGeoLo, {});
+      h.root.position.set(door.x, heightAt(door.x, door.z), door.z); this.scene.add(h.root);
+      const a = Math.random() * 6.28, dist = 14 + Math.random() * 10;
+      this.walkers.push({ h, from: { ...door }, to: { x: door.x + Math.cos(a) * dist, z: door.z + Math.sin(a) * dist }, t: -k * 0.8, dur: dist / 1.3, remove: true });
+      k++;
+    }
+  }
+  updatePax(b, dt, boarding) {
+    const door = this.doorWorld(b);
+    let walkingNow = b.pax.some((p) => p.state === 'walk');
+    for (const p of b.pax) {
+      const r = p.h.root;
+      if (p.state === 'wait') {
+        p.h.animate(dt, { speed: 0 });
+        if (boarding && !walkingNow) { p.state = 'walk'; walkingNow = true; p.from = { x: r.position.x, z: r.position.z }; }
+      } else if (p.state === 'walk') {
+        const dx = door.x - r.position.x, dz = door.z - r.position.z, d = Math.hypot(dx, dz);
+        if (d < 0.35) { p.state = 'in'; r.removeFromParent(); this.seatPassenger(b); continue; }
+        const v = Math.min(d, 1.4 * dt);
+        r.position.x += dx / d * v; r.position.z += dz / d * v; r.position.y = heightAt(r.position.x, r.position.z);
+        r.rotation.y = Math.atan2(dx, dz); p.h.animate(dt, { speed: 1.4 });
+      }
+    }
+    b.pax = b.pax.filter((p) => p.state !== 'in');
+  }
+  updateWalkers(dt) {
+    for (const w of this.walkers) {
+      w.t += dt; if (w.t < 0) { w.h.root.visible = false; continue; }
+      w.h.root.visible = true;
+      const k = Math.min(1, w.t / w.dur), x = w.from.x + (w.to.x - w.from.x) * k, z = w.from.z + (w.to.z - w.from.z) * k;
+      w.h.root.position.set(x, heightAt(x, z), z); w.h.root.rotation.y = Math.atan2(w.to.x - w.from.x, w.to.z - w.from.z);
+      w.h.animate(dt, { speed: k < 1 ? 1.3 : 0 });
+      if (k >= 1) { w.done = true; w.h.root.removeFromParent(); }
+    }
+    this.walkers = this.walkers.filter((w) => !w.done);
   }
 
   setLabel(b, title, sub) { if (b._lt !== title + sub) { b._lt = title + sub; b.label.userData.draw(title, sub, b.r.color); } }
@@ -83,7 +139,7 @@ export class Buses {
       const car = b.car; b.t += dt;
       if (ctx.driven === car) {   // jogador pegou o ônibus: outro sai da rodoviária depois
         car.mission = false; b.dead = true; b.label.visible = false; this.vehicles.setDriver(car, false, true);
-        b.pax.forEach((p) => p.root.removeFromParent());
+        b.pax.forEach((p) => p.h.root.removeFromParent()); b.seats.forEach((s) => s.taken && s.taken.removeFromParent());
         this.respawn.push({ key: b.key, t: 30 });
         continue;
       }
@@ -92,11 +148,13 @@ export class Buses {
         case 'board': {
           const left = Math.max(0, BOARD_TIME - b.t);
           this.setLabel(b, `→ ${name}`, left > 0 ? `embarque · partida em ${Math.ceil(left)} s` : 'partindo…');
-          b.pax.forEach((p) => { p.root.visible = true; p.animate(dt, { speed: 0 }); });
-          if (left <= 0) {
-            b.pax.forEach((p) => { p.root.visible = false; });
+          this.updatePax(b, dt, left < 22);
+          if (left <= 0 && b.pax.length === 0) {
             b.path = makePath([b.r.go.pts], b.r.go.stops); b.state = 'go';
-            b.onArrive = () => { b.state = 'far'; b.t = 0; };
+            b.onArrive = () => {
+              b.state = 'far'; b.t = 0; this.unseatAll(b);
+              const c = b.r.city; this.spawnWaiting(b, c.stop.x + Math.sign(c.stop.x - HW.x) * 3.1, c.stop.z, c.dir < 0 ? -Math.PI / 2 : Math.PI / 2, 2 + ((Math.random() * 3) | 0));
+            };
           }
           break;
         }
@@ -108,15 +166,17 @@ export class Buses {
         case 'far': {
           const left = Math.max(0, FAR_WAIT - b.t);
           this.setLabel(b, `Chegou em ${name}`, `volta para Porto Palmeira em ${Math.ceil(left)} s`);
-          if (left <= 0) {
+          this.updatePax(b, dt, b.t > 3);
+          if (left <= 0 && b.pax.length === 0) {
             b.path = makePath([b.r.back.pts], b.r.back.stops); b.state = 'back';
-            b.onArrive = () => { b.state = 'board'; b.t = 0; car.heading = 0; };
+            b.onArrive = () => { b.state = 'board'; b.t = 0; car.heading = 0; this.unseatAll(b); this.spawnWaiting(b, b.r.bay.x - 3.4, b.r.bay.z, Math.PI / 2, 3 + ((Math.random() * 3) | 0)); };
           }
           break;
         }
       }
       b.label.visible = (car.x - ctx.cam.x) ** 2 + (car.z - ctx.cam.z) ** 2 < 160 * 160;
     }
+    this.updateWalkers(dt);
     this.list = this.list.filter((b) => !b.dead);
     for (const r of this.respawn) r.t -= dt;
     for (const r of this.respawn.filter((q) => q.t <= 0)) this.spawn(r.key, BOARD_TIME);

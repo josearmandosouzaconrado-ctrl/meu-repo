@@ -224,6 +224,7 @@ function bustGeometry(R, cutFromFeet) {
   }
   const bg = new THREE.BufferGeometry();
   for (const k of Object.keys(g.attributes)) bg.setAttribute(k, g.attributes[k]);   // mesmos atributos (compartilhados)
+  buildSkin(R); bg.setAttribute('zone', R.zoneAttr);
   bg.setIndex(keep);
   bg.computeBoundingSphere();
   R.busts[cutFromFeet] = bg;
@@ -234,7 +235,7 @@ export const BUST_HEIGHT = 1.904 - BUST_CUT;
 export function createDriver({ hero = false, scale = 0.85 } = {}) {
   const R = hero ? RAW : RAW_NPC;
   const g = new THREE.Group();
-  const m = new THREE.Mesh(bustGeometry(R, BUST_CUT), R.mesh.material);
+  const m = new THREE.Mesh(bustGeometry(R, BUST_CUT), paintMaterial2(randomLook()));
   m.position.y = -(R.box.min.y + BUST_CUT);
   m.castShadow = false; m.receiveShadow = true;
   const holder = new THREE.Group(); holder.scale.setScalar(scale); holder.add(m); g.add(holder);
@@ -279,7 +280,7 @@ function buildSkin(R) {
   if (R.skin) return R.skin;
   const g = R.mesh.geometry, P = g.attributes.position, n = P.count, y0 = R.box.min.y, k = R.height / 1.903;
   const bi = (nm) => BONE_NAMES.indexOf(nm) + 1;   // 0 = raiz
-  const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+  const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), zone = new Float32Array(n);
   const tB = [1.00, 1.17, 1.55, 1.65], tW = [0.06, 0.07, 0.04, 0.03], tN = ['hips', 'spine', 'chest', 'neck', 'head'];
   const sh = JOINTS.upper, el = JOINTS.fore, wr = JOINTS.hand;
   const ux0 = wr[0] - sh[0], uy0 = wr[1] - sh[1], ul = Math.hypot(ux0, uy0), ux = ux0 / ul, uy = uy0 / ul;
@@ -299,6 +300,18 @@ function buildSkin(R) {
     // ---- perna ----
     let legW = (1 - sst(0.80, 0.97, y)) * sst(0.0, 0.045, ax);
     if (ax > 0.32) legW = 0;
+    // ---- zona de roupa/pele (para a pintura) ----
+    let zn = 0;
+    if (armW > 0.5) zn = t < tE * 0.42 ? 3 : t < tE + 0.02 ? 4 : t < tWr - 0.02 ? 10 : 0;   // manga curta / braço / antebraço / mão
+    else if (legW > 0.5 || (y < 0.97 && ax > 0.02 && y > 0.105)) zn = y < 0.105 ? 8 : y < 0.55 ? 7 : 6;
+    else if (y < 0.03) zn = 9;
+    else if (y < 0.105) zn = 8;
+    else if (y < 0.965) zn = 6;
+    else if (y < 1.0) zn = 5;
+    else if (y < 1.47 || (y < 1.66 && Math.hypot(x, z + 0.015) > 0.093 + Math.max(0, 1.575 - y) * 0.75)) zn = 2;   // camiseta: gola acompanha o pescoço
+    else if (y > 1.80 || (y > 1.66 && z < -0.045) || (y > 1.74 && z < 0.02 && ax > 0.075)) zn = 1;
+    if (zn === 8 && y < 0.03) zn = 9;
+    zone[i] = zn;
     let limb = null, limbW = 0;
     if (armW > legW && armW > 0.001) {
       limbW = armW;
@@ -320,13 +333,15 @@ function buildSkin(R) {
   if (g.index) geo.setIndex(g.index);
   geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
   geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+  geo.setAttribute('zone', new THREE.BufferAttribute(zone, 1));
+  R.zoneAttr = geo.attributes.zone;
   geo.boundingBox = g.boundingBox; geo.boundingSphere = g.boundingSphere;
   if (!geo.boundingSphere) geo.computeBoundingSphere();
   R.skin = { geo, k };
   return R.skin;
 }
 
-function createSkinnedHuman({ height = 1.86, hero = false } = {}) {
+function createSkinnedHuman({ height = 1.86, hero = false, look = null } = {}) {
   const R = hero ? RAW : RAW_NPC;
   const { geo, k } = buildSkin(R);
   const y0 = R.box.min.y;
@@ -346,7 +361,8 @@ function createSkinnedHuman({ height = 1.86, hero = false } = {}) {
     legs.push({ thigh, shin, foot, side: sd }); arms.push({ upper, fore, wrist: hand, side: sd });
   }
   for (const nm of BONE_NAMES) bones.push(byName[nm]);
-  const mesh = new THREE.SkinnedMesh(geo, R.mesh.material);
+  const lk = { ...randomLook(), ...(look || {}) };
+  const mesh = new THREE.SkinnedMesh(geo, paintMaterial2(lk));
   mesh.castShadow = hero; mesh.receiveShadow = true; mesh.frustumCulled = !hero;
   mesh.add(rootBone);
   mesh.updateMatrixWorld(true);
@@ -359,13 +375,123 @@ function createSkinnedHuman({ height = 1.86, hero = false } = {}) {
   // braço aberto ~37° na A-pose: abaixa só 0,38 rad (o resto fica natural, sem esmagar o ombro)
   const animate = makeAnimator({ hips, spine, chest, head, legs, arms }, { hipBase: J('hips').y, armDown: 0.38, hs: 1, breatheScale: false });
   const bonesOut = Object.assign({}, byName, { 'hand-1': byName['hand-1'], head });
-  return { root, animate, height, bones: bonesOut, setOutfit() {}, raw: true };
+  // ---- roupa trocável (loja / personagem): cores, tipo de peça, boné e logo no peito ----
+  const U = mesh.material.userData.u;
+  let cap = null, logo = null;
+  function setOutfit(o = {}) {
+    for (const [k, u] of [['skin', 'uSkin'], ['shirt', 'uShirt'], ['pants', 'uPants'], ['shoes', 'uShoes'], ['hair', 'uHair']]) if (o[k]) U[u].value.set(o[k]);
+    if ('longPants' in o) U.uLongPants.value = o.longPants ? 1 : 0;
+    if ('longSleeve' in o) U.uLongSleeve.value = o.longSleeve ? 1 : 0;
+    if ('pattern' in o) U.uPattern.value = o.pattern;
+    if ('denim' in o) U.uDenim.value = o.denim ? 1 : 0;
+    if ('cap' in o) {
+      if (cap) { cap.removeFromParent(); cap = null; }
+      if (o.cap) {
+        cap = new THREE.Group();
+        const cm = new THREE.MeshStandardMaterial({ color: o.cap.color, roughness: 0.75 });
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), cm); dome.scale.set(0.112, 0.085, 0.122); cap.add(dome);
+        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.012, 20, 1, false, -Math.PI / 2, Math.PI), cm); brim.scale.set(1, 1, 1.2); brim.position.set(0, 0.004, 0.07); cap.add(brim);
+        if (o.cap.logo) { const lm = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.04), new THREE.MeshStandardMaterial({ map: o.cap.logo, transparent: true, alphaTest: 0.3, polygonOffset: true, polygonOffsetFactor: -2 })); lm.position.set(0, 0.048, 0.108); lm.rotation.x = -0.45; cap.add(lm); }
+        cap.traverse((q) => { if (q.isMesh) q.castShadow = true; });
+        cap.position.set(0, (1.835 - 1.655) * k, -0.01 * k);
+        head.add(cap);
+      }
+    }
+    if ('logo' in o) {
+      if (logo) { logo.removeFromParent(); logo = null; }
+      if (o.logo) {
+        logo = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.13), new THREE.MeshStandardMaterial({ map: o.logo, transparent: true, alphaTest: 0.25, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 }));
+        logo.position.set(0.07 * k, (1.38 - 1.26) * k, 0.118 * k); logo.rotation.x = -0.12;
+        byName.chest.add(logo);
+      }
+    }
+  }
+  return { root, animate, height, bones: bonesOut, setOutfit, look: lk, raw: true };
+}
+
+// ---------- Aparência: tons de pele, roupas e cabelo ----------
+export const SKIN_TONES2 = ['#f3d5c4', '#eac0a5', '#d9a07c', '#b97c56', '#8a5636', '#5b3622'];
+const SHIRT_COLS = ['#f4f4f1', '#1d1f24', '#c8202c', '#2f78c4', '#2bb3a8', '#f5a65b', '#6c4fb0', '#e8d36a', '#3f6b3a', '#ff7fb0', '#9aa3ad', '#0f2a4a'];
+const PANTS_COLS = [['#2c4a78', 1], ['#1f2f4d', 1], ['#5d7fa8', 1], ['#1d1e22', 0], ['#b49a6c', 0], ['#e8e2d2', 0], ['#4b5563', 0], ['#3b4f3a', 0]];
+const SHOE_COLS = ['#f2f2f2', '#16161a', '#7a4a2a', '#c8202c', '#2a6fd1', '#9aa3ad'];
+const HAIR_COLS = ['#16110e', '#2b1d14', '#4a3020', '#7a5232', '#b08a55', '#d8c08a', '#3a3a3a'];
+const pickR = (a) => a[Math.floor(Math.random() * a.length)];
+export function randomLook() {
+  const [pants, denim] = pickR(PANTS_COLS);
+  return { skin: pickR(SKIN_TONES2), shirt: pickR(SHIRT_COLS), pants, denim, longPants: Math.random() < 0.7, longSleeve: Math.random() < 0.25,
+    pattern: Math.random() < 0.7 ? 0 : Math.random() < 0.5 ? 1 : 2, shoes: pickR(SHOE_COLS), hair: pickR(HAIR_COLS) };
+}
+
+// Material com pintura por zona + tecido procedural (fixo no corpo: usa a posição de repouso)
+// O arquivo não tem normais: como o GLTFLoader faz para esse caso (padrão glTF), o sombreamento é facetado.
+function paintMaterial2(l) {
+  const m = new THREE.MeshPhysicalMaterial({ roughness: 0.6, metalness: 0, flatShading: true, sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color('#ffe6da') });
+  const u = {
+    uSkin: { value: new THREE.Color(l.skin) }, uShirt: { value: new THREE.Color(l.shirt) }, uPants: { value: new THREE.Color(l.pants) },
+    uShoes: { value: new THREE.Color(l.shoes) }, uHair: { value: new THREE.Color(l.hair) },
+    uLongPants: { value: l.longPants ? 1 : 0 }, uLongSleeve: { value: l.longSleeve ? 1 : 0 }, uPattern: { value: l.pattern || 0 }, uDenim: { value: l.denim ? 1 : 0 },
+  };
+  m.userData.u = u;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = 'attribute float zone;\nflat varying float vZone;\nvarying vec3 vRest;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vZone = zone; vRest = position;');
+    sh.fragmentShader = `uniform vec3 uSkin, uShirt, uPants, uShoes, uHair; uniform float uLongPants, uLongSleeve, uPattern, uDenim;
+      flat varying float vZone; varying vec3 vRest;
+      float hh(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+      float vn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mix(hh(i), hh(i + vec3(1,0,0)), f.x), mix(hh(i + vec3(0,1,0)), hh(i + vec3(1,1,0)), f.x), f.y),
+                   mix(mix(hh(i + vec3(0,0,1)), hh(i + vec3(1,0,1)), f.x), mix(hh(i + vec3(0,1,1)), hh(i + vec3(1,1,1)), f.x), f.y), f.z); }
+      float zRough = 0.55; float zSheen = 1.0;
+      ` + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        int zn = int(vZone + 0.5);
+        vec3 P = vRest;
+        bool shirt = zn == 2 || zn == 3 || (zn == 4 && uLongSleeve > 0.5) || (zn == 10 && uLongSleeve > 0.5);
+        bool pants = zn == 6 || (zn == 7 && uLongPants > 0.5);
+        vec3 col = uSkin;
+        if (zn == 1) {                                   // cabelo: fios
+          col = uHair * (0.75 + 0.45 * vn(vec3(P.x * 260.0, P.y * 40.0, P.z * 260.0)));
+          zRough = 0.45;
+        } else if (shirt) {                              // camiseta de algodão
+          float knit = 0.93 + 0.07 * sin(P.y * 2400.0) * sin(P.x * 1900.0 + P.z * 1900.0);
+          float folds = 0.94 + 0.06 * vn(P * vec3(18.0, 9.0, 18.0));
+          col = uShirt * knit * folds;
+          if (uPattern > 0.5 && uPattern < 1.5) col *= 0.82 + 0.18 * step(0.5, fract(P.y * 14.0));    // listras
+          if (uPattern > 1.5 && P.y > 0.58 && P.y < 0.6 && P.z > 0.0) col *= 0.7;                      // polo: botões/placa
+          float hem = smoothstep(0.012, 0.0, abs(P.y - 0.072)) + (zn == 3 && uLongSleeve < 0.5 ? smoothstep(0.08, 0.1, abs(P.x)) * 0.0 : 0.0);
+          col *= 1.0 - 0.18 * hem;                                                                       // barra
+          zRough = 0.92; zSheen = 0.3;
+        } else if (zn == 5) {                            // cinto de couro
+          col = vec3(0.16, 0.10, 0.06) * (0.9 + 0.2 * vn(P * 300.0)); zRough = 0.4;
+          if (abs(P.x) < 0.025 && P.z > 0.05) col = vec3(0.75, 0.7, 0.6);
+        } else if (pants) {                              // jeans (sarja diagonal) ou sarja lisa
+          float twill = sin((P.y * 1.0 + P.x * 0.7 + P.z * 0.7) * 1400.0);
+          float wear = vn(P * vec3(10.0, 22.0, 10.0));
+          col = uPants * (0.88 + 0.08 * twill * uDenim + 0.06 * twill * (1.0 - uDenim) * 0.3);
+          col = mix(col, col * 1.35 + 0.04, uDenim * smoothstep(0.55, 0.9, wear) * 0.5);            // desbotado
+          float seam = smoothstep(0.007, 0.0, abs(P.z + 0.045)) * step(0.13, abs(P.x));
+          col = mix(col, vec3(0.70, 0.55, 0.30), seam * uDenim * 0.35);                              // costura lateral
+          zRough = 0.88; zSheen = 0.25;
+        } else if (zn == 8) {                            // tênis
+          col = uShoes * (0.92 + 0.08 * vn(P * 200.0)); zRough = 0.5;
+        } else if (zn == 9) {                            // solado
+          col = vec3(0.92, 0.91, 0.88); zRough = 0.7;
+        } else {                                         // pele
+          col = uSkin * (0.96 + 0.06 * vn(P * 120.0));
+          zRough = 0.5;
+        }
+        diffuseColor.rgb = col;`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = zRough;');
+  };
+  m.customProgramCacheKey = () => 'humanPaint2';
+  return m;
 }
 
 const POSE_ONLY = typeof location !== 'undefined' && new URLSearchParams(location.search).has('pose');
 export function createHuman(srcGeo, opts = {}) {
+  if (!opts.look && opts.shirt) opts = { ...opts, look: { skin: opts.skin, shirt: opts.shirt, pants: opts.pants || opts.shirt, longPants: opts.longPants !== false, shoes: opts.shoes || '#1a1a1a', hair: opts.dark || '#2a2320', denim: 0, pattern: 0, longSleeve: false } };
   if (!RIG && RAW) return POSE_ONLY ? createRawHuman({ height: opts.female ? 1.72 : 1.86, hero: !!opts.hero })
-    : createSkinnedHuman({ height: opts.female ? 1.72 : 1.86, hero: !!opts.hero });
+    : createSkinnedHuman({ height: opts.female ? 1.72 : 1.86, hero: !!opts.hero, look: opts.look || null });
   return createRiggedHuman(srcGeo, opts);
 }
 

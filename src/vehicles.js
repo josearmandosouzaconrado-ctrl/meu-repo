@@ -245,7 +245,9 @@ export class Vehicles {
     if (isOut(car.x, car.z)) { car.x -= Math.sin(car.heading) * car.speed * dt * 1.5; car.z -= Math.cos(car.heading) * car.speed * dt * 1.5; hit = true; }
     if (hit && Math.abs(car.speed) > 2) car.speed *= 0.55;
     // inclinação (roll/pitch) para dar peso
-    car.roll += (-yawRate * car.speed * 0.012 - car.roll) * (1 - Math.exp(-6 * dt));
+    // rolagem da carroceria: pequena (máx. ~2,5°) e para FORA da curva, como um carro de verdade
+    const rollT = Math.max(-0.045, Math.min(0.045, yawRate * car.speed * 0.0035));
+    car.roll += (rollT - car.roll) * (1 - Math.exp(-5 * dt));
     car.pitch += ((fwd > 0 ? -0.012 : fwd < 0 ? 0.02 : 0) * Math.min(1, Math.abs(car.speed) / 5) - car.pitch) * (1 - Math.exp(-5 * dt));
     return hit;
   }

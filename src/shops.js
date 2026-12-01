@@ -279,8 +279,8 @@ export class Shops {
     const o = this.state.outfit, get = (id) => CATALOG.find((i) => i.id === id);
     const shirt = get(o.shirt), pants = o.pants && get(o.pants), shoes = o.shoes && get(o.shoes), cap = o.cap && get(o.cap);
     this.hero.setOutfit({
-      shirt: shirt ? shirt.shirt : '#f4f4f1', logo: shirt && shirt.brand ? logoTexture(shirt.brand, shirt.fg) : null,
-      pants: pants ? pants.pants : '#3a4f73', shoes: shoes ? shoes.shoes : '#231c18',
+      shirt: shirt ? shirt.shirt : '#f4f4f1', logo: shirt && shirt.brand ? logoTexture(shirt.brand, shirt.fg) : null, pattern: shirt && shirt.id === 'cam_lago' ? 2 : 0,
+      pants: pants ? pants.pants : '#2c4a78', longPants: true, denim: !pants || pants.id === 'calca_jeans', shoes: shoes ? shoes.shoes : '#f2f2f2',
       cap: cap && cap.cap ? { color: cap.cap, logo: cap.brand ? logoTexture(cap.brand, cap.fg) : null } : null,
     });
   }

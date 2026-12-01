@@ -54,6 +54,8 @@ function openChars() {
   open('PERSONAGENS', `<div class="charView"><canvas width="720" height="900"></canvas><div class="info">
       <h3 style="margin:0 0 6px;color:#ffb35c">Protagonista</h3>
       <p>Modelo original <code>model.glb</code> (1,86 m), sem alterar vértices. Esqueleto com juntas medidas no próprio modelo.</p>
+      <p style="margin:10px 0 4px">Tom de pele</p>
+      <div class="seg" id="charSkin">${['#f3d5c4', '#eac0a5', '#d9a07c', '#b97c56', '#8a5636', '#5b3622'].map((c) => `<button data-c="${c}" title="${c}" style="width:34px;height:34px;padding:0;background:${c};outline:${(settings.skin || '#eac0a5') === c ? '3px solid #b6ff3b' : 'none'}"></button>`).join('')}</div>
       <div class="seg" style="margin:12px 0" id="charAnim"><button data-a="idle" class="on">Parado</button><button data-a="walk">Andando</button><button data-a="run">Correndo</button><button data-a="jump">Pulando</button></div>
       <p style="opacity:.7">Arraste para girar. Os pedestres usam uma versão leve do mesmo modelo.</p>
       <p id="charWait" style="color:#b6ff3b">${heroFactory ? '' : 'Carregando o personagem…'}</p></div></div>`, (el) => {
@@ -86,6 +88,10 @@ function openChars() {
       loop();
     };
     start();
+    el.querySelectorAll('#charSkin button').forEach((bt) => bt.addEventListener('click', () => {
+      settings.skin = bt.dataset.c; save(); if (h) h.setOutfit({ skin: bt.dataset.c });
+      el.querySelectorAll('#charSkin button').forEach((q) => { q.style.outline = q === bt ? '3px solid #b6ff3b' : 'none'; });
+    }));
     el.querySelectorAll('#charAnim button').forEach((bt) => bt.addEventListener('click', () => { anim = bt.dataset.a; el.querySelectorAll('#charAnim button').forEach((q) => q.classList.toggle('on', q === bt)); }));
     cv.addEventListener('pointerdown', (e) => { drag = e.clientX; cv.setPointerCapture(e.pointerId); });
     cv.addEventListener('pointermove', (e) => { if (drag !== null) { rot += (e.clientX - drag) * 0.012; drag = e.clientX; } });
