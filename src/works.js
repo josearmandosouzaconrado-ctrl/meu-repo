@@ -11,12 +11,14 @@ const MATERIALS = ['pedras', 'areia', 'terra'];
 const LABEL = { pedras: 'PEDRAS', areia: 'AREIA', terra: 'TERRA' };
 const COLOR = { pedras: '#9a9a9e', areia: '#e2cf9c', terra: '#7a5a3c' };
 const LOADS = 4;                 // conchadas por caminhão
+// Poses da escavadeira: [lança, braço, concha] (rad)
+const POSE = { travel: [-0.25, 0.35, 0.7], reach: [0.02, -0.55, -0.35], dig: [0.1, 0.15, 0.95], lift: [-0.4, 0.05, 0.95], over: [-0.6, -0.5, 0.95], dump: [-0.6, -0.5, -0.55] };
 
 // ---------- Layout da pedreira (ver YARD em city.js) ----------
 const YARD_NODE = [GI0, 2];       // cruzamento na borda oeste da cidade (x = -364, z = -28)
 const PILE = { pedras: V2(-441, 0), areia: V2(-441, -28), terra: V2(-441, -56) };
 const BAY = Object.fromEntries(MATERIALS.map((m) => [m, V2(-420, PILE[m].z + 2.5)]));
-const EXC_X = -428;
+const EXC_X = -425.6;
 const YARD_IN = [V2(-372, -30.6), V2(-391, -30.6), V2(-398, -22), V2(-399, 0), V2(-404, 15), V2(-413, 23), V2(-420, 18)];
 const yardOut = (z) => [V2(-420, z), V2(-420, -80), V2(-413, -90), V2(-399, -88), V2(-392, -74), V2(-392, -42), V2(-389, -30), V2(-380, -25.4), V2(-372, -25.4)];
 
@@ -219,6 +221,7 @@ export class Works {
       im.castShadow = true; im.receiveShadow = true; scene.add(im);
     }
     this.lumpGeo = moundGeo(0.9, 0.6, 3);
+    this.makeParticles();
     this.makeExcavator();
     // caminhões: um já na baia, outros a caminho
     this.spawnTruck('st_16', 'atBay');
@@ -228,42 +231,56 @@ export class Works {
     this.respawn = [];
   }
 
-  // ---------- Escavadeira ----------
+  // ---------- Escavadeira (lança, braço e concha articulados) ----------
   makeExcavator() {
     const c = createCar('st_17');
     const model = c.chassis.children[0];
     const [tracks, upper] = splitModel(model, (x, y, z) => !(y < 1.15 && Math.abs(z) < 2.4));
+    const [r1, bucket] = splitModel(upper, (x, y, z) => z > 1.55 && y < 1.3);
+    const [r2, stick] = splitModel(r1, (x, y, z) => z > 2.15 && y >= 1.3);
+    const [house, boom] = splitModel(r2, (x, y, z) => (y > 3.1 && z > -0.6) || (z > 0.45 && y > 1.6));
     const box = new THREE.Box3().setFromObject(tracks), pv = box.getCenter(new THREE.Vector3());
-    const ub = new THREE.Box3().setFromObject(upper);
+    const P = { boom: new THREE.Vector3(0, 3.76, -0.1), stick: new THREE.Vector3(0, 4.6, 2.55), bucket: new THREE.Vector3(0, 1.06, 2.85) };
     const group = new THREE.Group(), swing = new THREE.Group();
     group.add(tracks); tracks.position.set(-pv.x, 0, -pv.z);
     swing.position.set(0, 1.1, 0); group.add(swing);
-    upper.position.set(-pv.x, -1.1, -pv.z); swing.add(upper);
+    const up = new THREE.Group(); up.position.set(-pv.x, -1.1, -pv.z); swing.add(up);
+    up.add(house);
+    const boomG = new THREE.Group(); boomG.position.copy(P.boom); up.add(boomG);
+    boom.position.copy(P.boom).negate(); boomG.add(boom);
+    const stickG = new THREE.Group(); stickG.position.copy(P.stick).sub(P.boom); boomG.add(stickG);
+    stick.position.copy(P.stick).negate(); stickG.add(stick);
+    const bucketG = new THREE.Group(); bucketG.position.copy(P.bucket).sub(P.stick); stickG.add(bucketG);
+    bucket.position.copy(P.bucket).negate(); bucketG.add(bucket);
     const lump = new THREE.Mesh(this.lumpGeo, materials().terra); lump.visible = false; lump.castShadow = true;
-    lump.position.set(0, 0.3 - 1.1 + 0.6, ub.max.z - pv.z - 0.9); swing.add(lump);
+    lump.position.set(0, -0.55, -0.45); lump.scale.set(0.7, 0.6, 0.6); bucketG.add(lump);
+    const mouth = new THREE.Object3D(); mouth.position.set(0, -0.5, -0.4); bucketG.add(mouth);
     this.scene.add(group);
     const col = { x: EXC_X, z: 26, r: 2.8 };
     this.world.circles.push(col);
-    this.exc = { group, swing, lump, x: EXC_X, z: 26, h: Math.PI, state: 'idle', t: 0, job: null, col, reach: ub.max.z - pv.z };
+    this.exc = { group, swing, boomG, stickG, bucketG, lump, mouth, x: EXC_X, z: 26, h: Math.PI, state: 'idle', t: 0, job: null, col, pose: [...POSE.travel] };
     this.placeExc();
   }
   placeExc() {
     const e = this.exc;
     e.group.position.set(e.x, heightAt(e.x, e.z), e.z); e.group.rotation.y = e.h;
+    e.boomG.rotation.x = e.pose[0]; e.stickG.rotation.x = e.pose[1]; e.bucketG.rotation.x = e.pose[2];
     e.col.x = e.x; e.col.z = e.z;
   }
   updateExcavator(dt) {
     const e = this.exc; e.t += dt;
-    const yawTo = (px, pz) => { let a = Math.atan2(px - e.x, pz - e.z) - e.h; return Math.atan2(Math.sin(a), Math.cos(a)); };
-    const turnSwing = (target, rate) => { let d = target - e.swing.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); const st = Math.sign(d) * Math.min(Math.abs(d), rate * dt); e.swing.rotation.y += st; return Math.abs(d) < 0.03; };
+    const yawTo = (px, pz) => { const a = Math.atan2(px - e.x, pz - e.z) - e.h; return Math.atan2(Math.sin(a), Math.cos(a)); };
+    const turnSwing = (target, rate) => { let d = target - e.swing.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); e.swing.rotation.y += Math.sign(d) * Math.min(Math.abs(d), rate * dt); return Math.abs(d) < 0.03; };
+    const poseTo = (target, rate) => { let done = true; for (let i = 0; i < 3; i++) { const d = target[i] - e.pose[i]; if (Math.abs(d) > 0.01) done = false; e.pose[i] += Math.sign(d) * Math.min(Math.abs(d), rate * dt); } return done; };
     switch (e.state) {
       case 'idle':
+        poseTo(POSE.travel, 0.8);
         if (this.requests.length) { e.job = this.requests.shift(); e.state = 'move'; }
         else turnSwing(0, 0.6);
         break;
       case 'move': {
+        poseTo(POSE.travel, 0.8); turnSwing(0, 0.8);
         const tz = BAY[e.job.mat].z + 1.6, dz = tz - e.z;
-        turnSwing(0, 0.8);
         const want = dz > 0 ? 0 : Math.PI;
         let dh = want - e.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
         if (Math.abs(dz) > 0.3) {
@@ -274,34 +291,82 @@ export class Works {
       }
       case 'toPile': {
         const p = PILE[e.job.mat];
-        if (turnSwing(yawTo(p.x + 6, p.z), 1.3)) { e.state = 'scoop'; e.t = 0; e.lump.material = materials()[e.job.mat]; }
+        const a = turnSwing(yawTo(p.x + 5, p.z), 1.2), b = poseTo(POSE.reach, 1.0);
+        if (a && b) { e.state = 'dig'; e.t = 0; e.lump.material = materials()[e.job.mat]; }
         break;
       }
-      case 'scoop':
-        e.swing.rotation.x = Math.sin(Math.min(1, e.t / 1.0) * Math.PI) * 0.06;
-        e.lump.visible = e.t > 0.45; e.lump.scale.setScalar(Math.min(1, Math.max(0.01, (e.t - 0.45) / 0.4)));
-        if (e.t > 1.0) { e.swing.rotation.x = 0; e.state = 'toTruck'; }
+      case 'dig': {   // crava a concha no monte e fecha
+        poseTo(POSE.dig, 1.4);
+        e.lump.visible = e.t > 0.5; e.lump.scale.setScalar(Math.min(0.7, Math.max(0.01, (e.t - 0.5) * 0.9)));
+        if (e.t > 0.4 && e.t < 0.9 && Math.random() < 0.5) { const m = e.mouth.getWorldPosition(new THREE.Vector3()); this.spawnParticles(2, m, 0.6, new THREE.Vector3(0, 1.5, 0), m.y - 1.5, e.job.mat); }
+        if (e.t > 1.3) { e.state = 'lift'; e.t = 0; }
+        break;
+      }
+      case 'lift':
+        if (poseTo(POSE.lift, 1.2)) e.state = 'toTruck';
         break;
       case 'toTruck': {
         const tr = e.job.truck, bx = tr.car.x - Math.sin(tr.car.heading) * 1.8, bz = tr.car.z - Math.cos(tr.car.heading) * 1.8;
-        if (turnSwing(yawTo(bx, bz), 1.3)) { e.state = 'dump'; e.t = 0; e.from = e.lump.getWorldPosition(new THREE.Vector3()); e.to = new THREE.Vector3(bx, tr.car.y + 2.0, bz); this.scene.attach(e.lump); }
+        const a = turnSwing(yawTo(bx, bz), 1.1), b = poseTo(POSE.over, 0.9);
+        if (a && b) { e.state = 'dump'; e.t = 0; }
         break;
       }
-      case 'dump': {
-        const k = Math.min(1, e.t / 0.9);
-        e.lump.position.lerpVectors(e.from, e.to, k); e.lump.position.y += Math.sin(k * Math.PI) * 2.2;
-        e.lump.scale.setScalar(1 - k * 0.6);
-        if (k >= 1) {
-          e.swing.attach(e.lump); e.lump.visible = false;
-          e.lump.position.set(0, -0.2, e.reach - 0.9); e.lump.rotation.set(0, 0, 0);
-          e.job.truck.fill = Math.min(1, e.job.truck.fill + 1 / LOADS);
+      case 'dump': {   // abre a concha: o material cai na caçamba
+        poseTo(POSE.dump, 1.8);
+        const tr = e.job.truck;
+        if (e.t > 0.25 && e.t < 1.0) {
+          const m = e.mouth.getWorldPosition(new THREE.Vector3());
+          const floor = tr.hinge.getWorldPosition(new THREE.Vector3()).y + 0.3 + tr.fill * 0.9;
+          this.spawnParticles(5, m, 0.5, new THREE.Vector3(0, -1, 0), floor, e.job.mat);
+          e.lump.scale.setScalar(Math.max(0.01, 0.7 * (1 - (e.t - 0.25) / 0.75)));
+        }
+        if (e.t > 1.25) {
+          e.lump.visible = false;
+          tr.fill = Math.min(1, tr.fill + 1 / LOADS);
           e.n++;
-          if (e.n >= LOADS) { e.job.truck.loaded = true; e.job = null; e.state = 'idle'; } else e.state = 'toPile';
+          if (e.n >= LOADS) { tr.loaded = true; e.job = null; e.state = 'idle'; } else e.state = 'toPile';
         }
         break;
       }
     }
     this.placeExc();
+  }
+
+  // ---------- Material caindo (partículas) ----------
+  makeParticles() {
+    const n = 260;
+    const mesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.11, 0), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95 }), n);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.castShadow = true; mesh.frustumCulled = false;
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (let i = 0; i < n; i++) { mesh.setMatrixAt(i, zero); mesh.setColorAt(i, new THREE.Color('#ffffff')); }
+    this.scene.add(mesh);
+    this.parts = { mesh, list: Array.from({ length: n }, () => ({ alive: false, p: new THREE.Vector3(), v: new THREE.Vector3(), floor: 0, s: 1, r: 0 })), next: 0 };
+  }
+  spawnParticles(count, origin, spread, vel, floor, mat) {
+    const P = this.parts, col = new THREE.Color(COLOR[mat]);
+    for (let k = 0; k < count; k++) {
+      const q = P.list[P.next]; P.next = (P.next + 1) % P.list.length;
+      q.alive = true; q.p.set(origin.x + (Math.random() - 0.5) * spread, origin.y + (Math.random() - 0.5) * 0.3, origin.z + (Math.random() - 0.5) * spread);
+      q.v.set(vel.x + (Math.random() - 0.5) * 1.2, vel.y + (Math.random() - 0.5) * 0.8, vel.z + (Math.random() - 0.5) * 1.2);
+      q.floor = floor; q.s = mat === 'pedras' ? 1.3 + Math.random() * 1.2 : 0.7 + Math.random() * 0.5; q.r = Math.random() * 6;
+      const c = col.clone().multiplyScalar(0.8 + Math.random() * 0.35);
+      P.mesh.setColorAt(P.list.indexOf(q), c);
+    }
+    P.mesh.instanceColor.needsUpdate = true;
+  }
+  updateParticles(dt) {
+    const P = this.parts, m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3();
+    let any = false;
+    P.list.forEach((o, i) => {
+      if (!o.alive) return;
+      any = true;
+      o.v.y -= 9.8 * dt; o.p.addScaledVector(o.v, dt); o.r += dt * 4;
+      if (o.p.y < o.floor) { o.alive = false; P.mesh.setMatrixAt(i, m.makeScale(0, 0, 0)); return; }
+      P.mesh.setMatrixAt(i, m.compose(o.p, q.setFromEuler(e.set(o.r, o.r * 0.7, 0)), sc.setScalar(o.s)));
+    });
+    if (any || this._partsWasAny) P.mesh.instanceMatrix.needsUpdate = true;
+    this._partsWasAny = any;
   }
 
   // ---------- Caminhões ----------
@@ -474,6 +539,11 @@ export class Works {
           tr.fill = Math.max(0, 1 - k);
           if (!tr.pile) tr.pile = this.newPile(tr);
           tr.pile.scale.setScalar(0.25 + 0.75 * k);
+          if (T > 1.6) {
+            const h = tr.hinge.getWorldPosition(new THREE.Vector3()), fx = Math.sin(car.heading), fz = Math.cos(car.heading);
+            h.x -= fx * 0.3; h.z -= fz * 0.3; h.y += 0.4;
+            this.spawnParticles(3, h, 1.6, new THREE.Vector3(-fx * 1.8, 0.2, -fz * 1.8), heightAt(h.x, h.z) + 0.3, tr.fillMat);
+          }
         }
         if (T > 7.2) { tr.tilt = 0; tr.pile = null; this.goToYardFromSite(tr, tr.order.site); tr.order = null; }
         break;
@@ -513,6 +583,7 @@ export class Works {
 
   update(dt, ctx) {
     this.updateExcavator(dt);
+    this.updateParticles(dt);
     for (const tr of this.trucks) if (!tr.dead) this.updateTruck(tr, dt, ctx);
     this.trucks = this.trucks.filter((t) => !t.dead);
     for (const r of this.respawn) r.t -= dt;

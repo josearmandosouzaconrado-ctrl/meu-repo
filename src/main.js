@@ -10,6 +10,7 @@ import { buildCity, roadLine, R, PIER, SHORE_X, PROM_X0, PROM_X1, EXT, ISLAND, Y
 import { Vehicles, sharedCarMats, setVehicleTemplates } from './vehicles.js';
 import { loadAssets } from './assets.js';
 import { Works } from './works.js';
+import { Shops } from './shops.js';
 import { createHuman, SKIN_TONES, SHIRTS, PANTS, HAIR } from './human.js';
 import { Input } from './input.js';
 
@@ -124,7 +125,11 @@ for (let i = 0; i < 6; i++) {
   scene.add(pl); pointLights.push(pl);
 }
 let plTimer = 0;
+let insideZone = null;
 function updatePointLights(dt, focus) {
+  insideZone = driven ? null : shops.zoneAt(player);
+  if (insideZone) { pointLights.forEach((pl, i) => { const p = insideZone.lights[i % insideZone.lights.length]; pl.position.copy(p); pl.intensity = 4; pl.distance = 10; }); return; }
+  pointLights.forEach((pl) => { pl.distance = 22; });
   plTimer -= dt; if (plTimer > 0) return; plTimer = 0.3;
   const best = world.lampHeads.map((h) => [h, (h.x - focus.x) ** 2 + (h.z - focus.z) ** 2]).sort((a, b) => a[1] - b[1]);
   pointLights.forEach((pl, i) => { const h = best[i][0]; pl.position.set(h.x, h.y - 0.4, h.z); });
@@ -231,6 +236,7 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 const pick = (a, r = Math.random) => a[Math.floor(r() * a.length)];
 const hero = createHuman(ASSETS.manGeo, { longPants: true, skin: '#d7a684', shirt: '#f4f4f1', pants: '#3a4f73', dark: '#231c18' });
 scene.add(hero.root);
+const shops = new Shops(scene, world, ASSETS, hero);
 const START = { x: PROM_X0 + 2.2, z: 14, heading: Math.PI };
 const player = { x: START.x, z: START.z, y: 0.15, vy: 0, vx: 0, vz: 0, heading: START.heading, grounded: true, speed: 0 };
 let driven = null;
@@ -328,7 +334,7 @@ function rayBoxes(o, dir, maxD) {
   for (const b of world.colliders) {
     if (b.noCam) continue;
     let t0 = 0, t1 = best;
-    const mins = [b.x0, 0, b.z0], maxs = [b.x1, b.y1, b.z1], os = [o.x, o.y, o.z], ds = [dir.x, dir.y, dir.z];
+    const mins = [b.x0, b.y0 || 0, b.z0], maxs = [b.x1, b.y1, b.z1], os = [o.x, o.y, o.z], ds = [dir.x, dir.y, dir.z];
     let ok = true;
     for (let a = 0; a < 3; a++) {
       if (Math.abs(ds[a]) < 1e-9) { if (os[a] < mins[a] || os[a] > maxs[a]) { ok = false; break; } continue; }
@@ -519,29 +525,38 @@ function frame() {
     if (input.consume('KeyT')) setPreset((presetIdx + 1) % PRESETS.length);
     if (input.consume('KeyH')) { helpOn = !helpOn; $('help').style.display = helpOn ? 'block' : 'none'; }
     if (input.consume('KeyQ')) { quality = quality === 'high' ? 'low' : 'high'; setupComposer(); }
-    if (input.consume('KeyE') || input.consume('KeyF')) tryCar();
+    const shopP = !driven && !shops.uiOpen ? shops.prompt(player) : null;
+    if (input.consume('KeyE') || input.consume('KeyF')) {
+      if (shops.uiOpen || performance.now() - (shops._justClosed || 0) < 300) { /* fechou o catálogo */ }
+      else if (shopP && shopP.action) shopP.action();
+      else tryCar();
+    }
     if (driven) {
       const a = input.axis();
       vehicles.drive(driven, dt, { throttle: a.y, steer: -a.x, brake: input.jumpHeld }, world.colliders, world.circles, world.isOutOfBounds);
       vehicles.place(driven, dt);
       player.x = driven.x; player.z = driven.z;
       input.consume('Space');
-    } else updatePlayer(dt);
+    } else if (!shops.uiOpen) updatePlayer(dt);
   }
   vehicles.update(dt, driven ? { x: driven.x, z: driven.z } : player, driven, camera.position);
   updatePointLights(dt, camTarget);
   works.update(dt, { driven, player: driven ? null : player, cam: camera.position });
+  shops.update(dt);
   updateNPCs(dt);
   world.update(dt, t);
   applyTime(dt);
+  if (insideZone) for (const pl of pointLights) pl.intensity = 4;
   updateCamera(dt);
   for (const c of clouds) c.position.x += dt * 3, c.position.x > 2200 && (c.position.x -= 4400);
 
   // HUD
   if (started) {
     const near = !driven && vehicles.nearest(player.x, player.z, 2.6);
-    prompt.style.display = near || driven ? 'block' : 'none';
-    prompt.innerHTML = driven ? (isTouch ? 'Toque em <b>CARRO</b> para sair' : 'Pressione <b>E</b> para sair do carro')
+    const sp = !driven && !shops.uiOpen ? shops.prompt(player) : null;
+    prompt.style.display = (near || driven || sp) && !shops.uiOpen ? 'block' : 'none';
+    prompt.innerHTML = sp ? (isTouch ? sp.text.replace('Pressione <b>E</b>', 'Toque em <b>CARRO</b>') : sp.text)
+      : driven ? (isTouch ? 'Toque em <b>CARRO</b> para sair' : 'Pressione <b>E</b> para sair do carro')
       : (isTouch ? 'Toque em <b>CARRO</b> para entrar' : 'Pressione <b>E</b> para entrar no carro');
     if (driven) prompt.style.bottom = '12%'; else prompt.style.bottom = '22%';
     speedo.style.display = driven ? 'block' : 'none';
@@ -569,5 +584,5 @@ const begin = () => {
 startEl.addEventListener('click', begin);
 startEl.addEventListener('touchend', (e) => { e.preventDefault(); begin(); });
 if (params.has('play')) begin();
-window.__game = { renderer, works, npcs, player, cam, vehicles, world, setPreset, get driven() { return driven; }, tryCar };
+window.__game = { renderer, works, shops, npcs, player, cam, vehicles, world, setPreset, get driven() { return driven; }, tryCar };
 frame();

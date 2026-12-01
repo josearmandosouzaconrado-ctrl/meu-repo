@@ -43,15 +43,21 @@ function lightGeo(name, T) {
 export function createCar(name) {
   const tpl = TEMPLATES[name];
   const s = tpl.size;
-  const T = { L: s.z, W: s.x, H: s.y, wb: s.z * 0.6, r: 0.36 };
+  const T = { L: s.z, W: s.x, H: s.y, wb: s.z * 0.6, r: tpl.r || 0.36 };
   const type = T.L > 6.5 ? 'truck' : T.H > 1.65 ? 'suv' : T.H < 1.3 ? 'sport' : 'sedan';
   const group = new THREE.Group();
   const chassis = new THREE.Group(); group.add(chassis);
   chassis.add(tpl.node.clone());
+  const wheels = [];
+  for (const w of tpl.wheels || []) {
+    const steer = new THREE.Group(); steer.position.copy(w.hub);
+    const spin = new THREE.Group(); spin.add(w.group.clone()); steer.add(spin);
+    group.add(steer); wheels.push({ steer, spin, front: w.front });
+  }
   const lights = new THREE.Mesh(lightGeo(name, T), sharedCarMats.lights);
   lights.renderOrder = 3;
   chassis.add(lights);
-  return { group, chassis, wheels: [], T, type, name };
+  return { group, chassis, wheels, T, type, name };
 }
 
 // ----------------------------------------------------------------------------------------------

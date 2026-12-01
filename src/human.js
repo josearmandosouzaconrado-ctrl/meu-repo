@@ -148,6 +148,7 @@ function buildBase(src, female, longPants = false) {
   }
   // ---- pintura por região (uma cor por triângulo → bordas nítidas) ----
   const c3 = new THREE.Vector3();
+  const shoeA = new Float32Array(n);
   for (let t = 0; t < n; t += 3) {
     c3.set(0, 0, 0);
     for (let k = 0; k < 3; k++) { p.fromBufferAttribute(pos, t + k); c3.add(p); }
@@ -158,7 +159,7 @@ function buildBase(src, female, longPants = false) {
     const upperT = Math.min(upperOf[t], upperOf[t + 1], upperOf[t + 2]);
     let r = 1, g = 0, bl = 0;
     if (regionOf[part]) { r = 0; if (regionOf[part] === 'shirt') g = 1; }
-    else if (yf < 0.048) r = 0;                                                                   // sapatos
+    else if (yf < 0.048) { r = 0; for (let k = 0; k < 3; k++) shoeA[t + k] = 1; }                // sapatos
     else if (yf > (longPants ? 0.05 : 0.37) && yf < 0.565 && !/^(upper|fore|hand)/.test(best)) { r = 0; bl = 1; }      // bermuda / calça
     else if (yf >= 0.565 && yf < 0.83 && (/^(hips|spine|chest)/.test(best) || (/^upper/.test(best) && upperT < 0.5))) { r = 0; g = 1; } // camiseta
     else if (yf > 0.955 || (yf > 0.9 && c3.z < -0.03 * H) || (yf > 0.925 && c3.z < -0.01 && ax > 0.07 * H)) r = 0; // cabelo
@@ -167,6 +168,7 @@ function buildBase(src, female, longPants = false) {
   geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
   geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('shoe', new THREE.BufferAttribute(shoeA, 1));
   geo.computeBoundingSphere();
   const base = { geo, J, H, names };
   cache.set(key, base);
@@ -175,18 +177,19 @@ function buildBase(src, female, longPants = false) {
 
 function paintMaterial(c) {
   const m = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.62, metalness: 0, sheen: 0.45, sheenRoughness: 0.55, sheenColor: new THREE.Color('#ffd9c4') });
-  const u = { uSkin: { value: new THREE.Color(c.skin) }, uShirt: { value: new THREE.Color(c.shirt) }, uPants: { value: new THREE.Color(c.pants) }, uDark: { value: new THREE.Color(c.dark) } };
+  const u = { uSkin: { value: new THREE.Color(c.skin) }, uShirt: { value: new THREE.Color(c.shirt) }, uPants: { value: new THREE.Color(c.pants) }, uDark: { value: new THREE.Color(c.dark) }, uShoes: { value: new THREE.Color(c.shoes || '#1c1c1e') } };
+  m.userData.u = u;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
-    sh.vertexShader = 'attribute float ao;\nvarying float vAo;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vAo = ao;');
-    sh.fragmentShader = 'uniform vec3 uSkin, uShirt, uPants, uDark;\nvarying float vAo;\n' + sh.fragmentShader.replace('#include <color_fragment>',
-      '#if defined( USE_COLOR )\n diffuseColor.rgb *= uSkin * vColor.r + uShirt * vColor.g + uPants * vColor.b + uDark * max(0.0, 1.0 - vColor.r - vColor.g - vColor.b);\n diffuseColor.rgb *= vAo * vAo;\n#endif');
+    sh.vertexShader = 'attribute float ao;\nattribute float shoe;\nvarying float vAo;\nvarying float vShoe;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vAo = ao; vShoe = shoe;');
+    sh.fragmentShader = 'uniform vec3 uSkin, uShirt, uPants, uDark, uShoes;\nvarying float vAo;\nvarying float vShoe;\n' + sh.fragmentShader.replace('#include <color_fragment>',
+      '#if defined( USE_COLOR )\n diffuseColor.rgb *= uSkin * vColor.r + uShirt * vColor.g + uPants * vColor.b + mix(uDark, uShoes, vShoe) * max(0.0, 1.0 - vColor.r - vColor.g - vColor.b);\n diffuseColor.rgb *= vAo * vAo;\n#endif');
   };
   m.customProgramCacheKey = () => 'humanPaint';
   return m;
 }
 
-export function createHuman(srcGeo, { female = false, longPants = false, skin = '#c99a7a', shirt = '#f2f2f2', pants = '#2d3e5c', dark = '#2a2320' } = {}) {
+export function createHuman(srcGeo, { female = false, longPants = false, skin = '#c99a7a', shirt = '#f2f2f2', pants = '#2d3e5c', dark = '#2a2320', shoes = null } = {}) {
   const { geo, J, H, names } = buildBase(srcGeo, female, longPants && !female);
   const root = new THREE.Group();
   const bones = [new THREE.Bone()]; // 0 = raiz
@@ -208,14 +211,48 @@ export function createHuman(srcGeo, { female = false, longPants = false, skin = 
     legs.push({ thigh, shin, foot, side: s }); arms.push({ upper, fore, wrist: hand, side: s });
   }
   for (const nm of names) bones.push(byName[nm]);
-  const mesh = new THREE.SkinnedMesh(geo, paintMaterial({ skin, shirt, pants: pants || shirt, dark }));
+  const mesh = new THREE.SkinnedMesh(geo, paintMaterial({ skin, shirt, pants: pants || shirt, dark, shoes: shoes || dark }));
   mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
   mesh.add(bones[0]);
   bones[0].updateMatrixWorld(true);
   mesh.bind(new THREE.Skeleton(bones));
   root.add(mesh);
   const animate = makeAnimator({ hips, spine, chest, head, legs, arms }, { hipBase: J.hips.y, armDown: Math.max(0, J.armAngle - 0.13), hs: H / 1.9, breatheScale: false });
-  return { root, animate, height: H, bones: byName };
+  // ---- roupa trocável: cores, boné e logo da marca no peito ----
+  const U = mesh.material.userData.u;
+  let cap = null, logo = null;
+  function setOutfit(o = {}) {
+    if (o.shirt) U.uShirt.value.set(o.shirt);
+    if (o.pants) U.uPants.value.set(o.pants);
+    if (o.shoes) U.uShoes.value.set(o.shoes);
+    if ('cap' in o) {
+      if (cap) { cap.removeFromParent(); cap = null; }
+      if (o.cap) {
+        cap = new THREE.Group();
+        const cm = new THREE.MeshStandardMaterial({ color: o.cap.color, roughness: 0.7 });
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 9, 0, Math.PI * 2, 0, Math.PI / 2), cm);
+        dome.scale.set(0.108, 0.08, 0.118); cap.add(dome);
+        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.012, 18, 1, false, -Math.PI / 2, Math.PI), cm);
+        brim.scale.set(1.0, 1, 1.15); brim.position.set(0, 0.004, 0.06); cap.add(brim);
+        if (o.cap.logo) {
+          const lm = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.04), new THREE.MeshStandardMaterial({ map: o.cap.logo, transparent: true, alphaTest: 0.3, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 }));
+          lm.position.set(0, 0.045, 0.105); lm.rotation.x = -0.45; cap.add(lm);
+        }
+        cap.traverse((q) => { if (q.isMesh) q.castShadow = true; });
+        cap.position.set(0, 0.95 * H - J.head.y, -0.012);
+        byName.head.add(cap);
+      }
+    }
+    if ('logo' in o) {
+      if (logo) { logo.removeFromParent(); logo = null; }
+      if (o.logo) {
+        logo = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.15), new THREE.MeshStandardMaterial({ map: o.logo, transparent: true, alphaTest: 0.25, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 }));
+        logo.position.set(0.045, 0.045 * H, 0.128 * H / 1.9 + 0.005);
+        byName.chest.add(logo);
+      }
+    }
+  }
+  return { root, animate, height: H, bones: byName, setOutfit };
 }
 
 export const SKIN_TONES = ['#f1c7a8', '#e0ac88', '#c68e68', '#a56f4e', '#7d4f35', '#5a3824'];

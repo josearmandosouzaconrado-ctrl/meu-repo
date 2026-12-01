@@ -595,8 +595,8 @@ export function buildCity(scene) {
           x: x1 - SW - hw / 2, z: cz + s * (ih - hd / 2), w: hw, d: hd, floors: ri(4, 8), style: 'stucco',
           color: pick(PASTEL), trim: pick(DECO_TRIM), deco: { name, color: col },
         });
-        // fundos: prédio baixo
-        building({ x: x0 + SW + 6.4, z: cz + s * (ih - 6.4), w: 12.8, d: 12.8, floors: ri(1, 2), style: 'stucco', color: pick(PASTEL) });
+        // fundos: prédio baixo (no quarteirão 4,2 ficam a lanchonete e a loja de roupas — ver shops.js)
+        if (!(i === 4 && j === 2)) building({ x: x0 + SW + 6.4, z: cz + s * (ih - 6.4), w: 12.8, d: 12.8, floors: ri(1, 2), style: 'stucco', color: pick(PASTEL) });
       }
       // piscina entre os hotéis
       const px = x1 - SW - hw / 2, pzc = cz;
