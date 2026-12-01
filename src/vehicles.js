@@ -1,6 +1,6 @@
 // Carros: modelos do pacote de veículos (com interior visível pelo vidro), trânsito em grade com curvas suaves e direção arcade.
 import * as THREE from 'three';
-import { P, roadLine, LANE, heightAt, GI0, GI1, GJ0, GJ1 } from './city.js';
+import { N, P, roadLine, LANE, heightAt, GI0, GI1, GJ0, GJ1, signal } from './city.js';
 import { transformed } from './geometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -145,6 +145,14 @@ export class Vehicles {
     };
     if (tr.ignore <= 0) for (const o of this.cars) if (o !== car) check(o.x, o.z, 1.9, (car.T.L + o.T.L) / 2 + 1.2);
     if (player) check(player.x, player.z, 1.6, car.T.L / 2 + 3);
+    // semáforo: para no vermelho (e no amarelo se ainda estiver longe)
+    if (tr.seg.kind === 'line') {
+      const bx = tr.ix + tr.dx, bz = tr.iz + tr.dz;
+      if (bx >= 0 && bx <= N && bz >= 0 && bz <= N) {
+        const st = signal(tr.dx ? 'x' : 'z'), rem = tr.seg.len - tr.s - car.T.L / 2;
+        if (rem < 35 && rem > -0.5 && (st === 'red' || (st === 'yellow' && rem > 6))) target = Math.min(target, Math.max(0, (rem - 1.2) * 1.1));
+      }
+    }
     if (car.speed < 0.3 && target < 0.3) { tr.wait += dt; if (tr.wait > 3.5) { tr.ignore = 1.6; tr.wait = 0; } } else tr.wait = 0;
     car.speed += Math.sign(target - car.speed) * Math.min(Math.abs(target - car.speed), (target < car.speed ? 14 : 3.5) * dt);
     tr.s += car.speed * dt;
@@ -233,7 +241,7 @@ export class Vehicles {
   update(dt, player, driven, camPos) {
     for (const car of this.cars) {
       if (car === driven) { car.group.visible = true; continue; }
-      if (camPos) car.group.visible = (car.x - camPos.x) ** 2 + (car.z - camPos.z) ** 2 < 230 * 230;
+      if (camPos) car.group.visible = (car.x - camPos.x) ** 2 + (car.z - camPos.z) ** 2 < 170 * 170;
       if (car.traffic) this.updateTraffic(car, dt, player);
       else if (!car.parked && Math.abs(car.speed) > 0.01) {
         car.speed -= Math.sign(car.speed) * Math.min(Math.abs(car.speed), 6 * dt);

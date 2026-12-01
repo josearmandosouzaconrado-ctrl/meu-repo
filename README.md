@@ -28,6 +28,10 @@ Abra http://localhost:8080 e clique para jogar. Three.js está incluído em `ven
 
 ## O que tem na cidade
 
+- Ponte (causeway) até a ilha com o distrito de Miami e anel viário na ilha
+- Subúrbios com casas estilo Miami: telhado de telha, garagem, entrada de carro, sebe, caixa de correio, piscinas
+- Semáforos funcionando (o trânsito para no vermelho), toldos listrados, outdoors, avenidas com canteiro de palmeiras
+- Mar com ondas, água rasa turquesa, espuma na arrebentação, areia molhada, barcos, bar de palha, capim nas dunas
 - Centro com arranha-céus de vidro (reflexo do céu), bairros em tons pastel e subúrbios em volta
 - Orla com hotéis art déco e letreiros neon, calçadão com palmeiras, praia com guarda-sóis, postos de salva-vidas e um píer
 - Parque central com chafariz animado (partículas)
@@ -38,7 +42,7 @@ Abra http://localhost:8080 e clique para jogar. Three.js está incluído em `ven
 
 A cidade, as texturas e a vegetação são **gerados por código**. Modelos 3D em `assets/`:
 
-- `man.glb` — personagem masculino (modelo fornecido pelo usuário, reduzido para 16 mil triângulos). Não tem esqueleto:
+- `man.glb` / `man_lo.glb` (versão leve dos NPCs) — personagem masculino (modelo fornecido pelo usuário, reduzido para 16 mil triângulos). Não tem esqueleto:
   `src/human.js` cria os ossos pelas proporções do corpo, calcula os pesos automaticamente e pinta camiseta/bermuda
   por região. É o jogador e os NPCs homens; as NPCs mulheres usam uma variante deformada com cabelo longo e vestido.
 - `vehicles.glb` — 11 carros do pacote de 54 veículos fornecido pelo usuário (com interior e vidro transparente).

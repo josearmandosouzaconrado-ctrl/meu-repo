@@ -11,29 +11,15 @@ export const glassMat = new THREE.MeshPhysicalMaterial({
 });
 
 export async function loadAssets(onStep = () => {}) {
-  const [man, veh, miami] = await Promise.all([
+  const [man, manLo, veh, miami] = await Promise.all([
     load('assets/man.glb').then((r) => { onStep('personagem'); return r; }),
+    load('assets/man_lo.glb'),
     load('assets/vehicles.glb').then((r) => { onStep('veículos'); return r; }),
     load('assets/miami.glb').then((r) => { onStep('Miami'); return r; }).catch(() => null),
   ]);
 
-  // Personagem: geometria em float, pés em y = 0, frente para +z
-  let mesh = null;
-  man.scene.updateMatrixWorld(true);
-  man.scene.traverse((o) => { if (o.isMesh && !mesh) mesh = o; });
-  const src = mesh.geometry;
-  const pos = new Float32Array(src.attributes.position.count * 3);
-  const v = new THREE.Vector3();
-  for (let i = 0; i < src.attributes.position.count; i++) {
-    v.fromBufferAttribute(src.attributes.position, i).applyMatrix4(mesh.matrixWorld);
-    pos.set([v.x, v.y, v.z], i * 3);
-  }
-  const manGeo = new THREE.BufferGeometry();
-  manGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  if (src.index) manGeo.setIndex(src.index.clone());
-  manGeo.computeBoundingBox();
-  manGeo.translate(-(manGeo.boundingBox.min.x + manGeo.boundingBox.max.x) / 2, -manGeo.boundingBox.min.y, -(manGeo.boundingBox.min.z + manGeo.boundingBox.max.z) / 2);
-  manGeo.computeBoundingBox();
+  // Personagem: geometria em float, pés em y = 0, frente para +z (versão leve para os NPCs)
+  const manGeo = humanGeo(man), manGeoLo = humanGeo(manLo);
 
   // Veículos: um nó por modelo; vidro vira material transparente (dá para ver o interior)
   const vehicles = {};
@@ -53,5 +39,21 @@ export async function loadAssets(onStep = () => {}) {
     vehicles[node.name] = { node, size: box.getSize(new THREE.Vector3()) };
   }
 
-  return { manGeo, vehicles, miami: miami ? miami.scene : null };
+  return { manGeo, manGeoLo, vehicles, miami: miami ? miami.scene : null };
+}
+
+function humanGeo(gltf) {
+  let mesh = null;
+  gltf.scene.updateMatrixWorld(true);
+  gltf.scene.traverse((o) => { if (o.isMesh && !mesh) mesh = o; });
+  const src = mesh.geometry, n = src.attributes.position.count;
+  const pos = new Float32Array(n * 3), v = new THREE.Vector3();
+  for (let i = 0; i < n; i++) { v.fromBufferAttribute(src.attributes.position, i).applyMatrix4(mesh.matrixWorld); pos.set([v.x, v.y, v.z], i * 3); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  if (src.index) g.setIndex(src.index.clone());
+  g.computeBoundingBox();
+  g.translate(-(g.boundingBox.min.x + g.boundingBox.max.x) / 2, -g.boundingBox.min.y, -(g.boundingBox.min.z + g.boundingBox.max.z) / 2);
+  g.computeBoundingBox();
+  return g;
 }

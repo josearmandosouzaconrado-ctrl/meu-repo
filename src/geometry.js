@@ -58,12 +58,17 @@ export function merge(list) { return mergeGeometries(list.map(normalizeGeo)); }
 export class Batcher {
   constructor() { this.groups = new Map(); }
   add(mat, geo, x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
-    if (!this.groups.has(mat)) this.groups.set(mat, []);
-    this.groups.get(mat).push(transformed(geo, x, y, z, rx, ry, rz, sx, sy, sz));
+    // agrupa por material E por pedaço do mapa (120 m) para o frustum culling funcionar
+    const big = geo.boundingSphere ? geo.boundingSphere.radius > 200 : false;
+    const key = big ? 'all' : `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`;
+    if (!this.groups.has(mat)) this.groups.set(mat, new Map());
+    const m = this.groups.get(mat);
+    if (!m.has(key)) m.set(key, []);
+    m.get(key).push(transformed(geo, x, y, z, rx, ry, rz, sx, sy, sz));
   }
   build(parent) {
     const meshes = [];
-    for (const [mat, list] of this.groups) {
+    for (const [mat, chunks] of this.groups) for (const list of chunks.values()) {
       const geo = mergeGeometries(list);
       geo.computeBoundingSphere();
       const mesh = new THREE.Mesh(geo, mat);
@@ -77,7 +82,16 @@ export class Batcher {
   }
 }
 
-export function instanced(geo, mat, items, parent, { cast = true, receive = true } = {}) {
+const CHUNK = 220;
+// Instâncias divididas por pedaço do mapa (permite culling por câmera e por sombra)
+export function instanced(geo, mat, items, parent, opts = {}) {
+  const groups = new Map();
+  for (const it of items) { const k = `${Math.floor(it.x / 260)},${Math.floor(it.z / 260)}`; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(it); }
+  const meshes = [];
+  for (const list of groups.values()) meshes.push(instancedOne(geo, mat, list, parent, opts));
+  return meshes;
+}
+function instancedOne(geo, mat, items, parent, { cast = true, receive = true } = {}) {
   const mesh = new THREE.InstancedMesh(geo, mat, items.length);
   items.forEach((it, i) => {
     _m.compose(_v.set(it.x, it.y || 0, it.z), _q.setFromEuler(_e.set(it.rx || 0, it.ry || 0, it.rz || 0, 'YXZ')), _s.setScalar(it.s || 1));
@@ -90,4 +104,36 @@ export function instanced(geo, mat, items, parent, { cast = true, receive = true
   mesh.computeBoundingSphere();
   parent.add(mesh);
   return mesh;
+}
+
+// Telhado de quatro águas (base w × d, altura h) com UV em metros para telhas.
+export function hipRoofGeo(w, d, h, tile = 2) {
+  const ridgeAlongX = w >= d, a = w / 2, b = d / 2;
+  const r = ridgeAlongX ? Math.max(0, a - b) : Math.max(0, b - a);
+  const R0 = ridgeAlongX ? [-r, h, 0] : [0, h, -r], R1 = ridgeAlongX ? [r, h, 0] : [0, h, r];
+  const c = { nn: [-a, 0, -b], pn: [a, 0, -b], pp: [a, 0, b], np: [-a, 0, b] };
+  const tris = [];
+  if (ridgeAlongX) {
+    tris.push([c.np, c.pp, R1], [c.np, R1, R0]);           // frente (+z)
+    tris.push([c.pn, c.nn, R0], [c.pn, R0, R1]);           // trás (-z)
+    tris.push([c.pp, c.pn, R1]); tris.push([c.nn, c.np, R0]);
+  } else {
+    tris.push([c.pp, c.pn, R0], [c.pp, R0, R1]);           // +x
+    tris.push([c.nn, c.np, R1], [c.nn, R1, R0]);           // -x
+    tris.push([c.np, c.pp, R1]); tris.push([c.pn, c.nn, R0]);
+  }
+  const pos = [], uv = [];
+  const v3 = (p) => new THREE.Vector3(...p);
+  for (const t of tris) {
+    const [A, B, C] = t.map(v3);
+    const n = new THREE.Vector3().subVectors(B, A).cross(new THREE.Vector3().subVectors(C, A)).normalize();
+    const up = new THREE.Vector3(0, 1, 0).sub(n.clone().multiplyScalar(n.y)).normalize();
+    const side = new THREE.Vector3().crossVectors(up, n).normalize();
+    for (const P of [A, B, C]) { pos.push(P.x, P.y, P.z); uv.push(P.dot(side) / tile, P.dot(up) / tile); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
 }

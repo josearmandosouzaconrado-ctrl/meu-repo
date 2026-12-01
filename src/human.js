@@ -45,8 +45,8 @@ function segDist(p, a, b) {
 const _ab = new THREE.Vector3(), _ap = new THREE.Vector3(), _c = new THREE.Vector3();
 
 const cache = new Map();
-function buildBase(src, female) {
-  const key = female ? 'f' : 'm';
+function buildBase(src, female, longPants = false) {
+  const key = src.uuid + (female ? 'f' : 'm') + (longPants ? 'L' : '');
   if (cache.has(key)) return cache.get(key);
   let H = 0; src.computeBoundingBox(); H = src.boundingBox.max.y;
   let J = landmarks(src.attributes.position, H);
@@ -65,10 +65,37 @@ function buildBase(src, female) {
     for (const [geo, region] of [[hair, 'dark'], [cap, 'dark'], [skirt, 'shirt'], [bustL, 'shirt'], [bustR, 'shirt']]) { geo.userData.region = region; parts.push(geo); }
   }
   parts[0].computeVertexNormals();
+  // Sombreamento de cavidades (olhos, boca, orelhas, músculos): compara cada vértice com a média dos vizinhos
+  {
+    const g = parts[0], P = g.attributes.position, Nn = g.attributes.normal, I = g.index.array, n = P.count;
+    const sum = new Float32Array(n * 3), cnt = new Float32Array(n), elen = new Float32Array(n);
+    for (let t = 0; t < I.length; t += 3) for (let k = 0; k < 3; k++) {
+      const a = I[t + k], b = I[t + (k + 1) % 3];
+      for (const [u, v] of [[a, b], [b, a]]) {
+        sum[u * 3] += P.getX(v); sum[u * 3 + 1] += P.getY(v); sum[u * 3 + 2] += P.getZ(v); cnt[u]++;
+        elen[u] += Math.hypot(P.getX(v) - P.getX(u), P.getY(v) - P.getY(u), P.getZ(v) - P.getZ(u));
+      }
+    }
+    let cav = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      if (!cnt[i]) continue;
+      const dx = sum[i * 3] / cnt[i] - P.getX(i), dy = sum[i * 3 + 1] / cnt[i] - P.getY(i), dz = sum[i * 3 + 2] / cnt[i] - P.getZ(i);
+      cav[i] = (dx * Nn.getX(i) + dy * Nn.getY(i) + dz * Nn.getZ(i)) / (elen[i] / cnt[i] + 1e-6);
+    }
+    for (let it = 0; it < 3; it++) {
+      const nx = new Float32Array(n), nc = new Float32Array(n);
+      for (let t = 0; t < I.length; t += 3) for (let k = 0; k < 3; k++) { const a = I[t + k], b = I[t + (k + 1) % 3]; nx[a] += cav[b]; nc[a]++; nx[b] += cav[a]; nc[b]++; }
+      for (let i = 0; i < n; i++) cav[i] = 0.5 * cav[i] + 0.5 * (nc[i] ? nx[i] / nc[i] : cav[i]);
+    }
+    const ao = new Float32Array(n);
+    for (let i = 0; i < n; i++) ao[i] = Math.min(1.08, Math.max(0.5, 1 - cav[i] * 2.6));
+    g.setAttribute('ao', new THREE.BufferAttribute(ao, 1));
+  }
+  for (const g of parts.slice(1)) g.setAttribute('ao', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(1), 1));
   const regionOf = parts.map((g) => g.userData.region || null);
   const flat = parts.map((g) => {
     const n = g.index ? g.toNonIndexed() : g.clone();
-    for (const k of Object.keys(n.attributes)) if (k !== 'position' && k !== 'normal') n.deleteAttribute(k);
+    for (const k of Object.keys(n.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'ao') n.deleteAttribute(k);
     return n;
   });
   const counts = flat.map((g) => g.attributes.position.count);
@@ -132,7 +159,7 @@ function buildBase(src, female) {
     let r = 1, g = 0, bl = 0;
     if (regionOf[part]) { r = 0; if (regionOf[part] === 'shirt') g = 1; }
     else if (yf < 0.048) r = 0;                                                                   // sapatos
-    else if (yf > 0.37 && yf < 0.565 && !/^(upper|fore|hand)/.test(best)) { r = 0; bl = 1; }      // bermuda
+    else if (yf > (longPants ? 0.05 : 0.37) && yf < 0.565 && !/^(upper|fore|hand)/.test(best)) { r = 0; bl = 1; }      // bermuda / calça
     else if (yf >= 0.565 && yf < 0.83 && (/^(hips|spine|chest)/.test(best) || (/^upper/.test(best) && upperT < 0.5))) { r = 0; g = 1; } // camiseta
     else if (yf > 0.955 || (yf > 0.9 && c3.z < -0.03 * H) || (yf > 0.925 && c3.z < -0.01 && ax > 0.07 * H)) r = 0; // cabelo
     for (let k = 0; k < 3; k++) { col[(t + k) * 3] = r; col[(t + k) * 3 + 1] = g; col[(t + k) * 3 + 2] = bl; }
@@ -147,19 +174,20 @@ function buildBase(src, female) {
 }
 
 function paintMaterial(c) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0 });
+  const m = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.62, metalness: 0, sheen: 0.45, sheenRoughness: 0.55, sheenColor: new THREE.Color('#ffd9c4') });
   const u = { uSkin: { value: new THREE.Color(c.skin) }, uShirt: { value: new THREE.Color(c.shirt) }, uPants: { value: new THREE.Color(c.pants) }, uDark: { value: new THREE.Color(c.dark) } };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
-    sh.fragmentShader = 'uniform vec3 uSkin, uShirt, uPants, uDark;\n' + sh.fragmentShader.replace('#include <color_fragment>',
-      '#if defined( USE_COLOR )\n diffuseColor.rgb *= uSkin * vColor.r + uShirt * vColor.g + uPants * vColor.b + uDark * max(0.0, 1.0 - vColor.r - vColor.g - vColor.b);\n#endif');
+    sh.vertexShader = 'attribute float ao;\nvarying float vAo;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vAo = ao;');
+    sh.fragmentShader = 'uniform vec3 uSkin, uShirt, uPants, uDark;\nvarying float vAo;\n' + sh.fragmentShader.replace('#include <color_fragment>',
+      '#if defined( USE_COLOR )\n diffuseColor.rgb *= uSkin * vColor.r + uShirt * vColor.g + uPants * vColor.b + uDark * max(0.0, 1.0 - vColor.r - vColor.g - vColor.b);\n diffuseColor.rgb *= vAo * vAo;\n#endif');
   };
   m.customProgramCacheKey = () => 'humanPaint';
   return m;
 }
 
-export function createHuman(srcGeo, { female = false, skin = '#c99a7a', shirt = '#f2f2f2', pants = '#2d3e5c', dark = '#2a2320' } = {}) {
-  const { geo, J, H, names } = buildBase(srcGeo, female);
+export function createHuman(srcGeo, { female = false, longPants = false, skin = '#c99a7a', shirt = '#f2f2f2', pants = '#2d3e5c', dark = '#2a2320' } = {}) {
+  const { geo, J, H, names } = buildBase(srcGeo, female, longPants && !female);
   const root = new THREE.Group();
   const bones = [new THREE.Bone()]; // 0 = raiz
   const byName = {};

@@ -375,3 +375,79 @@ export function neonTexture(text, color) {
   g.shadowBlur = 6; g.fillStyle = '#ffffff'; g.fillText(text, W / 2, H / 2 + 4);
   return toTex(c, true, false);
 }
+
+// ---------- Casas / detalhes ----------
+export function roofTileTexture(seed = 7) {
+  const r = makeRng(seed), S = 256, rows = 8, cols = 8;
+  const { c, g } = cnv(S);
+  const base = [[176, 74, 44], [190, 88, 52], [160, 66, 40], [200, 104, 64]];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const [R0, G0, B0] = base[(r() * base.length) | 0], k = 0.85 + r() * 0.25;
+    const x = i * S / cols + (j % 2 ? S / cols / 2 : 0), y = j * S / rows, w = S / cols, h = S / rows;
+    for (const ox of [0, -S]) {
+      const gr = g.createLinearGradient(x + ox, 0, x + ox + w, 0);
+      gr.addColorStop(0, `rgb(${R0 * k * 0.6 | 0},${G0 * k * 0.6 | 0},${B0 * k * 0.6 | 0})`);
+      gr.addColorStop(0.45, `rgb(${Math.min(255, R0 * k * 1.15) | 0},${G0 * k * 1.1 | 0},${B0 * k | 0})`);
+      gr.addColorStop(1, `rgb(${R0 * k * 0.55 | 0},${G0 * k * 0.55 | 0},${B0 * k * 0.55 | 0})`);
+      g.fillStyle = gr; g.fillRect(x + ox, y, w, h);
+    }
+    g.fillStyle = 'rgba(40,15,8,0.45)'; g.fillRect(0, y + h - 3, S, 3);
+  }
+  speckle(g, S, S, 3000, ['#5a2a18', '#e9a27a', '#7a3a22'], 1, 2, r);
+  return toTex(c);
+}
+
+export function garageDoorTexture() {
+  const { c, g } = cnv(256, 256);
+  g.fillStyle = '#f1efe9'; g.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += 32) {
+    const gr = g.createLinearGradient(0, y, 0, y + 32);
+    gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.85, '#dcd9d2'); gr.addColorStop(1, '#b9b5ad');
+    g.fillStyle = gr; g.fillRect(0, y, 256, 32);
+  }
+  g.strokeStyle = 'rgba(0,0,0,0.12)'; g.lineWidth = 2;
+  for (let x = 32; x < 256; x += 64) for (let y = 4; y < 256; y += 32) g.strokeRect(x - 26, y + 4, 52, 20);
+  return toTex(c, true, false);
+}
+
+export function strawTexture() {
+  const r = makeRng(17), S = 256;
+  const { c, g } = cnv(S);
+  g.fillStyle = '#b8955a'; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 4000; i++) {
+    const x = r() * S, y = r() * S, l = 8 + r() * 18;
+    g.strokeStyle = ['#8a6a38', '#d6b77a', '#a07d45', '#e4c98f'][(r() * 4) | 0]; g.globalAlpha = 0.5; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 3, y + l); g.stroke();
+  }
+  g.globalAlpha = 1;
+  return toTex(c);
+}
+
+export function grassTuftTexture() {
+  const r = makeRng(23), W = 128, H = 128;
+  const { c, g } = cnv(W, H);
+  g.clearRect(0, 0, W, H);
+  for (let i = 0; i < 60; i++) {
+    const x = 10 + r() * (W - 20), h = 40 + r() * 80, bend = (r() - 0.5) * 30;
+    g.strokeStyle = ['#7a8f45', '#9aa65a', '#5f7a36', '#b3ac6a'][(r() * 4) | 0]; g.lineWidth = 2 + r() * 2; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(x, H); g.quadraticCurveTo(x + bend * 0.3, H - h * 0.6, x + bend, H - h); g.stroke();
+  }
+  return toTex(c, true, false);
+}
+
+const ADS = [
+  ['SORVETE', 'POLAR', '#35b7ff', '#ffffff'], ['RÁDIO', 'ONDA FM 98', '#ff4fa3', '#fff3a8'], ['CAFÉ', 'BRISA', '#2b1d14', '#f5c27a'],
+  ['PRAIA MAR', 'RESORT', '#0f7c8c', '#ffe9c2'], ['TURBO', 'ENERGÉTICO', '#121212', '#b6ff3b'], ['AÇAÍ', 'TROPICAL', '#5b1f6e', '#ffd34f'],
+];
+export function billboardTexture(i) {
+  const [a, b, bg, fg] = ADS[i % ADS.length];
+  const { c, g } = cnv(512, 256);
+  const gr = g.createLinearGradient(0, 0, 512, 256); gr.addColorStop(0, bg); gr.addColorStop(1, '#000000');
+  g.fillStyle = bg; g.fillRect(0, 0, 512, 256);
+  g.globalAlpha = 0.35; g.fillStyle = gr; g.fillRect(0, 0, 512, 256); g.globalAlpha = 1;
+  g.fillStyle = fg; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  g.font = 'bold 64px Anton, Impact, "Arial Black", sans-serif'; g.fillText(a, 30, 110);
+  g.font = 'bold 92px Anton, Impact, "Arial Black", sans-serif'; g.fillText(b, 30, 210);
+  g.beginPath(); g.arc(440, 70, 40, 0, Math.PI * 2); g.fill();
+  return toTex(c, true, false);
+}

@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import * as TX from './textures.js';
-import { buildCity, roadLine, R, PIER, SHORE_X, PROM_X0, PROM_X1, EXT } from './city.js';
+import { buildCity, roadLine, R, PIER, SHORE_X, PROM_X0, PROM_X1, EXT, ISLAND } from './city.js';
 import { Vehicles, sharedCarMats, setVehicleTemplates } from './vehicles.js';
 import { loadAssets } from './assets.js';
 import { createHuman, SKIN_TONES, SHIRTS, PANTS, HAIR } from './human.js';
@@ -107,15 +107,11 @@ if (ASSETS.miami) {
     o.material = scanMats.get(o.material);
   });
   world.timeFns.push((L) => { for (const mt of scanMats.values()) mt.color.setScalar(1.12 - L * 0.9); });
-  m.scale.setScalar(1.15);
-  m.position.y = 0.9;
+  m.scale.setScalar(1.0);
+  m.position.y = ISLAND.y - 0.05;
   isl.add(m);
-  const sand = new THREE.Mesh(new THREE.CylinderGeometry(215, 240, 2.4, 64), new THREE.MeshStandardMaterial({ color: '#cdbb8e', roughness: 1 }));
-  sand.position.y = -0.6; isl.add(sand);
-  const grass = new THREE.Mesh(new THREE.CylinderGeometry(196, 200, 0.3, 64), new THREE.MeshStandardMaterial({ color: '#6f7d5c', roughness: 1 }));
-  grass.position.y = 0.6; isl.add(grass);
-  isl.position.set(600, 0, -360);
-  isl.rotation.y = -0.6;
+  isl.position.set(ISLAND.x, 0, ISLAND.z);
+  isl.rotation.y = -1.1;
   scene.add(isl);
 }
 
@@ -231,7 +227,7 @@ addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; cam
 
 // ---------- Jogador (boneco de teste) ----------
 const pick = (a, r = Math.random) => a[Math.floor(r() * a.length)];
-const hero = createHuman(ASSETS.manGeo, { skin: '#d7a684', shirt: '#f4f4f1', pants: '#2b3a55', dark: '#231c18' });
+const hero = createHuman(ASSETS.manGeo, { longPants: true, skin: '#d7a684', shirt: '#f4f4f1', pants: '#3a4f73', dark: '#231c18' });
 scene.add(hero.root);
 const START = { x: PROM_X0 + 2.2, z: 14, heading: Math.PI };
 const player = { x: START.x, z: START.z, y: 0.15, vy: 0, vx: 0, vz: 0, heading: START.heading, grounded: true, speed: 0 };
@@ -248,24 +244,34 @@ if (params.has('x')) { player.x = +params.get('x'); player.z = +params.get('z');
 const npcs = [];
 {
   const r = TX.makeRng(808);
-  for (let i = 0; i < 14; i++) {
-    let bi, bj; do { bi = (r() * 5) | 0; bj = (r() * 5) | 0; } while (bi === 2 && bj === 2);
-    const x0 = roadLine(bi) + R / 2, x1 = roadLine(bi + 1) - R / 2, z0 = roadLine(bj) + R / 2, z1 = roadLine(bj + 1) - R / 2, o = 2.3;
-    const pts = [[x0 + o, z0 + o], [x1 - o, z0 + o], [x1 - o, z1 - o], [x0 + o, z1 - o]];
+  for (let i = 0; i < 22; i++) {
+    let pts;
+    if (i >= 16) {   // caminhando no calçadão da praia
+      const x = PROM_X0 + 1.6 + (i % 2) * 2.2, za = -130 + r() * 60, zb = za + 120 + r() * 100;
+      pts = [[x, za], [x, zb], [x + 0.5, zb], [x + 0.5, za]];
+    } else {
+      let bi, bj; do { bi = (r() * 5) | 0; bj = (r() * 5) | 0; } while (bi === 2 && bj === 2);
+      const x0 = roadLine(bi) + R / 2, x1 = roadLine(bi + 1) - R / 2, z0 = roadLine(bj) + R / 2, z1 = roadLine(bj + 1) - R / 2, o = 2.3;
+      pts = [[x0 + o, z0 + o], [x1 - o, z0 + o], [x1 - o, z1 - o], [x0 + o, z1 - o]];
+    }
     if (r() < 0.5) pts.reverse();
     const female = i % 2 === 0;
-    const m = createHuman(ASSETS.manGeo, {
-      female, skin: pick(SKIN_TONES, r), shirt: pick(SHIRTS, r), pants: female ? null : pick(PANTS, r), dark: pick(HAIR, r),
+    const m = createHuman(ASSETS.manGeoLo, {
+      female, longPants: r() < 0.5, skin: pick(SKIN_TONES, r), shirt: pick(SHIRTS, r), pants: female ? null : pick(PANTS, r), dark: pick(HAIR, r),
     });
     scene.add(m.root);
-    npcs.push({ m, pts, s: r() * 4 * (x1 - x0 - 2 * o), side: x1 - x0 - 2 * o, speed: 1.1 + r() * 0.5, x: 0, z: 0, h: 0, cur: 0 });
+    const lens = pts.map((p, k) => Math.hypot(pts[(k + 1) % 4][0] - p[0], pts[(k + 1) % 4][1] - p[1]));
+    const per = lens.reduce((a, b) => a + b, 0);
+    npcs.push({ m, pts, lens, per, s: r() * per, speed: 1.1 + r() * 0.5, x: 0, z: 0, h: 0, cur: 0 });
   }
 }
 function updateNPCs(dt) {
   const near = driven ? { x: driven.x, z: driven.z } : player;
   for (const n of npcs) {
-    const per = n.side * 4;
-    const seg = Math.floor(n.s / n.side) % 4, t = (n.s % n.side) / n.side;
+    const per = n.per;
+    let seg = 0, rem = n.s % per;
+    while (seg < 3 && rem > n.lens[seg]) { rem -= n.lens[seg]; seg++; }
+    const t = Math.min(1, rem / n.lens[seg]);
     const a = n.pts[seg], b = n.pts[(seg + 1) % 4];
     const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
     const h = Math.atan2(b[0] - a[0], b[1] - a[1]);
@@ -318,6 +324,7 @@ function collideCircle(p, r, y) {
 function rayBoxes(o, dir, maxD) {
   let best = maxD;
   for (const b of world.colliders) {
+    if (b.noCam) continue;
     let t0 = 0, t1 = best;
     const mins = [b.x0, 0, b.z0], maxs = [b.x1, b.y1, b.z1], os = [o.x, o.y, o.z], ds = [dir.x, dir.y, dir.z];
     let ok = true;
@@ -334,7 +341,8 @@ function rayBoxes(o, dir, maxD) {
 }
 
 // ---------- Minimapa ----------
-const MAP = { minX: EXT.x0 - 40, minZ: -(EXT.x1 - EXT.x0 + 160) / 2, size: EXT.x1 - EXT.x0 + 160, px: 1400 };
+const MAP_SIZE = ISLAND.x + ISLAND.r + 60 - (EXT.x0 - 40);
+const MAP = { minX: EXT.x0 - 40, minZ: -MAP_SIZE / 2, size: MAP_SIZE, px: 2048 };
 const mapCanvas = (() => {
   const c = document.createElement('canvas'); c.width = c.height = MAP.px;
   const g = c.getContext('2d'), s = MAP.px / MAP.size;
@@ -350,6 +358,8 @@ const mapCanvas = (() => {
   for (const p of world.mapData.lots) rect(p.x - p.w / 2, p.z - p.d / 2, p.x + p.w / 2, p.z + p.d / 2, '#3d4047');
   for (const p of world.mapData.plaza) rect(p.x - p.w / 2, p.z - p.d / 2, p.x + p.w / 2, p.z + p.d / 2, '#a99f8c');
   rect(PIER.x0, PIER.z - PIER.half, PIER.x1, PIER.z + PIER.half, '#8a6a4a');
+  if (world.mapData.island) { const I = world.mapData.island; g.fillStyle = '#dbc996'; g.beginPath(); g.arc(X(I.x), Z(I.z), (I.r + 20) * s, 0, 7); g.fill(); g.fillStyle = '#4f7a45'; g.beginPath(); g.arc(X(I.x), Z(I.z), I.r * s, 0, 7); g.fill(); g.strokeStyle = '#2e3138'; g.lineWidth = 16 * s; g.beginPath(); g.arc(X(I.x), Z(I.z), (I.r - 32) * s, 0, 7); g.stroke(); g.fillStyle = '#b9bcc6'; g.beginPath(); g.arc(X(I.x), Z(I.z), 140 * s, 0, 7); g.fill(); }
+  if (world.mapData.bridge) { const B = world.mapData.bridge; rect(B.x0, B.z - B.half, B.x1 + 20, B.z + B.half, '#585c66'); }
   for (const b of world.mapData.buildings) {
     const shade = Math.min(1, b.h / 90);
     g.fillStyle = `rgb(${200 + shade * 40},${200 + shade * 40},${210 + shade * 35})`;
