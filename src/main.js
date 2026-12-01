@@ -293,7 +293,7 @@ function updateNPCs(dt) {
     n.m.root.position.set(x, world.heightAt(x, z), z);
     n.m.root.rotation.y = n.h;
     const d2 = (x - camera.position.x) ** 2 + (z - camera.position.z) ** 2;
-    n.m.root.visible = d2 < 160 * 160;
+    n.m.root.visible = d2 < 70 * 70;
     if (n.m.root.visible) n.m.animate(dt, { speed: n.cur, grounded: true });
   }
 }

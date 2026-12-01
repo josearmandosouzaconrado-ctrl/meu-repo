@@ -189,7 +189,45 @@ function paintMaterial(c) {
   return m;
 }
 
-export function createHuman(srcGeo, { female = false, longPants = false, skin = '#c99a7a', shirt = '#f2f2f2', pants = '#2d3e5c', dark = '#2a2320', shoes = null } = {}) {
+// ---------------------------------------------------------------------------------------------------------
+// MODO POSE ORIGINAL (padrão): mostra o model.glb exatamente como veio no arquivo.
+//  - sem esqueleto/ossos criados por código, sem pesos automáticos, sem animação procedural;
+//  - nenhum vértice alterado, sem computeVertexNormals(), sem flatShading forçado por este código
+//    (o arquivo não tem normais; o GLTFLoader liga o sombreamento facetado sozinho, como manda o padrão glTF);
+//  - só escala uniforme (setScalar). O rig antigo continua disponível com ?rig=1 na URL.
+export const RIG = typeof location !== 'undefined' && new URLSearchParams(location.search).has('rig');
+let RAW = null;
+export function setRawHuman(gltfScene) {
+  gltfScene.updateMatrixWorld(true);
+  let mesh = null;
+  gltfScene.traverse((o) => { if (o.isMesh && !mesh) mesh = o; });
+  const box = new THREE.Box3().setFromObject(mesh);
+  // o material padrão do glTF é metálico (metalness 1); só esse parâmetro do material é ajustado
+  mesh.material.metalness = 0; mesh.material.roughness = 0.75; mesh.material.color.set('#d9d6d2');
+  RAW = { mesh, box, height: box.max.y - box.min.y };
+}
+
+function createRawHuman({ height = 1.8 } = {}) {
+  const root = new THREE.Group();
+  const s = height / RAW.height;                 // escala uniforme
+  const holder = new THREE.Group();
+  holder.scale.setScalar(s);
+  const m = new THREE.Mesh(RAW.mesh.geometry, RAW.mesh.material);  // geometria compartilhada, intacta
+  m.position.y = -RAW.box.min.y;               // pés no chão (posição do objeto, não dos vértices)
+  m.castShadow = true; m.receiveShadow = true;
+  holder.add(m); root.add(holder);
+  // pontos de encaixe (não deformam nada): mão esquerda e cabeça
+  const hand = new THREE.Object3D(); hand.position.set(-0.55 * s, 0.93 * s, 0.05 * s); root.add(hand);
+  const head = new THREE.Object3D(); head.position.set(0, 1.72 * s, 0); root.add(head);
+  return { root, animate() {}, height, bones: { 'hand-1': hand, head }, setOutfit() {}, raw: true };
+}
+
+export function createHuman(srcGeo, opts = {}) {
+  if (!RIG && RAW) return createRawHuman({ height: opts.female ? 1.72 : 1.86 });
+  return createRiggedHuman(srcGeo, opts);
+}
+
+function createRiggedHuman(srcGeo, { female = false, longPants = false, skin = '#c99a7a', shirt = '#f2f2f2', pants = '#2d3e5c', dark = '#2a2320', shoes = null } = {}) {
   const { geo, J, H, names } = buildBase(srcGeo, female, longPants && !female);
   const root = new THREE.Group();
   const bones = [new THREE.Bone()]; // 0 = raiz

@@ -1,6 +1,7 @@
 // Carrega os modelos 3D (personagem, veículos, distrito de Miami) e prepara para o jogo.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { setRawHuman, RIG } from './human.js';
 
 const loader = new GLTFLoader();
 // window.__assetExt permite servir os modelos como glTF embutido (.gltf.json) onde .glb não é aceito.
@@ -19,7 +20,8 @@ export async function loadAssets(onStep = () => {}) {
   ]);
 
   // Personagem: geometria em float, pés em y = 0, frente para +z (versão leve para os NPCs)
-  const manGeo = humanGeo(man), manGeoLo = humanGeo(manLo);
+  setRawHuman(man.scene);
+  const manGeo = RIG ? humanGeo(man) : null, manGeoLo = humanGeo(manLo);
 
   // Veículos: um nó por modelo; vidro vira material transparente (dá para ver o interior)
   const vehicles = {};
