@@ -65,63 +65,7 @@ export function createMannequin({ color = '#f4f4f2', joint = '#c9c9c9', accent =
     arms.push({ upper, fore, wrist, side: s });
   }
 
-  const st = { phase: 0, t: 0 };
-  const pose = {};
-  const set = (key, obj, axis, target, k, dt) => {
-    const id = key;
-    pose[id] = damp(pose[id] ?? 0, target, k, dt);
-    obj.rotation[axis] = pose[id];
-  };
-
-  function animate(dt, { speed = 0, grounded = true, vy = 0 }) {
-    st.t += dt;
-    const walk = Math.min(1, speed / 2.0), run = Math.max(0, Math.min(1, (speed - 2.6) / 3.2));
-    st.phase += dt * (speed > 0.1 ? 2.6 + speed * 1.1 : 0);
-    const ph = st.phase;
-    const k = 14;
-    const amp = 0.55 * walk + 0.35 * run;
-    let hipsY = 0.98, lean = 0.05 * walk + 0.2 * run;
-
-    if (!grounded) {
-      const up = vy > 0 ? 1 : 0;
-      for (const l of legs) {
-        set('th' + l.side, l.thigh, 'x', l.side > 0 ? -0.9 : -0.35 - up * 0.2, 10, dt);
-        set('sh' + l.side, l.shin, 'x', l.side > 0 ? 1.3 : 0.7, 10, dt);
-        set('ft' + l.side, l.foot, 'x', 0.3, 10, dt);
-      }
-      for (const a of arms) {
-        set('ua' + a.side, a.upper, 'x', -0.6 * up - 0.2, 10, dt);
-        set('uz' + a.side, a.upper, 'z', a.side * 0.5, 10, dt);
-        set('fa' + a.side, a.fore, 'x', -0.8, 10, dt);
-      }
-      lean = 0.12;
-    } else {
-      for (const l of legs) {
-        const p = ph + (l.side > 0 ? 0 : Math.PI);
-        const sw = Math.sin(p);
-        set('th' + l.side, l.thigh, 'x', -sw * amp, k, dt);
-        const kneeBend = Math.max(0, Math.cos(p)) * (0.5 * walk + 0.9 * run) + Math.max(0, -sw) * 0.25 * walk;
-        set('sh' + l.side, l.shin, 'x', kneeBend + 0.03, k, dt);
-        set('ft' + l.side, l.foot, 'x', -Math.min(0, Math.cos(p)) * 0.25 * walk - 0.05 * walk, k, dt);
-      }
-      for (const a of arms) {
-        const p = ph + (a.side > 0 ? Math.PI : 0);
-        const idle = (1 - walk) * Math.sin(st.t * 1.6) * 0.03;
-        set('ua' + a.side, a.upper, 'x', -Math.sin(p) * (0.45 * walk + 0.4 * run) + idle, k, dt);
-        set('uz' + a.side, a.upper, 'z', a.side * (0.07 + 0.08 * run), k, dt);
-        set('fa' + a.side, a.fore, 'x', -(0.18 + 0.35 * walk + 0.9 * run), k, dt);
-      }
-      hipsY = 0.98 - Math.abs(Math.cos(ph)) * (0.03 * walk + 0.05 * run) - 0.03 * run;
-    }
-    pose.hy = damp(pose.hy ?? 0.98, hipsY, 18, dt);
-    hips.position.y = pose.hy;
-    set('lean', spine, 'x', lean, 8, dt);
-    set('twist', chest, 'y', Math.sin(ph) * 0.12 * walk, k, dt);
-    hips.rotation.y = -Math.sin(ph) * 0.08 * walk;
-    const breathe = 1 + Math.sin(st.t * 2.2) * 0.012 * (1 - walk);
-    chest.scale.set(breathe, breathe, breathe);
-    set('headx', head, 'x', -lean * 0.6 + Math.sin(st.t * 0.7) * 0.02 * (1 - walk), 6, dt);
-  }
+  const animate = makeAnimator({ hips, spine, chest, head, legs, arms });
 
   // Monta a malha esfolada (skinning rígido: cada peça pertence a 1 osso)
   skelRoot.updateMatrixWorld(true);
@@ -148,4 +92,65 @@ export function createMannequin({ color = '#f4f4f2', joint = '#c9c9c9', accent =
   mesh.bind(new THREE.Skeleton(bones));
   root.add(mesh);
   return { root, animate };
+}
+
+// Animação procedural compartilhada (manequim e personagem com esqueleto).
+export function makeAnimator({ hips, spine, chest, head, legs, arms }, { hipBase = 0.98, armDown = 0, hs = 1, breatheScale = true } = {}) {
+  const st = { phase: 0, t: 0 };
+  const pose = {};
+  const set = (key, obj, axis, target, k, dt) => {
+    const id = key;
+    pose[id] = damp(pose[id] ?? 0, target, k, dt);
+    obj.rotation[axis] = pose[id];
+  };
+
+  return function animate(dt, { speed = 0, grounded = true, vy = 0 }) {
+    st.t += dt;
+    const walk = Math.min(1, speed / 2.0), run = Math.max(0, Math.min(1, (speed - 2.6) / 3.2));
+    st.phase += dt * (speed > 0.1 ? 2.6 + speed * 1.1 : 0);
+    const ph = st.phase;
+    const k = 14;
+    const amp = 0.55 * walk + 0.35 * run;
+    let hipsY = hipBase, lean = 0.05 * walk + 0.2 * run;
+
+    if (!grounded) {
+      const up = vy > 0 ? 1 : 0;
+      for (const l of legs) {
+        set('th' + l.side, l.thigh, 'x', l.side > 0 ? -0.9 : -0.35 - up * 0.2, 10, dt);
+        set('sh' + l.side, l.shin, 'x', l.side > 0 ? 1.3 : 0.7, 10, dt);
+        set('ft' + l.side, l.foot, 'x', 0.3, 10, dt);
+      }
+      for (const a of arms) {
+        set('ua' + a.side, a.upper, 'x', -0.6 * up - 0.2, 10, dt);
+        set('uz' + a.side, a.upper, 'z', a.side * 0.5 - a.side * armDown * 0.5, 10, dt);
+        set('fa' + a.side, a.fore, 'x', -0.8, 10, dt);
+      }
+      lean = 0.12;
+    } else {
+      for (const l of legs) {
+        const p = ph + (l.side > 0 ? 0 : Math.PI);
+        const sw = Math.sin(p);
+        set('th' + l.side, l.thigh, 'x', -sw * amp, k, dt);
+        const kneeBend = Math.max(0, Math.cos(p)) * (0.5 * walk + 0.9 * run) + Math.max(0, -sw) * 0.25 * walk;
+        set('sh' + l.side, l.shin, 'x', kneeBend + 0.03, k, dt);
+        set('ft' + l.side, l.foot, 'x', -Math.min(0, Math.cos(p)) * 0.25 * walk - 0.05 * walk, k, dt);
+      }
+      for (const a of arms) {
+        const p = ph + (a.side > 0 ? Math.PI : 0);
+        const idle = (1 - walk) * Math.sin(st.t * 1.6) * 0.03;
+        set('ua' + a.side, a.upper, 'x', -Math.sin(p) * (0.45 * walk + 0.4 * run) + idle, k, dt);
+        set('uz' + a.side, a.upper, 'z', a.side * (0.07 + 0.08 * run) - a.side * armDown, k, dt);
+        set('fa' + a.side, a.fore, 'x', -(0.18 + 0.35 * walk + 0.9 * run), k, dt);
+      }
+      hipsY = hipBase - Math.abs(Math.cos(ph)) * (0.03 * walk + 0.05 * run) * hs - 0.03 * run * hs;
+    }
+    pose.hy = damp(pose.hy ?? hipBase, hipsY, 18, dt);
+    hips.position.y = pose.hy;
+    set('lean', spine, 'x', lean, 8, dt);
+    set('twist', chest, 'y', Math.sin(ph) * 0.12 * walk, k, dt);
+    hips.rotation.y = -Math.sin(ph) * 0.08 * walk;
+    const breathe = 1 + Math.sin(st.t * 2.2) * 0.012 * (1 - walk);
+    if (breatheScale) chest.scale.set(breathe, breathe, breathe);
+    set('headx', head, 'x', -lean * 0.6 + Math.sin(st.t * 0.7) * 0.02 * (1 - walk), 6, dt);
+  };
 }

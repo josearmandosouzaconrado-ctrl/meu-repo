@@ -7,8 +7,9 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import * as TX from './textures.js';
 import { buildCity, roadLine, R, PIER, SHORE_X, PROM_X0, PROM_X1, EXT } from './city.js';
-import { createMannequin } from './mannequin.js';
-import { Vehicles, sharedCarMats } from './vehicles.js';
+import { Vehicles, sharedCarMats, setVehicleTemplates } from './vehicles.js';
+import { loadAssets } from './assets.js';
+import { createHuman, SKIN_TONES, SHIRTS, PANTS, HAIR } from './human.js';
 import { Input } from './input.js';
 
 const $ = (id) => document.getElementById(id);
@@ -89,7 +90,34 @@ stars.renderOrder = 0;
 
 // ---------- Mundo ----------
 const world = buildCity(scene);
+const loadingEl = $('loading');
+const ASSETS = await loadAssets((what) => { loadingEl.textContent = `CARREGANDO ${what.toUpperCase()}…`; });
+setVehicleTemplates(ASSETS.vehicles);
 const vehicles = new Vehicles(scene, world);
+
+// Distrito de Miami (modelo escaneado) numa ilha do outro lado da água
+if (ASSETS.miami) {
+  const isl = new THREE.Group();
+  const m = ASSETS.miami;
+  const scanMats = new Map();
+  m.traverse((o) => {
+    if (!o.isMesh) return;
+    o.castShadow = false; o.receiveShadow = false;
+    if (!scanMats.has(o.material)) scanMats.set(o.material, new THREE.MeshBasicMaterial({ map: o.material.map, fog: true }));
+    o.material = scanMats.get(o.material);
+  });
+  world.timeFns.push((L) => { for (const mt of scanMats.values()) mt.color.setScalar(1.12 - L * 0.9); });
+  m.scale.setScalar(1.15);
+  m.position.y = 0.9;
+  isl.add(m);
+  const sand = new THREE.Mesh(new THREE.CylinderGeometry(215, 240, 2.4, 64), new THREE.MeshStandardMaterial({ color: '#cdbb8e', roughness: 1 }));
+  sand.position.y = -0.6; isl.add(sand);
+  const grass = new THREE.Mesh(new THREE.CylinderGeometry(196, 200, 0.3, 64), new THREE.MeshStandardMaterial({ color: '#6f7d5c', roughness: 1 }));
+  grass.position.y = 0.6; isl.add(grass);
+  isl.position.set(600, 0, -360);
+  isl.rotation.y = -0.6;
+  scene.add(isl);
+}
 
 // Luzes reais dos postes mais próximos (só à noite) — iluminam o boneco e os carros
 const pointLights = [];
@@ -159,7 +187,7 @@ function applyTime(dt) {
   for (const c of clouds) c.material.color.copy(cur.cloud);
   bloom.strength = quality === 'high' ? cur.bloom : cur.bloom * 0.8; bloom.threshold = cur.thr;
   for (const f of world.timeFns) f(cur.L);
-  sharedCarMats.lights.color.setScalar(0.8 + cur.L * 3.5);
+  sharedCarMats.lights.color.setScalar(Math.max(0, cur.L - 0.25) * 4.5);
   if (moving) { envTimer += dt; if (envTimer > 0.4) { envDirty = true; envTimer = 0; } }
   if (envDirty) {
     envDirty = false;
@@ -202,7 +230,8 @@ setupComposer();
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); setupComposer(); });
 
 // ---------- Jogador (boneco de teste) ----------
-const hero = createMannequin();
+const pick = (a, r = Math.random) => a[Math.floor(r() * a.length)];
+const hero = createHuman(ASSETS.manGeo, { skin: '#d7a684', shirt: '#f4f4f1', pants: '#2b3a55', dark: '#231c18' });
 scene.add(hero.root);
 const START = { x: PROM_X0 + 2.2, z: 14, heading: Math.PI };
 const player = { x: START.x, z: START.z, y: 0.15, vy: 0, vx: 0, vz: 0, heading: START.heading, grounded: true, speed: 0 };
@@ -219,14 +248,15 @@ if (params.has('x')) { player.x = +params.get('x'); player.z = +params.get('z');
 const npcs = [];
 {
   const r = TX.makeRng(808);
-  const looks = [['#d9d9d6', '#b7b7b7', '#e85d75'], ['#c9ced6', '#9aa3ad', '#3f7fd8'], ['#efe4d2', '#c4b59c', '#2bb3a8'], ['#bcbcbc', '#8e8e8e', '#f5a65b'], ['#e6e6e6', '#bdbdbd', '#6a4fb0']];
   for (let i = 0; i < 14; i++) {
     let bi, bj; do { bi = (r() * 5) | 0; bj = (r() * 5) | 0; } while (bi === 2 && bj === 2);
     const x0 = roadLine(bi) + R / 2, x1 = roadLine(bi + 1) - R / 2, z0 = roadLine(bj) + R / 2, z1 = roadLine(bj + 1) - R / 2, o = 2.3;
     const pts = [[x0 + o, z0 + o], [x1 - o, z0 + o], [x1 - o, z1 - o], [x0 + o, z1 - o]];
     if (r() < 0.5) pts.reverse();
-    const [c, j, a] = looks[i % looks.length];
-    const m = createMannequin({ color: c, joint: j, accent: a });
+    const female = i % 2 === 0;
+    const m = createHuman(ASSETS.manGeo, {
+      female, skin: pick(SKIN_TONES, r), shirt: pick(SHIRTS, r), pants: female ? null : pick(PANTS, r), dark: pick(HAIR, r),
+    });
     scene.add(m.root);
     npcs.push({ m, pts, s: r() * 4 * (x1 - x0 - 2 * o), side: x1 - x0 - 2 * o, speed: 1.1 + r() * 0.5, x: 0, z: 0, h: 0, cur: 0 });
   }
@@ -441,7 +471,7 @@ function updateCamera(dt) {
       cam.pitch += (0.2 - cam.pitch) * (1 - Math.exp(-1.5 * dt));
     }
   } else {
-    camTarget.set(player.x, player.y + 1.55, player.z);
+    camTarget.set(player.x, player.y + 1.62, player.z);
     camTarget.x += Math.cos(cam.yaw) * 0.35; camTarget.z -= Math.sin(cam.yaw) * 0.35;
     dist = cam.dist;
   }
@@ -453,7 +483,8 @@ function updateCamera(dt) {
   const gy = world.heightAt(camera.position.x, camera.position.z) + 0.3;
   if (camera.position.y < gy) camera.position.y = gy;
   camera.lookAt(camTarget);
-  if (freeCam) { camera.position.set(freeCam[0], freeCam[1], freeCam[2]); camera.lookAt(freeCam[3], freeCam[4], freeCam[5]); }
+  const fc = window.__free || freeCam;
+  if (fc) { camera.position.set(fc[0], fc[1], fc[2]); camera.lookAt(fc[3], fc[4], fc[5]); }
   // sombra acompanha o foco (com snap ao texel para não tremer)
   const focus = tmpV.copy(camTarget).addScaledVector(camDir, -18);
   const texel = 150 / sun.shadow.mapSize.x;
@@ -519,5 +550,5 @@ const begin = () => {
 startEl.addEventListener('click', begin);
 startEl.addEventListener('touchend', (e) => { e.preventDefault(); begin(); });
 if (params.has('play')) begin();
-window.__game = { renderer, player, cam, vehicles, world, setPreset, get driven() { return driven; }, tryCar };
+window.__game = { renderer, npcs, player, cam, vehicles, world, setPreset, get driven() { return driven; }, tryCar };
 frame();

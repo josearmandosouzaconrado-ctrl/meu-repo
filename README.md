@@ -1,7 +1,6 @@
 # Porto Palmeira — protótipo 3D de mundo aberto
 
-Uma pequena cidade costeira em 3D (estilo mundo aberto) feita com **Three.js**, rodando direto no navegador,
-com um **boneco de teste branco** (manequim articulado) para explorar a cidade.
+Uma pequena cidade costeira em 3D (estilo mundo aberto) feita com **Three.js**, rodando direto no navegador.
 
 ## Como rodar
 
@@ -37,7 +36,14 @@ Abra http://localhost:8080 e clique para jogar. Three.js está incluído em `ven
 - Ciclo de 3 horários: pôr do sol, dia e noite (janelas acesas, postes, neon, estrelas, luzes reais perto do jogador)
 - Sombras dinâmicas, bloom, tone mapping ACES, correção de cor e vinheta, minimapa giratório
 
-Todas as texturas e modelos são **gerados por código** (sem arquivos de imagem/3D externos).
+A cidade, as texturas e a vegetação são **gerados por código**. Modelos 3D em `assets/`:
+
+- `man.glb` — personagem masculino (modelo fornecido pelo usuário, reduzido para 16 mil triângulos). Não tem esqueleto:
+  `src/human.js` cria os ossos pelas proporções do corpo, calcula os pesos automaticamente e pinta camiseta/bermuda
+  por região. É o jogador e os NPCs homens; as NPCs mulheres usam uma variante deformada com cabelo longo e vestido.
+- `vehicles.glb` — 11 carros do pacote de 54 veículos fornecido pelo usuário (com interior e vidro transparente).
+- `miami.glb` — “Miami City” por aaelick, Sketchfab, licença CC BY 4.0
+  (https://sketchfab.com/3d-models/miami-city-30f86a072f3b4b229040a678e2538de7), usado como skyline numa ilha.
 
 ## Estrutura
 
@@ -46,7 +52,9 @@ index.html          HUD, tela inicial, controles de toque
 src/main.js         renderer, céu/hora do dia, câmera, jogador, pedestres, minimapa, loop
 src/city.js         gerador da cidade (ruas, prédios, praia, píer, parque, vegetação, postes)
 src/vehicles.js     modelos de carro, trânsito e física arcade
-src/mannequin.js    boneco de teste (malha com esqueleto) + animação procedural
+src/human.js        personagem com esqueleto automático + roupas por região
+src/assets.js       carregamento dos modelos .glb
+src/mannequin.js    animação procedural (andar/correr/pular) e o manequim antigo
 src/textures.js     texturas procedurais (asfalto, fachadas, areia, água, palmeiras…)
 src/geometry.js     utilitários (caixas com UV em metros, batching, instancing)
 src/input.js        teclado, mouse, joystick virtual

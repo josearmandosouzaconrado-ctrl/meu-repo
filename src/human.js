@@ -1,0 +1,196 @@
+// Personagem humano a partir da malha estática (sem esqueleto) do arquivo assets/man.glb:
+// cria um esqueleto pelas proporções do corpo, calcula os pesos de skinning automaticamente,
+// pinta roupas por região (pele / camisa / calça / escuro = cabelo e sapatos) e reaproveita a
+// animação procedural do manequim. A variante feminina deforma a malha e adiciona cabelo e saia.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { makeAnimator } from './mannequin.js';
+
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// Deformação feminina (aplicada igualmente a vértices e articulações)
+function femaleMorph(p, H) {
+  const yf = p.y / H;
+  if (Math.abs(p.x) < 0.26) {
+    const hip = Math.exp(-(((yf - 0.52) / 0.07) ** 2)) * 0.13;      // quadril mais largo
+    const waist = Math.exp(-(((yf - 0.63) / 0.04) ** 2)) * -0.08;   // cintura mais fina
+    p.x *= 1 + hip + waist;
+  }
+  p.multiplyScalar(0.94);
+  return p;
+}
+
+function landmarks(pos, H) {
+  // ponta dos dedos: vértice com maior |x| (pose em A)
+  let tip = 0, tipY = 0;
+  for (let i = 0; i < pos.count; i++) { const x = Math.abs(pos.getX(i)); if (x > tip) { tip = x; tipY = pos.getY(i); } }
+  const J = {
+    hips: V(0, 0.525 * H, 0), spine: V(0, 0.6 * H, 0), chest: V(0, 0.7 * H, 0), neck: V(0, 0.84 * H, 0), head: V(0, 0.885 * H, 0), top: V(0, 0.98 * H, 0),
+    hip: V(0.05 * H, 0.51 * H, 0), knee: V(0.053 * H, 0.28 * H, 0.005), ankle: V(0.055 * H, 0.047 * H, -0.012 * H), toe: V(0.058 * H, 0.01 * H, 0.07 * H),
+    shoulder: V(0.095 * H, 0.815 * H, -0.01 * H), tip: V(tip, tipY, 0),
+  };
+  const u = J.tip.clone().sub(J.shoulder); const len = u.length(); u.normalize();
+  J.elbow = J.shoulder.clone().addScaledVector(u, 0.4 * len);
+  J.wrist = J.shoulder.clone().addScaledVector(u, 0.745 * len);
+  J.armAngle = Math.atan2(Math.abs(u.x), Math.abs(u.y));
+  return J;
+}
+
+function segDist(p, a, b) {
+  const ab = _ab.subVectors(b, a), ap = _ap.subVectors(p, a);
+  const t = Math.max(0, Math.min(1, ap.dot(ab) / ab.lengthSq()));
+  return [_c.copy(a).addScaledVector(ab, t).distanceTo(p), t];
+}
+const _ab = new THREE.Vector3(), _ap = new THREE.Vector3(), _c = new THREE.Vector3();
+
+const cache = new Map();
+function buildBase(src, female) {
+  const key = female ? 'f' : 'm';
+  if (cache.has(key)) return cache.get(key);
+  let H = 0; src.computeBoundingBox(); H = src.boundingBox.max.y;
+  let J = landmarks(src.attributes.position, H);
+  let parts = [src.clone()];
+  if (female) {
+    const g = parts[0], p = g.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); femaleMorph(v, H); p.setXYZ(i, v.x, v.y, v.z); }
+    for (const k of Object.keys(J)) if (J[k].isVector3) femaleMorph(J[k], H);
+    H *= 0.94;
+    // cabelo longo, saia e busto (peças extras, também esfoladas)
+    const hair = new THREE.SphereGeometry(1, 20, 14); hair.scale(0.112, 0.2, 0.085); hair.translate(0, 0.855 * H, -0.062);
+    const cap = new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5); cap.scale(0.104, 0.075, 0.112); cap.translate(0, 0.943 * H, -0.018);
+    const skirt = new THREE.CylinderGeometry(0.165, 0.27, 0.36 * H / 1.79, 24, 1, true); skirt.translate(0, 0.475 * H, 0.0);
+    const bustL = new THREE.SphereGeometry(0.068, 14, 10); bustL.scale(1, 0.9, 0.8); bustL.translate(0.058, 0.735 * H, 0.085);
+    const bustR = bustL.clone(); bustR.translate(-0.116, 0, 0);
+    for (const [geo, region] of [[hair, 'dark'], [cap, 'dark'], [skirt, 'shirt'], [bustL, 'shirt'], [bustR, 'shirt']]) { geo.userData.region = region; parts.push(geo); }
+  }
+  parts[0].computeVertexNormals();
+  const regionOf = parts.map((g) => g.userData.region || null);
+  const flat = parts.map((g) => {
+    const n = g.index ? g.toNonIndexed() : g.clone();
+    for (const k of Object.keys(n.attributes)) if (k !== 'position' && k !== 'normal') n.deleteAttribute(k);
+    return n;
+  });
+  const counts = flat.map((g) => g.attributes.position.count);
+  const geo = mergeGeometries(flat);
+
+  // ---- esqueleto (posições de repouso no espaço do modelo) ----
+  const S = (s) => V(s * J.hip.x, J.hip.y, J.hip.z);
+  const segs = []; // [nome, a, b, raio]
+  segs.push(['hips', V(0, 0.47 * H, 0), J.spine, 0.16], ['spine', J.spine, J.chest, 0.14], ['chest', J.chest, J.neck, 0.16],
+    ['neck', J.neck, J.head, 0.05], ['head', J.head, J.top, 0.09]);
+  for (const s of [1, -1]) {
+    const m = (v) => V(v.x * s, v.y, v.z);
+    segs.push(['thigh' + s, S(s), m(J.knee), 0.085], ['shin' + s, m(J.knee), m(J.ankle), 0.055], ['foot' + s, m(J.ankle), m(J.toe), 0.04],
+      ['upper' + s, m(J.shoulder), m(J.elbow), 0.05], ['fore' + s, m(J.elbow), m(J.wrist), 0.04], ['hand' + s, m(J.wrist), m(J.tip), 0.03]);
+  }
+  const names = segs.map((s) => s[0]);
+  const pos = geo.attributes.position, n = pos.count;
+  const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), col = new Float32Array(n * 3);
+  const p = new THREE.Vector3();
+  let part = 0, partEnd = counts[0];
+  const bestOf = new Array(n), upperOf = new Float32Array(n), partOf = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    while (i >= partEnd) { part++; partEnd += counts[part]; }
+    p.fromBufferAttribute(pos, i);
+    const yf = p.y / H, ax = Math.abs(p.x);
+    const cand = [];
+    let upperT = 1, best = -1;
+    segs.forEach(([name, a, b, r], bi) => {
+      const side = /-1$/.test(name) ? -1 : /1$/.test(name) ? 1 : 0;
+      const leg = /^(thigh|shin|foot)/.test(name), arm = /^(upper|fore|hand)/.test(name);
+      if (leg && (side * p.x < -0.01 || yf > 0.56)) return;
+      if (arm && (side * p.x < 0.07 * H || yf < 0.36 || yf > 0.86)) return;
+      if ((name === 'neck' || name === 'head') && yf < 0.78) return;
+      if (name === 'hips' && yf > 0.66) return;
+      if (name === 'spine' && (yf < 0.45 || yf > 0.8)) return;
+      if (name === 'chest' && yf < 0.6) return;
+      const [d, t] = segDist(p, a, b);
+      const de = Math.max(0, d - r);
+      cand.push([bi, 1 / Math.pow(de + 0.012, 4), t]);
+    });
+    if (regionOf[part] === 'dark' && part > 0) { cand.length = 0; cand.push([names.indexOf('head'), 1, 0]); }
+    if (regionOf[part] === 'shirt' && part > 0 && yf < 0.6) { cand.length = 0; cand.push([names.indexOf('hips'), 1, 0]); }
+    if (regionOf[part] === 'shirt' && part > 0 && yf >= 0.6) { cand.length = 0; cand.push([names.indexOf('chest'), 1, 0]); }
+    cand.sort((x, y) => y[1] - x[1]);
+    const top = cand.slice(0, 2); const tot = top.reduce((s, c) => s + c[1], 0) || 1;
+    top.forEach((c, k) => { si[i * 4 + k] = c[0] + 1; sw[i * 4 + k] = c[1] / tot; });
+    best = top.length ? names[top[0][0]] : 'hips';
+    if (/^upper/.test(best)) upperT = top[0][2];
+    bestOf[i] = best; upperOf[i] = upperT; partOf[i] = part;
+  }
+  // ---- pintura por região (uma cor por triângulo → bordas nítidas) ----
+  const c3 = new THREE.Vector3();
+  for (let t = 0; t < n; t += 3) {
+    c3.set(0, 0, 0);
+    for (let k = 0; k < 3; k++) { p.fromBufferAttribute(pos, t + k); c3.add(p); }
+    c3.multiplyScalar(1 / 3);
+    const yf = c3.y / H, ax = Math.abs(c3.x), part = partOf[t];
+    const votes = [bestOf[t], bestOf[t + 1], bestOf[t + 2]];
+    const best = votes.find((b, k) => votes.indexOf(b) !== k) || votes[0];
+    const upperT = Math.min(upperOf[t], upperOf[t + 1], upperOf[t + 2]);
+    let r = 1, g = 0, bl = 0;
+    if (regionOf[part]) { r = 0; if (regionOf[part] === 'shirt') g = 1; }
+    else if (yf < 0.048) r = 0;                                                                   // sapatos
+    else if (yf > 0.37 && yf < 0.565 && !/^(upper|fore|hand)/.test(best)) { r = 0; bl = 1; }      // bermuda
+    else if (yf >= 0.565 && yf < 0.83 && (/^(hips|spine|chest)/.test(best) || (/^upper/.test(best) && upperT < 0.5))) { r = 0; g = 1; } // camiseta
+    else if (yf > 0.955 || (yf > 0.9 && c3.z < -0.03 * H) || (yf > 0.925 && c3.z < -0.01 && ax > 0.07 * H)) r = 0; // cabelo
+    for (let k = 0; k < 3; k++) { col[(t + k) * 3] = r; col[(t + k) * 3 + 1] = g; col[(t + k) * 3 + 2] = bl; }
+  }
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+  geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.computeBoundingSphere();
+  const base = { geo, J, H, names };
+  cache.set(key, base);
+  return base;
+}
+
+function paintMaterial(c) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0 });
+  const u = { uSkin: { value: new THREE.Color(c.skin) }, uShirt: { value: new THREE.Color(c.shirt) }, uPants: { value: new THREE.Color(c.pants) }, uDark: { value: new THREE.Color(c.dark) } };
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.fragmentShader = 'uniform vec3 uSkin, uShirt, uPants, uDark;\n' + sh.fragmentShader.replace('#include <color_fragment>',
+      '#if defined( USE_COLOR )\n diffuseColor.rgb *= uSkin * vColor.r + uShirt * vColor.g + uPants * vColor.b + uDark * max(0.0, 1.0 - vColor.r - vColor.g - vColor.b);\n#endif');
+  };
+  m.customProgramCacheKey = () => 'humanPaint';
+  return m;
+}
+
+export function createHuman(srcGeo, { female = false, skin = '#c99a7a', shirt = '#f2f2f2', pants = '#2d3e5c', dark = '#2a2320' } = {}) {
+  const { geo, J, H, names } = buildBase(srcGeo, female);
+  const root = new THREE.Group();
+  const bones = [new THREE.Bone()]; // 0 = raiz
+  const byName = {};
+  const mk = (name, parent, world) => {
+    const b = new THREE.Bone(); b.name = name;
+    const pw = parent.userData.world || V(0, 0, 0);
+    b.position.copy(world).sub(pw); b.userData.world = world.clone();
+    parent.add(b); byName[name] = b; return b;
+  };
+  bones[0].userData.world = V(0, 0, 0);
+  const hips = mk('hips', bones[0], J.hips);
+  const spine = mk('spine', hips, J.spine), chest = mk('chest', spine, J.chest), neck = mk('neck', chest, J.neck), head = mk('head', neck, J.head);
+  const legs = [], arms = [];
+  for (const s of [1, -1]) {
+    const m = (v) => V(v.x * s, v.y, v.z);
+    const thigh = mk('thigh' + s, hips, m(J.hip)), shin = mk('shin' + s, thigh, m(J.knee)), foot = mk('foot' + s, shin, m(J.ankle));
+    const upper = mk('upper' + s, chest, m(J.shoulder)), fore = mk('fore' + s, upper, m(J.elbow)), hand = mk('hand' + s, fore, m(J.wrist));
+    legs.push({ thigh, shin, foot, side: s }); arms.push({ upper, fore, wrist: hand, side: s });
+  }
+  for (const nm of names) bones.push(byName[nm]);
+  const mesh = new THREE.SkinnedMesh(geo, paintMaterial({ skin, shirt, pants: pants || shirt, dark }));
+  mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
+  mesh.add(bones[0]);
+  bones[0].updateMatrixWorld(true);
+  mesh.bind(new THREE.Skeleton(bones));
+  root.add(mesh);
+  const animate = makeAnimator({ hips, spine, chest, head, legs, arms }, { hipBase: J.hips.y, armDown: Math.max(0, J.armAngle - 0.13), hs: H / 1.9, breatheScale: false });
+  return { root, animate, height: H };
+}
+
+export const SKIN_TONES = ['#f1c7a8', '#e0ac88', '#c68e68', '#a56f4e', '#7d4f35', '#5a3824'];
+export const SHIRTS = ['#f2f2f2', '#1d1f24', '#d94a5a', '#3f7fd8', '#2bb3a8', '#f5a65b', '#8f6ad8', '#e8d36a', '#6b8f4e', '#ff7fb0'];
+export const PANTS = ['#2d3e5c', '#1f1f22', '#7b6a55', '#4b5563', '#c9b48a', '#3b4f3a', '#e8e4da'];
+export const HAIR = ['#1c1714', '#3a2a1f', '#6b4a2b', '#a87a46', '#d9c08a', '#2b2b2b'];
