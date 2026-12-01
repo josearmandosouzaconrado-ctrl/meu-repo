@@ -79,5 +79,7 @@ Parâmetros de URL úteis para teste: `?t=0|1|2` (hora inicial), `?q=low` (quali
 
 ## APK (Android)
 
-`android/` tem o app Android (uma tela com WebView que roda o jogo a partir dos arquivos do próprio APK).
-Para gerar: `android/build-apk.sh` (precisa de Java 17+ e internet para baixar Apktool e uber-apk-signer do GitHub).
+`android/` é um projeto Android (Gradle, Java) com uma tela WebView que roda o jogo a partir dos arquivos do próprio APK.
+O workflow `.github/workflows/apk.yml` compila o APK no GitHub Actions a cada push e publica em **Releases**
+(arquivo `porto-palmeira.apk`, assinado com chave de debug — dá para instalar direto no celular).
+Também dá para abrir a pasta `android/` no Android Studio (copie o jogo para `android/app/src/main/assets/www/` antes).

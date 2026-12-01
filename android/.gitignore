@@ -1,6 +1,6 @@
-.tools/
+.gradle/
 build/
-app/assets/
 app/build/
-app/dist/
-porto-palmeira.apk
+app/src/main/assets/
+local.properties
+*.apk
