@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Porto Palmeira</title>
+<meta name="description" content="Protótipo 3D de mundo aberto: uma pequena cidade costeira com um boneco de teste.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --hud-bg: rgba(8, 10, 18, 0.55);
+    --hud-fg: #f5f3ef;
+    --accent: #ff4fa3;
+    --accent2: #35e0ff;
+    --sun: #ffb35c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --hud-bg: rgba(8, 10, 18, 0.6); }
+  }
+  :root[data-theme="dark"] { --hud-bg: rgba(8, 10, 18, 0.6); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d14; color: var(--hud-fg);
+    font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; touch-action: none;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* ---------- Tela inicial ---------- */
+  #start { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 18px; padding: 24px 16px; text-align: center; cursor: pointer;
+    background: radial-gradient(120% 80% at 50% 100%, rgba(255,120,80,.55) 0%, rgba(150,40,120,.55) 40%, rgba(12,12,30,.92) 80%); }
+  #start h1 { margin: 0; font-family: Anton, Impact, sans-serif; font-weight: 400; letter-spacing: 2px; line-height: .95;
+    font-size: clamp(48px, 12vw, 128px); text-transform: uppercase;
+    background: linear-gradient(180deg, #fff6c9 0%, #ffb35c 35%, #ff4fa3 70%, #8a3cff 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 6px 24px rgba(255, 79, 163, .45)); }
+  #start .sub { font-size: clamp(13px, 2.4vw, 16px); letter-spacing: 6px; text-transform: uppercase; opacity: .85; }
+  #start .play { margin-top: 10px; padding: 14px 34px; border-radius: 999px; font-weight: 800; letter-spacing: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--sun)); color: #1a0c14; text-transform: uppercase;
+    box-shadow: 0 10px 40px rgba(255, 79, 163, .45); }
+  #start .keys { max-width: 560px; font-size: 13px; line-height: 1.7; opacity: .8; }
+  #start .keys b { display: inline-block; min-width: 22px; padding: 0 6px; margin: 0 2px; border-radius: 5px;
+    background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25); }
+  #loading { font-size: 13px; letter-spacing: 3px; opacity: .8; }
+  #start.ready #loading { display: none; }
+  #start:not(.ready) .play { opacity: .35; }
+
+  /* ---------- HUD ---------- */
+  .hud { position: fixed; z-index: 5; pointer-events: none; }
+  #minimapWrap { left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom));
+    width: clamp(120px, 22vw, 190px); aspect-ratio: 1; border-radius: 50%; overflow: hidden;
+    border: 3px solid rgba(255,255,255,.85); box-shadow: 0 6px 28px rgba(0,0,0,.45); background: #0c1a24; }
+  #minimap { width: 100%; height: 100%; display: block; }
+  #clock { top: max(14px, env(safe-area-inset-top)); right: 16px; text-align: right; }
+  #clock .time { font-family: Anton, Impact, sans-serif; font-size: 34px; line-height: 1; letter-spacing: 1px;
+    text-shadow: 0 2px 10px rgba(0,0,0,.6); }
+  #clock .label { font-size: 12px; letter-spacing: 3px; text-transform: uppercase; opacity: .85;
+    text-shadow: 0 1px 6px rgba(0,0,0,.7); }
+  #title { top: max(14px, env(safe-area-inset-top)); left: 16px; font-family: Anton, Impact, sans-serif;
+    font-size: 22px; letter-spacing: 2px; text-transform: uppercase; text-shadow: 0 2px 10px rgba(0,0,0,.6); opacity: .9; }
+  #title small { display: block; font-family: Inter, sans-serif; font-size: 10px; letter-spacing: 3px; opacity: .8; }
+  #prompt { left: 50%; bottom: 22%; transform: translateX(-50%); padding: 10px 18px; border-radius: 10px;
+    background: var(--hud-bg); backdrop-filter: blur(6px); font-size: 14px; display: none; white-space: nowrap; }
+  #prompt b { color: var(--sun); }
+  #speedo { right: 20px; bottom: 24px; text-align: right; display: none; }
+  #speedo .v { font-family: Anton, Impact, sans-serif; font-size: 54px; line-height: 1; text-shadow: 0 2px 12px rgba(0,0,0,.6); }
+  #speedo .u { font-size: 12px; letter-spacing: 3px; opacity: .85; }
+  #help { top: 70px; left: 16px; max-width: 300px; padding: 12px 14px; border-radius: 12px; background: var(--hud-bg);
+    backdrop-filter: blur(6px); font-size: 12.5px; line-height: 1.75; display: none; }
+  #help b { display: inline-block; min-width: 20px; padding: 0 5px; border-radius: 4px; background: rgba(255,255,255,.14); }
+  #fps { left: 50%; bottom: 6px; transform: translateX(-50%); font-size: 11px; opacity: .55; white-space: nowrap; }
+
+  /* ---------- Controles de toque ---------- */
+  #touch { position: fixed; inset: 0; z-index: 4; display: none; }
+  body.touch #touch { display: block; }
+  body.touch #minimapWrap { width: 112px; bottom: auto; top: 64px; }
+  #joy { position: absolute; left: max(22px, env(safe-area-inset-left)); bottom: max(26px, env(safe-area-inset-bottom));
+    width: 136px; height: 136px; border-radius: 50%; background: rgba(255,255,255,.10); border: 2px solid rgba(255,255,255,.35); }
+  #joyKnob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%;
+    background: rgba(255,255,255,.75); box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+  .tbtn { position: absolute; width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: #fff;
+    background: rgba(10,12,20,.45); border: 2px solid rgba(255,255,255,.45); backdrop-filter: blur(4px); }
+  .tbtn.on { background: rgba(255,79,163,.7); }
+  #bJump { right: 24px; bottom: 36px; width: 76px; height: 76px; }
+  #bRun  { right: 112px; bottom: 26px; }
+  #bCar  { right: 30px; bottom: 126px; }
+  #bTime { right: 16px; top: 84px; width: 50px; height: 50px; font-size: 9px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/build/three.module.min.js",
+  "three/addons/": "./vendor/three/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="start">
+  <div class="sub">um protótipo de mundo aberto</div>
+  <h1>Porto<br>Palmeira</h1>
+  <div id="loading">CONSTRUINDO A CIDADE…</div>
+  <div class="play">Clique para jogar</div>
+  <div class="keys">
+    <b>W</b><b>A</b><b>S</b><b>D</b> andar &nbsp;·&nbsp; <b>Shift</b> correr &nbsp;·&nbsp; <b>Espaço</b> pular<br>
+    <b>Mouse</b> câmera &nbsp;·&nbsp; <b>E</b> entrar/sair do carro &nbsp;·&nbsp; <b>T</b> hora do dia &nbsp;·&nbsp; <b>H</b> ajuda
+  </div>
+</div>
+
+<div id="title" class="hud">Porto Palmeira<small>protótipo · boneco de teste</small></div>
+<div id="clock" class="hud"><div class="time">18:42</div><div class="label">Pôr do sol</div></div>
+<div id="fps" class="hud"></div>
+<div id="minimapWrap" class="hud"><canvas id="minimap" width="380" height="380"></canvas></div>
+<div id="prompt" class="hud">Pressione <b>E</b> para entrar no carro</div>
+<div id="speedo" class="hud"><div class="v">0</div><div class="u">KM/H</div></div>
+<div id="help" class="hud">
+  <b>W A S D</b> / setas — andar<br>
+  <b>Shift</b> — correr &nbsp; <b>Espaço</b> — pular / freio de mão<br>
+  <b>Mouse</b> — girar câmera &nbsp; <b>Roda</b> — zoom<br>
+  <b>E</b> — entrar / sair do carro<br>
+  <b>T</b> — mudar hora (pôr do sol · dia · noite)<br>
+  <b>Q</b> — qualidade gráfica &nbsp; <b>H</b> — esconder ajuda
+</div>
+
+<div id="touch">
+  <div id="joy"><div id="joyKnob"></div></div>
+  <div class="tbtn" id="bJump">Pular</div>
+  <div class="tbtn" id="bRun">Correr</div>
+  <div class="tbtn" id="bCar">Carro</div>
+  <div class="tbtn" id="bTime">Hora</div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
