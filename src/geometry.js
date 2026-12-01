@@ -86,7 +86,7 @@ const CHUNK = 220;
 // Instâncias divididas por pedaço do mapa (permite culling por câmera e por sombra)
 export function instanced(geo, mat, items, parent, opts = {}) {
   const groups = new Map();
-  for (const it of items) { const k = `${Math.floor(it.x / 260)},${Math.floor(it.z / 260)}`; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(it); }
+  for (const it of items) { const k = `${Math.floor(it.x / 130)},${Math.floor(it.z / 130)}`; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(it); }
   const meshes = [];
   for (const list of groups.values()) meshes.push(instancedOne(geo, mat, list, parent, opts));
   return meshes;

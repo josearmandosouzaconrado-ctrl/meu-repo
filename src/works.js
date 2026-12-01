@@ -493,6 +493,8 @@ export class Works {
     const door = V2(car.x + left.x * (car.T.W / 2 + 0.45) + fwd.x * 1.6, car.z + left.z * (car.T.W / 2 + 0.45) + fwd.z * 1.6);
     const spot = V2(door.x + left.x * 0.7 + fwd.x * 2.4, door.z + left.z * 0.7 + fwd.z * 2.4);
     const dr = tr.driver;
+    const inCab = tr.state === 'drive' || tr.state === 'dump';
+    if (!!car.driver !== inCab) this.vehicles.setDriver(car, inCab);
     const walk = (from, to, k) => { const x = from.x + (to.x - from.x) * k, z = from.z + (to.z - from.z) * k; dr.root.position.set(x, heightAt(x, z), z); dr.root.rotation.y = Math.atan2(to.x - from.x, to.z - from.z); };
     switch (tr.state) {
       case 'drive': if (tr.path) this.driveTruck(tr, dt, ctx.player); break;

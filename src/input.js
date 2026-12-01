@@ -36,6 +36,41 @@ export class Input {
     canvas.addEventListener('wheel', (e) => { this.wheel += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
 
     this.setupTouch();
+
+    // ---- Controle (PS4/DualShock via Bluetooth, Xbox etc.) ----
+    // Navegador: Gamepad API. APK Android: o app chama window.__nativePad(axes, buttons).
+    this.pad = { active: false, axes: [0, 0, 0, 0], buttons: new Array(17).fill(0), prev: new Array(17).fill(0), lastNative: 0, name: '' };
+    this.driving = false;
+    window.__nativePad = (axes, buttons) => {
+      this.pad.native = { axes, buttons }; this.pad.lastNative = performance.now();
+      if (!this.pad.announced) { this.pad.announced = true; this.onPadConnect && this.onPadConnect('Controle'); }
+    };
+    addEventListener('gamepadconnected', (e) => { this.onPadConnect && this.onPadConnect(e.gamepad.id); });
+  }
+
+  // Lê o controle uma vez por quadro (dt em segundos)
+  poll(dt) {
+    const P = this.pad;
+    let axes = null, buttons = null;
+    const gps = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (const g of gps || []) if (g && g.connected) { axes = g.axes; buttons = g.buttons.map((b) => (typeof b === 'object' ? b.value : b)); P.name = g.id; break; }
+    if (!axes && P.native && performance.now() - P.lastNative < 60000) { axes = P.native.axes; buttons = P.native.buttons; }
+    if (!axes) { P.active = false; return; }
+    const dz = (v) => (Math.abs(v) < 0.15 ? 0 : (v - Math.sign(v) * 0.15) / 0.85);
+    P.axes = [dz(axes[0] || 0), dz(axes[1] || 0), dz(axes[2] || 0), dz(axes[3] || 0)];
+    P.prev = P.buttons; P.buttons = Array.from({ length: 17 }, (_, i) => buttons[i] || 0);
+    const anyInput = P.axes.some((v) => v !== 0) || P.buttons.some((v) => v > 0.1);
+    if (anyInput) P.active = true;
+    if (!P.active) return;
+    const down = (i) => P.buttons[i] > 0.5 && !(P.prev[i] > 0.5);
+    if (down(3)) this.pressed.add('KeyE');          // Triângulo: entrar/sair/interagir
+    if (down(2)) this.pressed.add('Space');         // Quadrado: pular
+    if (down(9)) this.pressed.add('KeyT');          // Options: hora do dia
+    if (down(8)) this.pressed.add('KeyH');          // Share: ajuda
+    if (down(1)) this.pressed.add('Escape');        // Bolinha: fechar loja
+    if (P.buttons.some((v, i) => v > 0.5 && !(P.prev[i] > 0.5))) this.pressed.add('PadAny');
+    // analógico direito = câmera (convertido em "pixels" como o mouse)
+    if (P.axes[2] || P.axes[3]) { this.look.x += P.axes[2] * 950 * dt; this.look.y += P.axes[3] * 650 * dt; this.lastLook = performance.now(); }
   }
 
   setupTouch() {
@@ -93,10 +128,16 @@ export class Input {
     let x = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
     let y = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
     if (this.joy.active) { x = this.joy.x; y = this.joy.y; }
+    const P = this.pad;
+    if (P.active) {
+      if (P.axes[0]) x = P.axes[0];
+      if (this.driving) { const g = P.buttons[7] - P.buttons[6]; if (Math.abs(g) > 0.05) y = g; else if (P.axes[1]) y = -P.axes[1]; }
+      else if (P.axes[1]) y = -P.axes[1];
+    }
     return { x, y };
   }
-  get run() { return this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.touchRun || (this.joy.active && Math.hypot(this.joy.x, this.joy.y) > 0.92); }
-  get jumpHeld() { return this.keys.has('Space') || this.touchJump; }
+  get run() { return this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.touchRun || (this.joy.active && Math.hypot(this.joy.x, this.joy.y) > 0.92) || (this.pad.active && this.pad.buttons[0] > 0.5); }
+  get jumpHeld() { return this.keys.has('Space') || this.touchJump || (this.pad.active && (this.pad.buttons[5] > 0.5 || this.pad.buttons[2] > 0.5)); }
   consume(code) { const h = this.pressed.has(code); this.pressed.delete(code); return h; }
   endFrame() { this.pressed.clear(); this.look.x = this.look.y = 0; this.wheel = 0; }
 }

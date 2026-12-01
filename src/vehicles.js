@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { N, P, roadLine, LANE, heightAt, GI0, GI1, GJ0, GJ1, signal } from './city.js';
 import { transformed } from './geometry.js';
+import { createDriver, BUST_HEIGHT } from './human.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const sharedCarMats = {
@@ -57,19 +58,35 @@ export function createCar(name) {
   const lights = new THREE.Mesh(lightGeo(name, T), sharedCarMats.lights);
   lights.renderOrder = 3;
   chassis.add(lights);
-  return { group, chassis, wheels, T, type, name };
+  // banco do motorista (lado esquerdo = +x), na altura certa para a cabeça ficar abaixo do teto
+  const seat = new THREE.Group();
+  const gb = tpl.glass;
+  if (gb) {
+    const sc = Math.min(0.9, Math.max(0.7, (gb.max.y - gb.min.y + 0.55) / BUST_HEIGHT));
+    seat.position.set(Math.min(T.W * 0.2, gb.max.x * 0.42), gb.max.y - 0.08 - BUST_HEIGHT * sc, gb.min.z + (gb.max.z - gb.min.z) * (T.L > 6 ? 0.55 : 0.6));
+    seat.userData.scale = sc;
+  } else { seat.position.set(T.W * 0.2, T.H * 0.35, 0); seat.userData.scale = 0.8; }
+  chassis.add(seat);
+  return { group, chassis, wheels, T, type, name, seat };
 }
 
 // ----------------------------------------------------------------------------------------------
 export class Vehicles {
-  constructor(scene, world) {
-    this.scene = scene; this.world = world;
+  constructor(scene, world, { traffic = 30, parkedKeep = 1, viewDist = 170 } = {}) {
+    this.scene = scene; this.world = world; this.viewDist = viewDist;
     this.cars = [];
     for (const s of world.parkedSpots) {
+      if (parkedKeep < 1 && Math.random() > parkedKeep) continue;
       const car = this.spawn(randModel(), s.x, s.z, s.h);
       car.parked = true;
     }
-    for (let i = 0; i < 30; i++) this.spawnTraffic();
+    for (let i = 0; i < traffic; i++) this.spawnTraffic();
+  }
+
+  // mostra/esconde alguém sentado ao volante
+  setDriver(car, on, hero = false) {
+    if (car.driver && (!on || car.driver.userData.hero !== hero)) { car.driver.removeFromParent(); car.driver = null; }
+    if (on && !car.driver) { car.driver = createDriver({ hero, scale: car.seat.userData.scale }); car.driver.userData.hero = hero; car.seat.add(car.driver); }
   }
 
   spawn(type, x, z, heading) {
@@ -96,6 +113,7 @@ export class Vehicles {
       if (this.cars.some((c) => Math.hypot(c.x - p.x, c.z - p.z) < 9)) continue;
       const car = this.spawn(randModel(), p.x, p.z, p.h);
       car.traffic = tr; car.speed = tr.cruise;
+      this.setDriver(car, true);
       return car;
     }
   }
@@ -248,7 +266,7 @@ export class Vehicles {
     for (const car of this.cars) {
       if (car === driven) { car.group.visible = true; continue; }
       if (car.mission) { if (camPos) car.group.visible = (car.x - camPos.x) ** 2 + (car.z - camPos.z) ** 2 < 260 * 260; this.place(car, dt); continue; }
-      if (camPos) car.group.visible = (car.x - camPos.x) ** 2 + (car.z - camPos.z) ** 2 < 170 * 170;
+      if (camPos) car.group.visible = (car.x - camPos.x) ** 2 + (car.z - camPos.z) ** 2 < this.viewDist * this.viewDist;
       if (car.traffic) this.updateTraffic(car, dt, player);
       else if (!car.parked && Math.abs(car.speed) > 0.01) {
         car.speed -= Math.sign(car.speed) * Math.min(Math.abs(car.speed), 6 * dt);

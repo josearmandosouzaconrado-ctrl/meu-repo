@@ -196,25 +196,60 @@ function paintMaterial(c) {
 //    (o arquivo não tem normais; o GLTFLoader liga o sombreamento facetado sozinho, como manda o padrão glTF);
 //  - só escala uniforme (setScalar). O rig antigo continua disponível com ?rig=1 na URL.
 export const RIG = typeof location !== 'undefined' && new URLSearchParams(location.search).has('rig');
-let RAW = null;
-export function setRawHuman(gltfScene) {
+let RAW = null, RAW_NPC = null;
+function prepRaw(gltfScene) {
   gltfScene.updateMatrixWorld(true);
   let mesh = null;
   gltfScene.traverse((o) => { if (o.isMesh && !mesh) mesh = o; });
   const box = new THREE.Box3().setFromObject(mesh);
   // o material padrão do glTF é metálico (metalness 1); só esse parâmetro do material é ajustado
   mesh.material.metalness = 0; mesh.material.roughness = 0.75; mesh.material.color.set('#d9d6d2');
-  RAW = { mesh, box, height: box.max.y - box.min.y };
+  return { mesh, box, height: box.max.y - box.min.y, busts: {} };
+}
+// hero: model.glb original; npc: versão leve gerada à parte (assets/man_npc.glb)
+export function setRawHuman(gltfScene, npcScene) { RAW = prepRaw(gltfScene); RAW_NPC = npcScene ? prepRaw(npcScene) : RAW; }
+
+// Só o tronco (da cintura para cima) para sentar ao volante: escolhe triângulos, não mexe em vértices.
+function bustGeometry(R, cutFromFeet) {
+  if (R.busts[cutFromFeet]) return R.busts[cutFromFeet];
+  const g = R.mesh.geometry, P = g.attributes.position, cut = R.box.min.y + cutFromFeet;
+  const I = g.index ? g.index.array : null, n = I ? I.length : P.count, keep = [];
+  for (let t = 0; t < n; t += 3) {
+    const a = I ? I[t] : t, b = I ? I[t + 1] : t + 1, c = I ? I[t + 2] : t + 2;
+    if (!(P.getY(a) > cut && P.getY(b) > cut && P.getY(c) > cut)) continue;
+    // sem antebraços/mãos (na A-pose eles atravessariam a porta); mantém tronco, ombros e braço
+    const low = R.box.min.y + 1.25, arm = (v) => Math.abs(P.getX(v)) > 0.34 && P.getY(v) < low;
+    if (arm(a) || arm(b) || arm(c)) continue;
+    keep.push(a, b, c);
+  }
+  const bg = new THREE.BufferGeometry();
+  for (const k of Object.keys(g.attributes)) bg.setAttribute(k, g.attributes[k]);   // mesmos atributos (compartilhados)
+  bg.setIndex(keep);
+  bg.computeBoundingSphere();
+  R.busts[cutFromFeet] = bg;
+  return bg;
+}
+const BUST_CUT = 0.9;   // metros a partir dos pés (modelo com 1,9 m)
+export const BUST_HEIGHT = 1.904 - BUST_CUT;
+export function createDriver({ hero = false, scale = 0.85 } = {}) {
+  const R = hero ? RAW : RAW_NPC;
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(bustGeometry(R, BUST_CUT), R.mesh.material);
+  m.position.y = -(R.box.min.y + BUST_CUT);
+  m.castShadow = false; m.receiveShadow = true;
+  const holder = new THREE.Group(); holder.scale.setScalar(scale); holder.add(m); g.add(holder);
+  return g;
 }
 
-function createRawHuman({ height = 1.8 } = {}) {
+function createRawHuman({ height = 1.8, hero = false } = {}) {
+  const R = hero ? RAW : RAW_NPC;
   const root = new THREE.Group();
-  const s = height / RAW.height;                 // escala uniforme
+  const s = height / R.height;                   // escala uniforme
   const holder = new THREE.Group();
   holder.scale.setScalar(s);
-  const m = new THREE.Mesh(RAW.mesh.geometry, RAW.mesh.material);  // geometria compartilhada, intacta
-  m.position.y = -RAW.box.min.y;               // pés no chão (posição do objeto, não dos vértices)
-  m.castShadow = true; m.receiveShadow = true;
+  const m = new THREE.Mesh(R.mesh.geometry, R.mesh.material);  // geometria compartilhada, intacta
+  m.position.y = -R.box.min.y;                 // pés no chão (posição do objeto, não dos vértices)
+  m.castShadow = hero; m.receiveShadow = true;
   holder.add(m); root.add(holder);
   // pontos de encaixe (não deformam nada): mão esquerda e cabeça
   const hand = new THREE.Object3D(); hand.position.set(-0.55 * s, 0.93 * s, 0.05 * s); root.add(hand);
@@ -223,7 +258,7 @@ function createRawHuman({ height = 1.8 } = {}) {
 }
 
 export function createHuman(srcGeo, opts = {}) {
-  if (!RIG && RAW) return createRawHuman({ height: opts.female ? 1.72 : 1.86 });
+  if (!RIG && RAW) return createRawHuman({ height: opts.female ? 1.72 : 1.86, hero: !!opts.hero });
   return createRiggedHuman(srcGeo, opts);
 }
 

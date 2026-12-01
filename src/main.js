@@ -28,10 +28,12 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 TX.setMaxAnisotropy(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
 
-let quality = params.get('q') === 'low' || isTouch ? 'low' : 'high';
+let quality = params.get('q') === 'low' || (isTouch && params.get('q') !== 'high') ? 'low' : 'high';
+const LOW = quality === 'low';            // perfil inicial (quantidade de carros/NPCs/luzes)
+let dynScale = 1;                          // resolução dinâmica no modo leve (0,55 … 1)
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.2, 6000);
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.2, LOW ? 2600 : 6000);
 scene.fog = new THREE.FogExp2('#d69a86', 0.002);
 
 // ---------- Céu, sol e ambiente ----------
@@ -95,8 +97,26 @@ const world = buildCity(scene);
 const loadingEl = $('loading');
 const ASSETS = await loadAssets((what) => { loadingEl.textContent = `CARREGANDO ${what.toUpperCase()}…`; });
 setVehicleTemplates(ASSETS.vehicles);
-const vehicles = new Vehicles(scene, world);
+const vehicles = new Vehicles(scene, world, { traffic: LOW ? 14 : 30, parkedKeep: LOW ? 0.45 : 1, viewDist: LOW ? 100 : 170 });
 const works = new Works(scene, world, vehicles, ASSETS);
+
+// Modo leve: esconde pedaços da cidade longe da câmera (a névoa cobre o corte)
+const cullList = [];
+world.root.traverse((o) => {
+  if (!(o.isMesh) || !o.geometry) return;
+  if (o.isInstancedMesh && !o.boundingSphere) o.computeBoundingSphere();
+  if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+  const bs = o.isInstancedMesh ? o.boundingSphere : o.geometry.boundingSphere;
+  if (!bs || bs.radius > 260) return;          // chão, mar e morros ficam sempre
+  o.updateMatrixWorld(true);
+  cullList.push({ o, c: o.isInstancedMesh ? bs.center.clone() : bs.center.clone().applyMatrix4(o.matrixWorld), r: bs.radius });
+});
+let cullT = 0;
+function distanceCull(dt) {
+  cullT -= dt; if (cullT > 0) return; cullT = 0.4;
+  const low = quality === 'low', p = camera.position;
+  for (const it of cullList) it.o.visible = !low || it.c.distanceTo(p) - it.r < (it.o.isInstancedMesh ? 260 : 340);
+}
 
 // Distrito de Miami (modelo escaneado) numa ilha do outro lado da água
 if (ASSETS.miami) {
@@ -120,7 +140,7 @@ if (ASSETS.miami) {
 
 // Luzes reais dos postes mais próximos (só à noite) — iluminam o boneco e os carros
 const pointLights = [];
-for (let i = 0; i < 6; i++) {
+for (let i = 0; i < (LOW ? 2 : 6); i++) {
   const pl = new THREE.PointLight('#ffcf8f', 0, 22, 1.6);
   scene.add(pl); pointLights.push(pl);
 }
@@ -179,7 +199,7 @@ function applyTime(dt) {
   }
   sun.color.copy(cur.sun); sun.intensity = cur.sunI;
   hemi.color.copy(cur.hemiSky); hemi.groundColor.copy(cur.hemiGround); hemi.intensity = cur.hemiI;
-  scene.fog.color.copy(cur.fog); scene.fog.density = cur.fogD;
+  scene.fog.color.copy(cur.fog); scene.fog.density = cur.fogD * (quality === 'low' ? 2.6 : 1);
   renderer.toneMappingExposure = cur.exposure;
   scene.environmentIntensity = cur.env;
   stars.material.opacity = cur.stars;
@@ -204,9 +224,15 @@ function applyTime(dt) {
 // ---------- Pós-processamento ----------
 let composer, bloom;
 function setupComposer() {
-  const pr = quality === 'high' ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 1.25);
+  const pr = quality === 'high' ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 1) * dynScale;
   renderer.setPixelRatio(pr);
   renderer.setSize(innerWidth, innerHeight, false);
+  renderer.shadowMap.type = quality === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = quality === 'high';
+  const szL = quality === 'high' ? 4096 : 1024;
+  if (sun.shadow.mapSize.x !== szL) { sun.shadow.mapSize.set(szL, szL); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  if (!bloom) bloom = { strength: 0, threshold: 1 };
+  if (quality === 'low') { composer = null; return; }   // modo leve: sem pós-processamento (desenha direto na tela)
   const rt = new THREE.WebGLRenderTarget(innerWidth * pr, innerHeight * pr, { type: THREE.HalfFloatType, samples: quality === 'high' ? 4 : 2 });
   composer = new EffectComposer(renderer, rt);
   composer.setPixelRatio(pr); composer.setSize(innerWidth, innerHeight);
@@ -226,21 +252,21 @@ function setupComposer() {
         vec2 d = vUv - 0.5; c.rgb *= 1.0 - uVig * dot(d, d) * 1.6;
         gl_FragColor = vec4(clamp(c.rgb, 0.0, 1.0), c.a); }`,
   }));
-  const sz = quality === 'high' ? 4096 : 2048;
-  if (sun.shadow.mapSize.x !== sz) { sun.shadow.mapSize.set(sz, sz); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
 }
 setupComposer();
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); setupComposer(); });
 
 // ---------- Jogador (boneco de teste) ----------
 const pick = (a, r = Math.random) => a[Math.floor(r() * a.length)];
-const hero = createHuman(ASSETS.manGeo, { longPants: true, skin: '#d7a684', shirt: '#f4f4f1', pants: '#3a4f73', dark: '#231c18' });
+const hero = createHuman(ASSETS.manGeo, { hero: true, longPants: true, skin: '#d7a684', shirt: '#f4f4f1', pants: '#3a4f73', dark: '#231c18' });
 scene.add(hero.root);
 const shops = new Shops(scene, world, ASSETS, hero);
+if (LOW) hero.root.traverse((o) => { if (o.isMesh) o.castShadow = false; });
 const START = { x: PROM_X0 + 2.2, z: 14, heading: Math.PI };
 const player = { x: START.x, z: START.z, y: 0.15, vy: 0, vx: 0, vz: 0, heading: START.heading, grounded: true, speed: 0 };
 let driven = null;
 const input = new Input(canvas);
+input.onPadConnect = (name) => shops.toast('🎮 Controle conectado' + (name && name !== 'Controle' ? ': ' + name.replace(/\(.*\)/, '').slice(0, 40) : '') + '<br><small>Triângulo entra no carro · R2 acelera · L2 freia · R1 freio de mão</small>');
 const cam = { yaw: 0.35, pitch: 0.14, dist: 5.4, cur: 5.4, carDist: 8.5 };
 if (params.has('yaw')) cam.yaw = +params.get('yaw');
 if (params.has('pitch')) cam.pitch = +params.get('pitch');
@@ -252,7 +278,7 @@ if (params.has('x')) { player.x = +params.get('x'); player.z = +params.get('z');
 const npcs = [];
 {
   const r = TX.makeRng(808);
-  for (let i = 0; i < 22; i++) {
+  for (let i = 0; i < (LOW ? 12 : 22); i++) {
     let pts;
     if (i >= 16) {   // caminhando no calçadão da praia
       const x = PROM_X0 + 1.6 + (i % 2) * 2.2, za = -130 + r() * 60, zb = za + 120 + r() * 100;
@@ -293,7 +319,7 @@ function updateNPCs(dt) {
     n.m.root.position.set(x, world.heightAt(x, z), z);
     n.m.root.rotation.y = n.h;
     const d2 = (x - camera.position.x) ** 2 + (z - camera.position.z) ** 2;
-    n.m.root.visible = d2 < 70 * 70;
+    n.m.root.visible = d2 < (LOW ? 45 * 45 : 70 * 70);
     if (n.m.root.visible) n.m.animate(dt, { speed: n.cur, grounded: true });
   }
 }
@@ -412,7 +438,7 @@ function drawMinimap() {
 
 // ---------- Loop ----------
 const clock = new THREE.Clock();
-let started = false, t = 0, fpsAcc = 0, fpsN = 0;
+let started = false, t = 0, fpsAcc = 0, fpsN = 0, frameN = 0, dynAcc = 0, dynN = 0;
 const tmpV = new THREE.Vector3(), camTarget = new THREE.Vector3(), camDir = new THREE.Vector3();
 const prompt = $('prompt'), speedo = $('speedo');
 let helpOn = false;
@@ -464,7 +490,7 @@ function tryCar() {
       driven = null; collideCircle(p, 0.32, 0.5); driven = c;
       if (Math.hypot(p.x - before.x, p.z - before.z) < 0.3 && !world.isOutOfBounds(p.x, p.z)) {
         player.x = p.x; player.z = p.z; player.y = world.heightAt(p.x, p.z); player.vx = player.vz = 0;
-        player.heading = h; driven = null; hero.root.visible = true;
+        player.heading = h; vehicles.setDriver(c, false); driven = null; hero.root.visible = true;
         cam.dist = 5.4; return;
       }
     }
@@ -473,6 +499,7 @@ function tryCar() {
   const c = vehicles.nearest(player.x, player.z, 2.6);
   if (c) {
     driven = c; c.parked = false; c.traffic = null; c.speed = Math.min(c.speed, 4); c.group.visible = true;
+    vehicles.setDriver(c, true, true);
     cam.pitch = 0.2;
     hero.root.visible = false;
     cam.yaw = c.heading + Math.PI;
@@ -521,10 +548,14 @@ function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 0.05);
   t += dt;
+  input.driving = !!driven;
+  input.poll(dt);
+  if (!started && input.consume('PadAny')) begin();
+  if (shops.uiOpen && input.consume('Escape')) shops.close();
   if (started) {
     if (input.consume('KeyT')) setPreset((presetIdx + 1) % PRESETS.length);
     if (input.consume('KeyH')) { helpOn = !helpOn; $('help').style.display = helpOn ? 'block' : 'none'; }
-    if (input.consume('KeyQ')) { quality = quality === 'high' ? 'low' : 'high'; setupComposer(); }
+    if (input.consume('KeyQ')) { quality = quality === 'high' ? 'low' : 'high'; dynScale = 1; setupComposer(); }
     const shopP = !driven && !shops.uiOpen ? shops.prompt(player) : null;
     if (input.consume('KeyE') || input.consume('KeyF')) {
       if (shops.uiOpen || performance.now() - (shops._justClosed || 0) < 300) { /* fechou o catálogo */ }
@@ -541,6 +572,7 @@ function frame() {
   }
   vehicles.update(dt, driven ? { x: driven.x, z: driven.z } : player, driven, camera.position);
   updatePointLights(dt, camTarget);
+  distanceCull(dt);
   works.update(dt, { driven, player: driven ? null : player, cam: camera.position });
   shops.update(dt);
   updateNPCs(dt);
@@ -563,11 +595,23 @@ function frame() {
     if (driven) speedo.querySelector('.v').textContent = Math.round(Math.abs(driven.speed) * 3.6);
     $('bCar').style.opacity = near || driven ? '1' : '0.45';
   }
-  drawMinimap();
-  composer.render();
+  if (quality === 'high' || (frameN % 3) === 0) drawMinimap();
+  if (quality === 'low' && (frameN % 4) === 0) renderer.shadowMap.needsUpdate = true;
+  frameN++;
+  if (composer) composer.render(); else renderer.render(scene, camera);
+  // resolução dinâmica no modo leve: mira ~45 fps
+  if (quality === 'low') {
+    dynAcc += dt; dynN++;
+    if (dynAcc > 2) {
+      const fps = dynN / dynAcc; dynAcc = 0; dynN = 0;
+      const old = dynScale;
+      if (fps < 32) dynScale = Math.max(0.55, dynScale * 0.85); else if (fps > 52) dynScale = Math.min(1, dynScale * 1.1);
+      if (Math.abs(old - dynScale) > 0.01) renderer.setPixelRatio(Math.min(devicePixelRatio, 1) * dynScale);
+    }
+  }
   input.endFrame();
   fpsAcc += dt; fpsN++;
-  if (fpsAcc > 0.5) { $('fps').textContent = `${Math.round(fpsN / fpsAcc)} fps · ${quality === 'high' ? 'alta' : 'baixa'} qualidade`; fpsAcc = 0; fpsN = 0; }
+  if (fpsAcc > 0.5) { $('fps').textContent = `${Math.round(fpsN / fpsAcc)} fps · ${quality === 'high' ? 'alta qualidade' : 'modo leve ' + Math.round(dynScale * 100) + '%'}`; fpsAcc = 0; fpsN = 0; }
 }
 
 // Renderiza uma vez e libera a tela inicial
@@ -584,5 +628,5 @@ const begin = () => {
 startEl.addEventListener('click', begin);
 startEl.addEventListener('touchend', (e) => { e.preventDefault(); begin(); });
 if (params.has('play')) begin();
-window.__game = { renderer, works, shops, npcs, player, cam, vehicles, world, setPreset, get driven() { return driven; }, tryCar };
+window.__game = { renderer, input, works, shops, npcs, player, cam, vehicles, world, setPreset, get driven() { return driven; }, tryCar };
 frame();
