@@ -35,6 +35,12 @@ Abra http://localhost:8080 e clique para jogar. Three.js está incluído em `ven
 - **Lanchonete COROA BURGER** e **loja GALERIA PORTO** com interior: dinheiro (R$), cardápio, catálogo de marcas
   fictícias (VOLTA, ONDA, JAGUARA, URBANO 22, LAGO, TOPO); comprar e vestir camiseta, calça, tênis e boné (fica salvo)
 - Rodas dos carros girando e esterçando; escavadeira com lança, braço e concha articulados; material caindo na caçamba
+- **Menu** com a arte do jogo: Jogar, Configurações (qualidade, hora, sensibilidade, inverter câmera, FPS, minimapa),
+  Personagens (prévia 3D animada), Créditos (todos os arquivos usados) e Sair (fecha o app no Android). Esc / ☰ / botão PS volta ao menu.
+- **Rodoviária** com 2 ônibus intermunicipais (do pacote de veículos) com rotina: embarque → rodovia → cidade afastada → volta
+- **Rodovia estilo interestadual** (3 faixas por sentido, mureta, guard-rail, pórticos com placas) até **Serra Azul** (norte, 2,6 km)
+  e **Vale Dourado** (sul, 2,6 km)
+- Água v2 (ondas Gerstner, reflexo, espuma na crista) e areia v2 (grãos, conchinhas, ondulações em relevo)
 - Ilha maior: anel viário, quarteirões novos com torres e prédios em volta do distrito de Miami
 - Ponte (causeway) até a ilha com o distrito de Miami e anel viário na ilha
 - Subúrbios com casas estilo Miami: telhado de telha, garagem, entrada de carro, sebe, caixa de correio, piscinas

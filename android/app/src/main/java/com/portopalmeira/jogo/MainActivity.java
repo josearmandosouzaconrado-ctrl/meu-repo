@@ -60,6 +60,12 @@ public class MainActivity extends Activity {
             }
         });
 
+        // botão SAIR do menu do jogo chama window.AndroidApp.exit()
+        web.addJavascriptInterface(new Object() {
+            @android.webkit.JavascriptInterface
+            public void exit() { runOnUiThread(() -> finishAndRemoveTask()); }
+        }, "AndroidApp");
+
         setContentView(web);
         web.loadUrl("https://" + HOST + "/index.html");
         hideBars();

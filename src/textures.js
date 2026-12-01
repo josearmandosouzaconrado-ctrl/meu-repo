@@ -486,3 +486,36 @@ export function textCanvasTexture(lines, { w = 512, h = 256, bg = '#ffffff', fg 
   lines.forEach((ln, i) => { g.font = Array.isArray(ln) ? ln[1] : font; g.fillText(Array.isArray(ln) ? ln[0] : ln, 24, 28 + i * (h - 40) / lines.length); });
   return toTex(c, true, false);
 }
+
+// ---------- Areia v2: grãos, conchinhas, variação grande e relevo de ondulações (normal map) ----------
+export function sandTextures(S = 1024) {
+  const r = makeRng(19);
+  const { c, g } = cnv(S);
+  g.fillStyle = '#e3cd9b'; g.fillRect(0, 0, S, S);
+  blotches(g, S, 30, 'rgba(206,176,122,0.30)', 60, 220, r);
+  blotches(g, S, 22, 'rgba(250,238,205,0.35)', 50, 180, r);
+  blotches(g, S, 10, 'rgba(180,150,105,0.18)', 80, 260, r);
+  speckle(g, S, S, 160000, ['#cdb27c', '#f5e8c6', '#b89a66', '#fff7e2', '#a88d5f', '#d9c08c'], 1, 2.2, r, 0.25, 0.8);
+  for (let i = 0; i < 260; i++) {          // conchinhas e pedrinhas
+    const x = r() * S, y = r() * S, rad = 1.5 + r() * 3.5;
+    g.fillStyle = ['#fff4ea', '#f2d6c9', '#c9b8a6', '#8b7a66'][(r() * 4) | 0]; g.globalAlpha = 0.85;
+    g.beginPath(); g.ellipse(x, y, rad, rad * (0.5 + r() * 0.5), r() * 3, 0, Math.PI * 2); g.fill();
+  }
+  g.globalAlpha = 1;
+  // altura: ondulações de vento (frequências inteiras = textura sem emenda) + grão fino
+  const N = 256, h = new Float32Array(N * N), waves = [];
+  for (let i = 0; i < 7; i++) waves.push({ kx: 6 + ((r() * 6) | 0), ky: ((r() - 0.5) * 6) | 0, a: 0.6 / (i + 1), p: r() * 6.28 });
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    let v = 0;
+    for (const w of waves) { const s = Math.sin(2 * Math.PI * (w.kx * x + w.ky * y) / N + w.p); v += w.a * (s > 0 ? s : s * 0.35); }
+    h[y * N + x] = v + (r() - 0.5) * 0.25;
+  }
+  const n = cnv(N); const img = n.g.createImageData(N, N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const hl = h[y * N + (x + N - 1) % N], hr = h[y * N + (x + 1) % N], hd = h[((y + N - 1) % N) * N + x], hu = h[((y + 1) % N) * N + x];
+    let nx = (hl - hr) * 1.4, ny = (hd - hu) * 1.4, nz = 1; const l = Math.hypot(nx, ny, nz);
+    const i = (y * N + x) * 4; img.data[i] = (nx / l * 0.5 + 0.5) * 255; img.data[i + 1] = (ny / l * 0.5 + 0.5) * 255; img.data[i + 2] = (nz / l * 0.5 + 0.5) * 255; img.data[i + 3] = 255;
+  }
+  n.g.putImageData(img, 0, 0);
+  return { map: toTex(c), normalMap: toTex(n.c, false) };
+}

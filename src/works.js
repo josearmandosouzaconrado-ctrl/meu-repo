@@ -89,7 +89,7 @@ function laneRoute(states, finalDir) {
   return { pts, stops };
 }
 
-function makePath(segments, stops = []) {
+export function makePath(segments, stops = []) {
   const raw = [];
   for (const s of segments) for (const p of s) { const l = raw[raw.length - 1]; if (!l || Math.hypot(l.x - p.x, l.z - p.z) > 0.3) raw.push(p); }
   const pts = [raw[0]];
@@ -171,7 +171,7 @@ function moundGeo(r, h, seed) {
   return g;
 }
 
-function labelSprite() {
+export function labelSprite() {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128;
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
@@ -199,6 +199,45 @@ function clipboard(order) {
   g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   return g;
 }
+
+// Segue um caminho (perseguição pura): curvas, semáforos, distância de carros e do jogador
+export function followPath(tr, dt, vehicles, player, vmax = 9.5, turnSpeed = 5) {
+  const car = tr.car, path = tr.path, pts = path.pts;
+  // progresso ao longo do caminho
+  let best = path.i, bd = 1e9;
+  for (let k = path.i; k < Math.min(pts.length, path.i + 8); k++) { const d = (pts[k].x - car.x) ** 2 + (pts[k].z - car.z) ** 2; if (d < bd) { bd = d; best = k; } }
+  path.i = best; path.s = path.cum[best];
+  const look = path.s + 4 + car.speed * 0.45;
+  let j = best; while (j < pts.length - 1 && path.cum[j] < look) j++;
+  const tgt = pts[j];
+  const rem = path.len - path.s + Math.hypot(pts[best].x - car.x, pts[best].z - car.z) * (best === pts.length - 1 ? 1 : 0);
+  // velocidade desejada
+  let v = typeof vmax === 'function' ? vmax(tr) : vmax;
+  let far = best; while (far < pts.length - 1 && path.cum[far] < path.s + 14) far++;
+  const hFar = Math.atan2(pts[far].x - car.x, pts[far].z - car.z);
+  let turn = hFar - car.heading; turn = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
+  if (turn > 0.35) v = Math.min(v, turnSpeed);
+  v = Math.min(v, Math.sqrt(2 * 2.2 * Math.max(0, rem - 0.3)));
+  for (const st of path.stops) {
+    const ahead = st.s - path.s;
+    if (ahead > -1 && ahead < 32) { const sg = signal(st.axis); if (sg === 'red' || (sg === 'yellow' && ahead > 7)) v = Math.min(v, Math.max(0, (ahead - car.T.L / 2 - 1) * 1.1)); }
+  }
+  const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
+  const check = (x, z, rad, gap) => { const vx = x - car.x, vz = z - car.z, a = vx * fx + vz * fz, lat = Math.abs(-vx * fz + vz * fx); if (a > 0 && a < gap + 9 && lat < rad) v = Math.min(v, Math.max(0, (a - gap) * 1.2)); };
+  for (const o of vehicles.cars) if (o !== car) check(o.x, o.z, 2.1, (car.T.L + o.T.L) / 2 + 1.5);
+  if (player) check(player.x, player.z, 1.8, car.T.L / 2 + 2.5);
+  if (car.speed < 0.2 && v < 0.2 && rem > 2) { tr.wait += dt; if (tr.wait > 6) { v = 2; } } else tr.wait = 0;
+  car.speed += Math.sign(v - car.speed) * Math.min(Math.abs(v - car.speed), (v < car.speed ? 6 : 2.2) * dt);
+  // direção (perseguição pura)
+  const want = Math.atan2(tgt.x - car.x, tgt.z - car.z);
+  let dh = want - car.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+  const maxYaw = Math.max(0.15, car.speed / car.T.wb * Math.tan(0.62)) * dt;
+  const yaw = Math.max(-maxYaw, Math.min(maxYaw, dh));
+  car.heading += yaw; car.steer = Math.max(-0.6, Math.min(0.6, dh * 2));
+  car.x += Math.sin(car.heading) * car.speed * dt; car.z += Math.cos(car.heading) * car.speed * dt;
+  if (rem < 0.9 && car.speed < 0.4) { car.speed = 0; tr.path = null; const cb = tr.onArrive; tr.onArrive = null; cb && cb(); }
+}
+
 
 // =====================================================================================================
 export class Works {
@@ -442,42 +481,7 @@ export class Works {
     this.setLabel(tr, `${LABEL[tr.order.mat]} → ${site.name}`, '12 t · em rota');
   }
 
-  driveTruck(tr, dt, player) {
-    const car = tr.car, path = tr.path, pts = path.pts;
-    // progresso ao longo do caminho
-    let best = path.i, bd = 1e9;
-    for (let k = path.i; k < Math.min(pts.length, path.i + 8); k++) { const d = (pts[k].x - car.x) ** 2 + (pts[k].z - car.z) ** 2; if (d < bd) { bd = d; best = k; } }
-    path.i = best; path.s = path.cum[best];
-    const look = path.s + 4 + car.speed * 0.45;
-    let j = best; while (j < pts.length - 1 && path.cum[j] < look) j++;
-    const tgt = pts[j];
-    const rem = path.len - path.s + Math.hypot(pts[best].x - car.x, pts[best].z - car.z) * (best === pts.length - 1 ? 1 : 0);
-    // velocidade desejada
-    let v = 9.5;
-    let far = best; while (far < pts.length - 1 && path.cum[far] < path.s + 14) far++;
-    const hFar = Math.atan2(pts[far].x - car.x, pts[far].z - car.z);
-    let turn = hFar - car.heading; turn = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
-    if (turn > 0.35) v = Math.min(v, 5);
-    v = Math.min(v, Math.sqrt(2 * 2.2 * Math.max(0, rem - 0.3)));
-    for (const st of path.stops) {
-      const ahead = st.s - path.s;
-      if (ahead > -1 && ahead < 32) { const sg = signal(st.axis); if (sg === 'red' || (sg === 'yellow' && ahead > 7)) v = Math.min(v, Math.max(0, (ahead - car.T.L / 2 - 1) * 1.1)); }
-    }
-    const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
-    const check = (x, z, rad, gap) => { const vx = x - car.x, vz = z - car.z, a = vx * fx + vz * fz, lat = Math.abs(-vx * fz + vz * fx); if (a > 0 && a < gap + 9 && lat < rad) v = Math.min(v, Math.max(0, (a - gap) * 1.2)); };
-    for (const o of this.vehicles.cars) if (o !== car) check(o.x, o.z, 2.1, (car.T.L + o.T.L) / 2 + 1.5);
-    if (player) check(player.x, player.z, 1.8, car.T.L / 2 + 2.5);
-    if (car.speed < 0.2 && v < 0.2 && rem > 2) { tr.wait += dt; if (tr.wait > 6) { v = 2; } } else tr.wait = 0;
-    car.speed += Math.sign(v - car.speed) * Math.min(Math.abs(v - car.speed), (v < car.speed ? 6 : 2.2) * dt);
-    // direção (perseguição pura)
-    const want = Math.atan2(tgt.x - car.x, tgt.z - car.z);
-    let dh = want - car.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
-    const maxYaw = Math.max(0.15, car.speed / car.T.wb * Math.tan(0.62)) * dt;
-    const yaw = Math.max(-maxYaw, Math.min(maxYaw, dh));
-    car.heading += yaw; car.steer = Math.max(-0.6, Math.min(0.6, dh * 2));
-    car.x += Math.sin(car.heading) * car.speed * dt; car.z += Math.cos(car.heading) * car.speed * dt;
-    if (rem < 0.9 && car.speed < 0.4) { car.speed = 0; tr.path = null; const cb = tr.onArrive; tr.onArrive = null; cb && cb(); }
-  }
+  driveTruck(tr, dt, player) { followPath(tr, dt, this.vehicles, player, 9.5); }
 
   updateTruck(tr, dt, ctx) {
     const car = tr.car; tr.t += dt;

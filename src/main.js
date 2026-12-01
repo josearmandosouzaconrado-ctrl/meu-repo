@@ -11,6 +11,8 @@ import { Vehicles, sharedCarMats, setVehicleTemplates } from './vehicles.js';
 import { loadAssets } from './assets.js';
 import { Works } from './works.js';
 import { Shops } from './shops.js';
+import { Buses } from './buses.js';
+import { settings, onSettings, setHeroFactory, menuPanelOpen } from './menu.js';
 import { createHuman, SKIN_TONES, SHIRTS, PANTS, HAIR } from './human.js';
 import { Input } from './input.js';
 
@@ -28,7 +30,8 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 TX.setMaxAnisotropy(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
 
-let quality = params.get('q') === 'low' || (isTouch && params.get('q') !== 'high') ? 'low' : 'high';
+const qPref = params.get('q') || (settings.quality !== 'auto' ? settings.quality : null);
+let quality = qPref === 'low' || (isTouch && qPref !== 'high') ? 'low' : 'high';
 const LOW = quality === 'low';            // perfil inicial (quantidade de carros/NPCs/luzes)
 let dynScale = 1;                          // resolução dinâmica no modo leve (0,55 … 1)
 
@@ -94,11 +97,11 @@ stars.renderOrder = 0;
 
 // ---------- Mundo ----------
 const world = buildCity(scene);
-const loadingEl = $('loading');
-const ASSETS = await loadAssets((what) => { loadingEl.textContent = `CARREGANDO ${what.toUpperCase()}…`; });
+const ASSETS = await loadAssets(() => {});
 setVehicleTemplates(ASSETS.vehicles);
 const vehicles = new Vehicles(scene, world, { traffic: LOW ? 14 : 30, parkedKeep: LOW ? 0.45 : 1, viewDist: LOW ? 100 : 170 });
 const works = new Works(scene, world, vehicles, ASSETS);
+const buses = new Buses(scene, vehicles, ASSETS);
 
 // Modo leve: esconde pedaços da cidade longe da câmera (a névoa cobre o corte)
 const cullList = [];
@@ -164,7 +167,7 @@ const PRESETS = [
   { name: 'Noite', time: '23:20', elev: -6, azim: -122, light: { elev: 40, azim: 40 }, sun: '#8aa4ff', sunI: 0.45, hemiSky: '#3a4f88', hemiGround: '#1a1512', hemiI: 0.75,
     exposure: 0.85, turbidity: 1.5, rayleigh: 0.6, mie: 0.002, mieG: 0.7, fog: '#121a2e', fogD: 0.0012, env: 0.35, L: 1, bloom: 0.55, thr: 0.95, cloud: '#2a3350', stars: 1, night: 1 },
 ];
-let presetIdx = params.has('t') ? Math.max(0, Math.min(2, +params.get('t'))) : 0;
+let presetIdx = params.has('t') ? Math.max(0, Math.min(2, +params.get('t'))) : settings.time;
 const cur = {};
 const tgt = {};
 const COLOR_KEYS = ['sun', 'hemiSky', 'hemiGround', 'fog', 'cloud'];
@@ -409,18 +412,24 @@ function drawMinimap() {
   const W = mm.width, s = MAP.px / MAP.size, zoom = 0.62;
   const px = driven ? driven.x : player.x, pz = driven ? driven.z : player.z;
   mg.save();
-  mg.fillStyle = '#2d7596'; mg.fillRect(0, 0, W, W);
+  mg.fillStyle = '#3c5a3a'; mg.fillRect(0, 0, W, W);
   mg.translate(W / 2, W / 2);
   mg.rotate(cam.yaw);
   mg.scale(zoom, zoom);
+  const R2 = (x0, z0, x1, z1, col) => { mg.fillStyle = col; mg.fillRect((x0 - px) * s, (z0 - pz) * s, (x1 - x0) * s, (z1 - z0) * s); };
+  R2(SHORE_X - 50, -5000, 6000, 5000, '#dbc996'); R2(SHORE_X, -5000, 6000, 5000, '#2d7596');
   mg.drawImage(mapCanvas, -(px - MAP.minX) * s, -(pz - MAP.minZ) * s);
+  for (const h of world.mapData.highways || []) { R2(h.x - h.half, h.z0, h.x + h.half, h.z1, '#2e3138'); R2(h.x - 0.6, h.z0, h.x + 0.6, h.z1, '#c9c4ba'); }
+  for (const f of world.mapData.far || []) R2(f.x0, f.z0, f.x1, f.z1, '#2e3138');
+  for (const b of world.mapData.blocks) if (b.type === 'far') R2(b.x0, b.z0, b.x1, b.z1, '#6f727a');
+  for (const b of world.mapData.buildings) if (Math.abs(b.z) > 2000) R2(b.x - b.w / 2, b.z - b.d / 2, b.x + b.w / 2, b.z + b.d / 2, '#d6d8e0');
   mg.fillStyle = '#ffffff';
   for (const c of vehicles.cars) {
     if (c === driven || !c.traffic) continue;
     mg.beginPath(); mg.arc((c.x - px) * s, (c.z - pz) * s, 4, 0, Math.PI * 2); mg.fill();
   }
-  for (const m of works.mapMarkers()) {
-    mg.fillStyle = m.exc ? '#ffd21a' : '#ff8a1a'; mg.strokeStyle = '#1a1a1a'; mg.lineWidth = 2;
+  for (const m of works.mapMarkers().concat(buses.mapMarkers())) {
+    mg.fillStyle = m.bus ? '#35b7ff' : m.exc ? '#ffd21a' : '#ff8a1a'; mg.strokeStyle = '#1a1a1a'; mg.lineWidth = 2;
     mg.beginPath(); mg.rect((m.x - px) * s - 6, (m.z - pz) * s - 6, 12, 12); mg.fill(); mg.stroke();
   }
   // jogador
@@ -508,9 +517,9 @@ function tryCar() {
 }
 
 function updateCamera(dt) {
-  const sens = isTouch ? 0.0042 : 0.0026;
+  const sens = (isTouch ? 0.0042 : 0.0026) * settings.sens;
   cam.yaw -= input.look.x * sens;
-  cam.pitch = THREE.MathUtils.clamp(cam.pitch + input.look.y * sens * 0.85, -0.22, 1.25);
+  cam.pitch = THREE.MathUtils.clamp(cam.pitch + input.look.y * sens * 0.85 * (settings.invertY ? -1 : 1), -0.22, 1.25);
   if (input.wheel) { if (driven) cam.carDist = THREE.MathUtils.clamp(cam.carDist + input.wheel * 0.8, 5, 16); else cam.dist = THREE.MathUtils.clamp(cam.dist + input.wheel * 0.5, 2.2, 12); }
   let dist;
   if (driven) {
@@ -552,9 +561,10 @@ function frame() {
   input.driving = !!driven;
   input.poll(dt);
   if (!started && input.consume('PadAny')) begin();
-  if (shops.uiOpen && input.consume('Escape')) shops.close();
+  if (shops.uiOpen && (input.consume('Escape') || input.consume('PadCircle'))) shops.close();
   if (started) {
     if (input.consume('KeyT')) setPreset((presetIdx + 1) % PRESETS.length);
+    if (input.consume('Escape') && !shops.uiOpen) { showMenu(); }
     if (input.consume('KeyH')) { helpOn = !helpOn; $('help').style.display = helpOn ? 'block' : 'none'; }
     if (input.consume('KeyQ')) { quality = quality === 'high' ? 'low' : 'high'; dynScale = 1; setupComposer(); }
     const shopP = !driven && !shops.uiOpen ? shops.prompt(player) : null;
@@ -573,8 +583,10 @@ function frame() {
   }
   vehicles.update(dt, driven ? { x: driven.x, z: driven.z } : player, driven, camera.position);
   updatePointLights(dt, camTarget);
+  sky.position.copy(camera.position); nightDome.position.copy(camera.position); stars.position.copy(camera.position);
   distanceCull(dt);
   works.update(dt, { driven, player: driven ? null : player, cam: camera.position });
+  buses.update(dt, { driven, player: driven ? null : player, cam: camera.position });
   shops.update(dt);
   updateNPCs(dt);
   world.update(dt, t);
@@ -596,7 +608,9 @@ function frame() {
     if (driven) speedo.querySelector('.v').textContent = Math.round(Math.abs(driven.speed) * 3.6);
     $('bCar').style.opacity = near || driven ? '1' : '0.45';
   }
-  if (quality === 'high' || (frameN % 3) === 0) drawMinimap();
+  // menu aberto: não desenha a cena (poupa bateria); o jogo fica congelado atrás da arte do menu
+  if (!started && menuShownAt && performance.now() - menuShownAt > 400) { input.endFrame(); return; }
+  if (settings.minimap && (quality === 'high' || (frameN % 3) === 0)) drawMinimap();
   if (quality === 'low' && (frameN % 4) === 0) renderer.shadowMap.needsUpdate = true;
   frameN++;
   if (composer) composer.render(); else renderer.render(scene, camera);
@@ -615,19 +629,31 @@ function frame() {
   if (fpsAcc > 0.5) { $('fps').textContent = `${Math.round(fpsN / fpsAcc)} fps · ${quality === 'high' ? 'alta qualidade' : 'modo leve ' + Math.round(dynScale * 100) + '%'}`; fpsAcc = 0; fpsN = 0; }
 }
 
-// Renderiza uma vez e libera a tela inicial
+// Renderiza uma vez e libera o menu
 applyTime(1);
 updateCamera(0.016);
 const startEl = $('start');
-startEl.classList.add('ready');
-startEl.querySelector('.play').textContent = isTouch ? 'Toque para jogar' : 'Clique para jogar';
-const begin = () => {
-  if (started) return;
-  started = true; startEl.style.display = 'none';
+let menuShownAt = 0;
+function begin() {
+  if (started || menuPanelOpen()) return;
+  started = true; startEl.style.display = 'none'; startEl.classList.remove('waiting'); menuShownAt = 0;
+  clock.getDelta();
   if (!isTouch) { try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) { /* ignore */ } }
-};
-startEl.addEventListener('click', begin);
-startEl.addEventListener('touchend', (e) => { e.preventDefault(); begin(); });
-if (params.has('play')) begin();
-window.__game = { renderer, input, works, shops, npcs, player, cam, vehicles, world, setPreset, get driven() { return driven; }, tryCar };
+}
+function showMenu() {
+  started = false; startEl.style.display = 'block'; menuShownAt = performance.now();
+  try { if (document.pointerLockElement) document.exitPointerLock(); } catch (_) { /* ok */ }
+}
+menuShownAt = performance.now();
+window.__menu.handlers.play = begin;
+window.__menu.ready = true;
+setHeroFactory(() => createHuman(ASSETS.manGeo, { hero: true }));
+onSettings((st) => {
+  $('fps').style.display = st.showFps ? '' : 'none';
+  $('minimapWrap').style.display = st.minimap ? '' : 'none';
+  const want = params.get('q') || (st.quality === 'auto' ? (isTouch ? 'low' : 'high') : st.quality);
+  if (want !== quality) { quality = want; dynScale = 1; setupComposer(); }
+});
+if (window.__menu.wantPlay || params.has('play')) begin();
+window.__game = { renderer, buses, input, works, shops, npcs, player, cam, vehicles, world, setPreset, get driven() { return driven; }, tryCar };
 frame();

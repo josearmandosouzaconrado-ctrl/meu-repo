@@ -67,7 +67,8 @@ export class Input {
     if (down(2)) this.pressed.add('Space');         // Quadrado: pular
     if (down(9)) this.pressed.add('KeyT');          // Options: hora do dia
     if (down(8)) this.pressed.add('KeyH');          // Share: ajuda
-    if (down(1)) this.pressed.add('Escape');        // Bolinha: fechar loja
+    if (down(1)) this.pressed.add('PadCircle');     // Bolinha: fechar loja
+    if (down(16)) this.pressed.add('Escape');       // botão PS: menu
     if (P.buttons.some((v, i) => v > 0.5 && !(P.prev[i] > 0.5))) this.pressed.add('PadAny');
     // analógico direito = câmera (convertido em "pixels" como o mouse)
     if (P.axes[2] || P.axes[3]) { this.look.x += P.axes[2] * 950 * dt; this.look.y += P.axes[3] * 650 * dt; this.lastLook = performance.now(); }
@@ -92,6 +93,7 @@ export class Input {
     btn('bRun', () => { this.touchRun = true; }, () => { this.touchRun = false; });
     btn('bCar', () => this.pressed.add('KeyE'));
     btn('bTime', () => this.pressed.add('KeyT'));
+    btn('bMenu', () => this.pressed.add('Escape'));
 
     const touchLayer = document.getElementById('touch');
     touchLayer.addEventListener('touchstart', (e) => {

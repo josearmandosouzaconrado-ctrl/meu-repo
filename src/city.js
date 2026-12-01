@@ -28,6 +28,21 @@ export const ISLAND_SITE = '-5,0';
 // Pedreira / depósito de materiais (oeste da cidade) e obras
 export const YARD = { x0: -482, x1: -370, z0: -98, z1: 34 };
 export const SITE_A = { i: -1, j: 1 };
+// Rodovia estilo interestadual (3 faixas por sentido + mureta central), no eixo x = HW.x, saindo pelo norte e pelo sul
+export const HW = { x: -28, half: 15.5, med: 2.0, lane: 3.6, laneOff: [4.5, 8.1, 11.7], north: -2600, south: 2600 };
+// Cidades afastadas: grade 4×4, a rua vertical do meio (x = HW.x) continua a rodovia
+export const FAR_CITIES = [
+  { name: 'SERRA AZUL', dir: -1, edge: HW.north, stop: { x: HW.x + 4.6, z: HW.north - 40 } },
+  { name: 'VALE DOURADO', dir: 1, edge: HW.south, stop: { x: HW.x - 4.6, z: HW.south + 40 } },
+];
+export const farLine = (k) => HW.x + (k - 2) * P;                      // linhas verticais (k = 0..4)
+export const farZLine = (c, k) => c.edge + c.dir * k * P;              // linhas horizontais (k = 0..4)
+export function farRect(c) {
+  const za = c.edge - c.dir * R / 2, zb = c.edge + c.dir * (4 * P + R / 2);
+  return { x0: farLine(0) - R / 2, x1: farLine(4) + R / 2, z0: Math.min(za, zb), z1: Math.max(za, zb) };
+}
+// Rodoviária (quarteirão i = 1, j = -4)
+export const BUS_BLOCK = { i: 1, j: -4 };
 export function bridgeY(x) {
   if (x < BRIDGE.upEnd) return Math.max(0, (x - BRIDGE.x0) / (BRIDGE.upEnd - BRIDGE.x0)) * BRIDGE.top;
   if (x > BRIDGE.downStart) return BRIDGE.top + (ISLAND.y - BRIDGE.top) * Math.min(1, (x - BRIDGE.downStart) / (BRIDGE.x1 - BRIDGE.downStart));
@@ -53,6 +68,14 @@ export function heightAt(x, z) {
     if (ISLAND_BLOCKS.has(a + ',' + b)) { const fx = dx - a * P, fz = dz - b * P; if (fx > R / 2 && fx < P - R / 2 && fz > R / 2 && fz < P - R / 2) return ISLAND.y + CURB; }
     return ISLAND.y;
   }
+  for (const c of FAR_CITIES) {
+    const r = farRect(c);
+    if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) {
+      const fx = mod(x - farLine(0), P), fz = mod(z - c.edge, P);
+      return (fx > R / 2 && fx < P - R / 2 && fz > R / 2 && fz < P - R / 2) ? CURB : 0;
+    }
+  }
+  if (Math.abs(x - HW.x) < HW.half && z > HW.north && z < HW.south && (z < EXT.z0 || z > EXT.z1)) return 0;
   for (const m of MEDIANS) if (Math.abs((m.axis === 'x' ? z : x) - m.c) < 0.9 && (m.axis === 'x' ? x : z) > m.a && (m.axis === 'x' ? x : z) < m.b) return CURB;
   if (x > PIER.x0 && x < PIER.x1 && Math.abs(z - PIER.z) < PIER.half) {
     if (x < PIER.x0 + 10) return 0.02 + (x - PIER.x0) / 10 * (PIER.top - 0.02);
@@ -71,6 +94,8 @@ export function heightAt(x, z) {
 // Água / limites do mundo: devolve true se a posição não pode ser ocupada a pé/carro.
 export function isOutOfBounds(x, z) {
   if (x > YARD.x0 && x < YARD.x1 + 1 && z > YARD.z0 && z < YARD.z1) return false;
+  if (Math.abs(x - HW.x) < HW.half - 0.4 && z > HW.north - 5 && z < HW.south + 5) return false;
+  for (const c of FAR_CITIES) { const r = farRect(c); if (x > r.x0 + 1 && x < r.x1 - 1 && z > r.z0 + 1 && z < r.z1 - 1) return false; }
   if (z < EXT.z0 - 20 || z > EXT.z1 + 20 || x < EXT.x0 - 20) return true;
   if (x > SHORE_X - 0.5) {
     const onPier = x < PIER.x1 - 0.6 && Math.abs(z - PIER.z) < PIER.half - 0.5;
@@ -115,7 +140,7 @@ export function buildCity(scene) {
     plaza: std({ map: plazaT.map, roughnessMap: plazaT.roughnessMap, roughness: 1 }),
     roof: std({ map: roofT.map, roughness: 0.95 }),
     grass: std({ map: TX.grassTexture(), roughness: 1 }),
-    sand: std({ map: TX.sandTexture(), roughness: 1 }),
+    sand: (() => { const t = TX.sandTextures(); return std({ map: t.map, normalMap: t.normalMap, normalScale: new THREE.Vector2(0.55, 0.55), roughness: 0.95 }); })(),
     wood: std({ map: woodT.map, roughness: 0.85 }),
     metal: std({ color: '#a3a9b0', metalness: 0.7, roughness: 0.4 }),
     darkMetal: std({ color: '#2a2d33', metalness: 0.6, roughness: 0.45 }),
@@ -146,8 +171,18 @@ export function buildCity(scene) {
     sh.uniforms.uShore = { value: SHORE_X };
     sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = 'uniform float uShore;\nvarying vec3 vWPos;\n' + sh.fragmentShader
-      .replace('#include <color_fragment>', '#include <color_fragment>\n float wet = smoothstep(uShore - 9.0, uShore - 1.5, vWPos.x) * step(vWPos.x, uShore + 200.0) * step(abs(vWPos.z), 2000.0);\n diffuseColor.rgb *= mix(1.0, 0.62, wet);')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.32, wet);');
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        // quebra a repetição: mistura a textura numa escala 4x maior + manchas grandes
+        vec3 big = texture2D(map, vMapUv * 0.23 + vec2(0.37, 0.11)).rgb;
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * big * 1.55, 0.45);
+        float patchN = sin(vWPos.x * 0.031 + sin(vWPos.z * 0.017) * 2.0) * sin(vWPos.z * 0.023 + 1.3) * 0.5 + 0.5;
+        diffuseColor.rgb *= mix(0.93, 1.05, patchN);
+        // areia seca mais clara perto do calçadão, molhada (escura e brilhante) perto da água
+        float dry = 1.0 - smoothstep(uShore - 45.0, uShore - 25.0, vWPos.x);
+        diffuseColor.rgb *= mix(1.0, 1.06, dry);
+        float wet = smoothstep(uShore - 9.0, uShore - 1.5, vWPos.x) * step(vWPos.x, uShore + 200.0);
+        diffuseColor.rgb *= mix(1.0, 0.6, wet);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.22, wet);');
   };
   M.asphalt.map.repeat.set(1, 1);
 
@@ -183,12 +218,12 @@ export function buildCity(scene) {
   // ---------- Chão ----------
   const S = HALF + R / 2;
   batch.add(M.asphalt, boxGeo(EXT.x1 - EXT.x0, 0, EXT.z1 - EXT.z0, ['py'], { su: 8, sv: 8 }), (EXT.x0 + EXT.x1) / 2, 0, (EXT.z0 + EXT.z1) / 2);
-  batch.add(M.grass, boxGeo(2000 + PROM_X0, 0, 4000, ['py'], { su: 7, sv: 7 }), (-2000 + PROM_X0) / 2, -0.1, 0);
+  batch.add(M.grass, boxGeo(3200 + PROM_X0, 0, 7600, ['py'], { su: 7, sv: 7 }), (-3200 + PROM_X0) / 2, -0.1, 0);
   // Areia com declive para o mar
   {
     const xs = [PROM_X0, 192, 196, 198, 200, 202, 204, 207, 230, 400];
     const ys = [0.02, 0.02, 0.02, -0.2, -0.5, -0.85, -1.2, -1.6, -2.4, -4];
-    const zs = [-1500, 1500];
+    const zs = [-3800, 3800];
     const pos = [], uv = [], idx = [];
     for (let j = 0; j < 2; j++) for (let i = 0; i < xs.length; i++) { pos.push(xs[i], ys[i], zs[j]); uv.push(xs[i] / 10, zs[j] / 10); }
     for (let i = 0; i < xs.length - 1; i++) { const a = i, b = i + 1, c = xs.length + i, d = xs.length + i + 1; idx.push(a, c, b, b, c, d); }
@@ -518,14 +553,14 @@ export function buildCity(scene) {
     const x0 = roadLine(i) + R / 2, x1 = roadLine(i + 1) - R / 2, z0 = roadLine(j) + R / 2, z1 = roadLine(j + 1) - R / 2;
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, B = x1 - x0, inner = B - SW * 2, ih = inner / 2;
     const core = i >= 0 && i < N && j >= 0 && j < N;
-    const type = (i === SITE_A.i && j === SITE_A.j) ? 'site' : !core ? (i === 4 ? 'beach' : 'sub') : (i === 2 && j === 2) ? 'park' : (i === 0 && j === 4) ? 'parking' : (i === 4) ? 'beach'
+    const type = (i === BUS_BLOCK.i && j === BUS_BLOCK.j) ? 'bus' : (i === SITE_A.i && j === SITE_A.j) ? 'site' : !core ? (i === 4 ? 'beach' : 'sub') : (i === 2 && j === 2) ? 'park' : (i === 0 && j === 4) ? 'parking' : (i === 4) ? 'beach'
       : (Math.max(Math.abs(i - 2), Math.abs(j - 2)) <= 1) ? 'downtown' : 'res';
     mapData.blocks.push({ x0, x1, z0, z1, type });
     batch.add(M.sidewalk, boxGeo(B, CURB, B, ['py'], { su: 6, sv: 6 }), cx, CURB / 2, cz);
     batch.add(M.curb, boxGeo(B, CURB, B, SIDES, { su: 2, sv: 2 }), cx, CURB / 2, cz);
 
     // postes de luz na calçada (braço apontando para a rua)
-    for (const t of (type === 'sub' ? [0.5] : [0.27, 0.73])) {
+    if (type !== 'bus') for (const t of (type === 'sub' ? [0.5] : [0.27, 0.73])) {
       lamps.push({ x: x0 + t * B, z: z0 + 0.55, ry: Math.PI / 2 });
       lamps.push({ x: x0 + t * B, z: z1 - 0.55, ry: -Math.PI / 2 });
       lamps.push({ x: x0 + 0.55, z: z0 + t * B, ry: Math.PI });
@@ -542,11 +577,15 @@ export function buildCity(scene) {
         if (rng() < 0.6) trees.push({ x: px, z: pz, s: 0.65 + rng() * 0.2, ry: rng() * 6.28 });
       }
     }
-    if (rng() < 0.7) addBin(x0 + 1.0, z0 + B * 0.4);
-    if (rng() < 0.7) addHydrant(x1 - 0.9, z0 + B * 0.6);
-    if (rng() < 0.5) addBench(x0 + B * 0.7, z1 - 1.1, 0);
+    if (type !== 'bus') {
+      if (rng() < 0.7) addBin(x0 + 1.0, z0 + B * 0.4);
+      if (rng() < 0.7) addHydrant(x1 - 0.9, z0 + B * 0.6);
+      if (rng() < 0.5) addBench(x0 + B * 0.7, z1 - 1.1, 0);
+    }
 
-    if (type === 'sub') {
+    if (type === 'bus') {
+      busTerminal(x0, x1, z0, z1);
+    } else if (type === 'sub') {
       suburb(cx, cz, ih);
     } else if (type === 'site') {
       constructionSite(cx, cz, CURB, ih, 'OBRA CENTRO');
@@ -720,37 +759,67 @@ export function buildCity(scene) {
   // ---------- Mar ----------
   const waterNormal = TX.waterNormalTexture();
   waterNormal.repeat.set(1, 1);
-  const waterMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.05, metalness: 0.1, normalMap: waterNormal, normalScale: new THREE.Vector2(0.5, 0.5), envMapIntensity: 0.95, transparent: true });
+  // Água v2: ondas Gerstner (deslocam e inclinam a superfície), normais analíticas, brilho do sol nas
+  // ondinhas (normal map duplo), reflexo do céu com Fresnel, cor por profundidade, espuma na crista e na beira.
+  const waterMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.035, metalness: 0.0, normalMap: waterNormal, normalScale: new THREE.Vector2(0.32, 0.32), envMapIntensity: 1.35, transparent: true });
   const waterUniforms = { uTime: { value: 0 }, uShore: { value: SHORE_X }, uNight: { value: 0 } };
+  const GERSTNER = `
+    uniform float uTime, uShore;
+    varying vec3 vWPos; varying float vCrest;
+    vec3 gw(vec2 p, vec2 dir, float steep, float wl, inout vec3 T, inout vec3 B) {
+      float k = 6.28318 / wl, c = sqrt(9.8 / k); vec2 d = normalize(dir);
+      float f = k * (dot(d, p) - c * uTime), a = steep / k, s = sin(f), co = cos(f);
+      T += vec3(-d.x * d.x * steep * s, d.x * steep * co, -d.x * d.y * steep * s);
+      B += vec3(-d.x * d.y * steep * s, d.y * steep * co, -d.y * d.y * steep * s);
+      return vec3(d.x * a * co, a * s, d.y * a * co);
+    }`;
   waterMat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, waterUniforms);
-    sh.vertexShader = 'uniform float uTime, uShore;\nvarying vec3 vWPos;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      vec3 wp0 = (modelMatrix * vec4(transformed, 1.0)).xyz;
-      float dsh = wp0.x - uShore;
-      float amp = mix(0.03, 0.32, smoothstep(0.0, 90.0, dsh));
-      transformed.y += amp * (sin(wp0.x * 0.08 + wp0.z * 0.045 + uTime * 1.05) + 0.6 * sin(-wp0.x * 0.05 + wp0.z * 0.12 + uTime * 1.6) + 0.3 * sin(wp0.x * 0.21 - wp0.z * 0.17 + uTime * 2.3));
-      transformed.y += 0.09 * sin(dsh * 0.42 - uTime * 1.7) * (1.0 - smoothstep(0.0, 30.0, dsh));
-      vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
-    sh.fragmentShader = 'uniform float uTime, uShore, uNight;\nvarying vec3 vWPos;\n' + sh.fragmentShader
+    sh.vertexShader = GERSTNER + '\n' + sh.vertexShader
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+        vec3 gwp = (modelMatrix * vec4(position, 1.0)).xyz;
+        float gdsh = gwp.x - uShore;
+        float gfade = smoothstep(0.0, 70.0, gdsh);
+        vec3 gT = vec3(1.0, 0.0, 0.0), gB = vec3(0.0, 0.0, 1.0), gD = vec3(0.0);
+        gD += gw(gwp.xz, vec2(-1.0, 0.25), 0.036 * gfade, 64.0, gT, gB);    // ~0,37 m
+        gD += gw(gwp.xz, vec2(-0.8, -0.55), 0.042 * gfade, 33.0, gT, gB);   // ~0,22 m
+        gD += gw(gwp.xz, vec2(-0.55, 0.9), 0.040 * gfade, 19.0, gT, gB);    // ~0,12 m
+        gD += gw(gwp.xz, vec2(-1.0, -0.12), 0.035 * (0.4 + 0.6 * gfade), 9.0, gT, gB);
+        objectNormal = normalize(cross(gB, gT));`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        transformed += gD;
+        transformed.y += 0.09 * sin(gdsh * 0.42 - uTime * 1.7) * (1.0 - smoothstep(0.0, 30.0, gdsh));
+        vCrest = gD.y;
+        vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+    sh.fragmentShader = 'uniform float uTime, uShore, uNight;\nvarying vec3 vWPos;\nvarying float vCrest;\n' + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         float dsh = vWPos.x - uShore;
-        vec3 shallow = vec3(0.20, 0.62, 0.60), mid = vec3(0.025, 0.30, 0.40), deep = vec3(0.008, 0.075, 0.13);
+        vec3 shallow = vec3(0.13, 0.52, 0.50), mid = vec3(0.016, 0.22, 0.30), deep = vec3(0.004, 0.045, 0.085);
         vec3 wc = mix(shallow, mid, smoothstep(0.0, 22.0, dsh));
-        wc = mix(wc, deep, smoothstep(12.0, 90.0, dsh));
+        wc = mix(wc, deep, smoothstep(12.0, 110.0, dsh));
+        // luz atravessando a crista da onda (verde-azulado mais claro)
+        wc += vec3(0.0, 0.07, 0.06) * smoothstep(0.08, 0.4, vCrest) * smoothstep(20.0, 80.0, dsh) * (1.0 - uNight * 0.8);
+        vec3 fn = texture2D(normalMap, vNormalMapUv * 1.7 + vec2(uTime * 0.02, -uTime * 0.013)).xyz;
+        float foamTex = smoothstep(0.42, 0.75, fn.x * 0.6 + fn.y * 0.4);
         float band = smoothstep(0.82, 1.0, sin(dsh * 0.42 - uTime * 1.7) * 0.5 + 0.5) * (1.0 - smoothstep(2.0, 24.0, dsh));
         float edge = 1.0 - smoothstep(0.0, 2.2, dsh);
-        float foam = clamp(band * 0.75 + edge, 0.0, 1.0);
-        wc = mix(wc, vec3(0.95), foam * (1.0 - uNight * 0.6));
+        float crest = smoothstep(0.42, 0.62, vCrest) * smoothstep(20.0, 60.0, dsh);
+        float foam = clamp(band * 0.75 + edge + crest * foamTex * 0.8, 0.0, 1.0);
+        wc = mix(wc, vec3(0.93, 0.96, 0.96), foam * (1.0 - uNight * 0.6));
         diffuseColor.rgb = wc;
-        diffuseColor.a = mix(0.42, 1.0, smoothstep(0.0, 16.0, dsh)) + foam * 0.5;`)
+        diffuseColor.a = mix(0.45, 1.0, smoothstep(0.0, 16.0, dsh)) + foam * 0.5;`)
       .replace('#include <normal_fragment_maps>', `
+        float camD = length(vWPos - cameraPosition);
+        float nsc = mix(1.0, 0.18, smoothstep(15.0, 260.0, camD));   // menos detalhe longe (evita chiado)
         vec2 wuvA = vNormalMapUv + vec2(uTime * 0.012, uTime * 0.007);
         vec2 wuvB = vNormalMapUv * 2.3 + vec2(-uTime * 0.009, uTime * 0.013);
         vec3 nA = texture2D(normalMap, wuvA).xyz * 2.0 - 1.0;
         vec3 nB = texture2D(normalMap, wuvB).xyz * 2.0 - 1.0;
         vec3 mapN = normalize(vec3(nA.xy + nB.xy, nA.z * nB.z));
-        mapN.xy *= normalScale;
-        normal = normalize(tbn * mapN);`);
+        mapN.xy *= normalScale * nsc;
+        normal = normalize(tbn * mapN);`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor, 0.6, foam);`);
   };
   const nearGeo = new THREE.PlaneGeometry(560, 1700, 140, 340).rotateX(-Math.PI / 2);
   { const p = nearGeo.attributes.position, uv = nearGeo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 24, -p.getZ(i) / 24); }
@@ -979,6 +1048,138 @@ export function buildCity(scene) {
     updaters.push((dt, t) => { for (const b of boats) { b.g.position.y = b.y + Math.sin(t * 0.9 + b.ph) * 0.12; b.g.rotation.z = Math.sin(t * 0.7 + b.ph) * 0.035; b.g.rotation.x = Math.sin(t * 0.55 + b.ph * 2) * 0.02; } });
   }
 
+
+  // ---------- Rodoviária ----------
+  function busTerminal(x0, x1, z0, z1) {
+    const ix0 = x0 + SW, ix1 = x1 - SW, iz0 = z0 + SW, iz1 = z1 - SW;
+    batch.add(M.asphalt, boxGeo(ix1 - ix0, 0.02, iz1 - iz0, ['py'], { su: 8, sv: 8 }), (ix0 + ix1) / 2, CURB + 0.01, (iz0 + iz1) / 2);
+    mapData.lots.push({ x: (ix0 + ix1) / 2, z: (iz0 + iz1) / 2, w: ix1 - ix0, d: iz1 - iz0 });
+    for (const dz of [-346, -322]) batch.add(M.concrete, boxGeo(SW + 0.2, 0.03, 8, ['py'], { su: 3, sv: 3 }), x1 - SW / 2, CURB + 0.016, dz);
+    // vagas (linhas) e faixas amarelas de embarque
+    for (const bx of [-40, -52, -64]) batch.add(M.lineW, quad, bx, CURB + 0.03, -334, 0, 0, 0, 0.15, 1, 18);
+    for (const bx of [-46, -58]) batch.add(M.lineY, quad, bx - 4.2, CURB + 0.03, -334, 0, 0, 0, 0.3, 1, 16);
+    // prédio do terminal
+    building({ x: ix0 + 5.2, z: (iz0 + iz1) / 2, w: 9.6, d: 32, floors: 1, style: 'office', color: '#f3e9da', storefront: true, trim: '#2c6fa8' });
+    // cobertura das plataformas
+    const blue = trimMat('#2c6fa8'), steel = M.metal;
+    batch.add(blue, boxGeo(27, 0.35, 34, ALL), -50.5, CURB + 5.4, (iz0 + iz1) / 2);
+    batch.add(M.white, boxGeo(26.6, 0.02, 33.6, ['ny']), -50.5, CURB + 5.21, (iz0 + iz1) / 2);
+    for (const cxp of [-63.5, -52, -40]) for (const czp of [-339, -329]) {
+      batch.add(steel, new THREE.CylinderGeometry(0.18, 0.22, 5.3, 10), cxp, CURB + 2.65, czp);
+      circles.push({ x: cxp, z: czp, r: 0.3 });
+    }
+    const sign = TX.textCanvasTexture([['RODOVIÁRIA', 'bold 96px Anton, Impact, sans-serif'], ['PORTO PALMEIRA · SERRA AZUL · VALE DOURADO', 'bold 30px Inter, Arial, sans-serif']], { w: 1024, h: 256, bg: '#2c6fa8', fg: '#ffffff', accent: '#f2c14e' });
+    const sm = std({ map: sign, emissiveMap: sign, emissive: '#ffffff', emissiveIntensity: 0.6, roughness: 0.5 });
+    batch.add(sm, boxGeo(0.2, 2.4, 9.6, ['px'], { su: 9.6, sv: 2.4 }), -37.0, CURB + 6.8, -334);
+    batch.add(M.darkMetal, boxGeo(0.25, 2.6, 9.8, ALL), -37.2, CURB + 6.8, -334);
+    const board = TX.textCanvasTexture([['PARTIDAS', 'bold 54px Anton, Impact, sans-serif'], ['SERRA AZUL  ·  PLATAFORMA 1', 'bold 34px Inter, Arial'], ['VALE DOURADO  ·  PLATAFORMA 2', 'bold 34px Inter, Arial']], { w: 512, h: 256, bg: '#101418', fg: '#ffd34f' });
+    const bm = std({ map: board, emissiveMap: board, emissive: '#ffffff', emissiveIntensity: 0.9 });
+    batch.add(bm, boxGeo(0.1, 1.4, 2.8, ['px'], { su: 2.8, sv: 1.4 }), -63.2, CURB + 3.6, -334);
+    for (const bz of [-350, -342, -326, -318]) addBench(-62.5, bz, -Math.PI / 2);
+    for (const [lx, lz] of [[-37.5, -352], [-37.5, -316]]) lamps.push({ x: lx, z: lz, ry: 0 });
+    mapData.buildings.push({ x: -50.5, z: (iz0 + iz1) / 2, w: 27, d: 34, h: 6 });
+  }
+
+  // ---------- Rodovia (estilo interestadual) ----------
+  function highway(za, zb, towardName, cityName) {
+    const L = Math.abs(zb - za), zc = (za + zb) / 2, x = HW.x, dirFar = Math.sign(zb - za);
+    const zmin = Math.min(za, zb), zmax = Math.max(za, zb);
+    batch.add(M.asphalt, boxGeo(HW.half * 2, 0, L, ['py'], { su: 8, sv: 8 }), x, 0.004, zc);
+    for (const sd of [-1, 1]) {
+      batch.add(M.lineW, boxGeo(0.18, 0, L, ['py']), x + sd * (HW.half - 2), 0.014, zc);
+      batch.add(M.lineY, boxGeo(0.15, 0, L, ['py']), x + sd * (HW.med + 0.6), 0.014, zc);
+      for (const off of [6.3, 9.9]) for (let z = zmin + 4; z < zmax - 4; z += 12) batch.add(M.lineW, quad, x + sd * off, 0.014, z, 0, 0, 0, 0.15, 1, 3.2);
+      // acostamento mais escuro e guard-rail
+      batch.add(M.metal, boxGeo(0.08, 0.32, L, ALL), x + sd * (HW.half - 0.3), 0.62, zc);
+      for (let z = zmin + 2; z < zmax; z += 6) batch.add(M.darkMetal, boxGeo(0.1, 0.7, 0.1, ALL), x + sd * (HW.half - 0.25), 0.35, z);
+      colliders.push({ x0: x + sd * (HW.half - 0.3) - 0.2, x1: x + sd * (HW.half - 0.3) + 0.2, z0: zmin, z1: zmax, y1: 1.2, noCam: true });
+    }
+    // mureta central de concreto (tipo New Jersey)
+    batch.add(M.concrete, boxGeo(0.95, 0.35, L, ALL, { su: 3, sv: 3 }), x, 0.175, zc);
+    batch.add(M.concrete, boxGeo(0.45, 0.65, L, ALL, { su: 3, sv: 3 }), x, 0.68, zc);
+    colliders.push({ x0: x - 0.5, x1: x + 0.5, z0: zmin + 4, z1: zmax - 4, y1: 1.1, noCam: true });
+    // postes duplos na mureta
+    for (let z = zmin + 30; z < zmax; z += 64) { lamps.push({ x: x + 0.3, z, ry: 0, y: 0.9 }, { x: x - 0.3, z, ry: Math.PI, y: 0.9 }); }
+    // pórticos com placas verdes
+    for (let d = 300; d < L - 100; d += 650) {
+      const z = za + dirFar * d;
+      for (const sd of [-1, 1]) batch.add(M.darkMetal, boxGeo(0.4, 7.4, 0.4, ALL), x + sd * (HW.half + 0.6), 3.7, z);
+      batch.add(M.darkMetal, boxGeo(HW.half * 2 + 1.6, 0.4, 0.4, ALL), x, 7.2, z);
+      const toFar = (L - d) / 1000, toHome = d / 1000;
+      const sideFar = dirFar < 0 ? 1 : -1;     // faixa de quem vai para a cidade afastada
+      const mk = (txt, km) => { const t = TX.textCanvasTexture([[txt, 'bold 76px Inter, Arial, sans-serif'], [(km < 1 ? Math.round(km * 1000) + ' m' : km.toFixed(1).replace('.', ',') + ' km') + '   ↑', 'bold 64px Inter, Arial, sans-serif']], { w: 640, h: 256, bg: '#106b3a', fg: '#ffffff' }); return std({ map: t, roughness: 0.6 }); };
+      const mFar = mk(cityName, toFar), mHome = mk(towardName, toHome);
+      // placa para quem vai à cidade afastada (frente virada para quem vem de za)
+      batch.add(mFar, boxGeo(8, 3.2, 0.1, [dirFar < 0 ? 'pz' : 'nz'], { su: 8, sv: 3.2 }), x + sideFar * 8, 6.6, z - dirFar * 0.3);
+      batch.add(mHome, boxGeo(8, 3.2, 0.1, [dirFar < 0 ? 'nz' : 'pz'], { su: 8, sv: 3.2 }), x - sideFar * 8, 6.6, z + dirFar * 0.3);
+      batch.add(M.darkMetal, boxGeo(HW.half * 2, 3.4, 0.2, ALL), x, 6.6, z);
+    }
+    // árvores e arbustos no campo ao lado
+    for (let z = zmin + 10; z < zmax; z += 22) for (const sd of [-1, 1]) {
+      if (rng() < 0.55) trees.push({ x: x + sd * (24 + rng() * 60), z: z + rng() * 10, s: 0.9 + rng() * 0.6, ry: rng() * 6, y: 0 });
+      if (rng() < 0.35) bushes.push({ x: x + sd * (19 + rng() * 30), z: z + rng() * 10, s: 1 + rng() * 0.8 });
+    }
+    (mapData.highways = mapData.highways || []).push({ x, z0: zmin, z1: zmax, half: HW.half });
+  }
+
+  // ---------- Cidade afastada ----------
+  function farCity(c) {
+    const r = farRect(c);
+    batch.add(M.asphalt, boxGeo(r.x1 - r.x0, 0, r.z1 - r.z0, ['py'], { su: 8, sv: 8 }), (r.x0 + r.x1) / 2, 0.003, (r.z0 + r.z1) / 2);
+    (mapData.far = mapData.far || []).push({ ...r, name: c.name });
+    for (let k = 0; k <= 4; k++) for (let b = 0; b < 4; b++) {
+      const zA = farZLine(c, b), zB = farZLine(c, b + 1), za = Math.min(zA, zB) + R / 2 + 1, zb = Math.max(zA, zB) - R / 2 - 1;
+      batch.add(M.lineY, quad, farLine(k), 0.012, (za + zb) / 2, 0, 0, 0, 0.14, 1, zb - za);
+      const xa = farLine(b) + R / 2 + 1, xb = farLine(b + 1) - R / 2 - 1;
+      batch.add(M.lineY, quad, (xa + xb) / 2, 0.012, farZLine(c, k), 0, 0, 0, xb - xa, 1, 0.14);
+    }
+    const stopA = c.dir < 0 ? 2 : 1;
+    for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) {
+      const bx0 = farLine(a) + R / 2, bx1 = farLine(a + 1) - R / 2;
+      const zA = farZLine(c, b), zB = farZLine(c, b + 1), bz0 = Math.min(zA, zB) + R / 2, bz1 = Math.max(zA, zB) - R / 2;
+      const cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2, B = bx1 - bx0, ih = (B - SW * 2) / 2;
+      mapData.blocks.push({ x0: bx0, x1: bx1, z0: bz0, z1: bz1, type: 'far' });
+      batch.add(M.sidewalk, boxGeo(B, CURB, B, ['py'], { su: 6, sv: 6 }), cx, CURB / 2, cz);
+      batch.add(M.curb, boxGeo(B, CURB, B, SIDES, { su: 2, sv: 2 }), cx, CURB / 2, cz);
+      for (const t of [0.3, 0.7]) { lamps.push({ x: bx0 + t * B, z: bz0 + 0.55, ry: Math.PI / 2 }, { x: bx0 + t * B, z: bz1 - 0.55, ry: -Math.PI / 2 }, { x: bx0 + 0.55, z: bz0 + t * B, ry: Math.PI }, { x: bx1 - 0.55, z: bz0 + t * B, ry: 0 }); }
+      for (const t of [0.12, 0.5, 0.88]) if (rng() < 0.6) palms.push({ x: bx0 + t * B, z: bz0 + 1.2, v: ri(0, 2), ry: rng() * 6.28, s: 0.85 + rng() * 0.3 });
+      if (a === stopA && b === 0) {   // quarteirão do ponto de ônibus: praça + abrigo
+        smallPlaza(cx, cz, ih * 2 - 1, ih * 2 - 1);
+        busShelter(c.stop.x + Math.sign(c.stop.x - HW.x) * 3.1, c.stop.z, c);
+        continue;
+      }
+      const k = rng();
+      if (k < 0.45) suburb(cx, cz, ih);
+      else if (k < 0.82) for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const w = pick([12.8, 16]), d = pick([12.8, 16]);
+        building({ x: cx + sx * (ih - w / 2), z: cz + sz * (ih - d / 2), w, d, floors: ri(1, 4), style: rng() < 0.75 ? 'stucco' : 'office', color: pick(PASTEL), storefront: rng() < 0.7, trim: rng() < 0.25 ? pick(DECO_TRIM) : '#f7f4ee' });
+      }
+      else tower({ x: cx, z: cz, w: 19.2, d: 19.2, floors: ri(8, 14), crown: rng() < 0.5 });
+    }
+    // placa de boas-vindas na entrada
+    const t = TX.textCanvasTexture([['BEM-VINDO A', 'bold 44px Inter, Arial'], [c.name, 'bold 92px Anton, Impact, sans-serif']], { w: 640, h: 256, bg: '#f3e9da', fg: '#1d3d6e', accent: '#2bb3a8' });
+    const wz = c.edge - c.dir * 22;
+    batch.add(std({ map: t, roughness: 0.7 }), boxGeo(7, 2.8, 0.15, [c.dir < 0 ? 'pz' : 'nz'], { su: 7, sv: 2.8 }), HW.x + 26, 3.2, wz);
+    for (const o of [-3, 3]) batch.add(M.darkMetal, boxGeo(0.2, 3.2, 0.2, ALL), HW.x + 26 + o, 1.6, wz);
+  }
+
+  function busShelter(x, z, c) {
+    const glassM = std({ color: '#b8d4e0', transparent: true, opacity: 0.3, roughness: 0.05, depthWrite: false });
+    const side = Math.sign(x - HW.x);
+    batch.add(trimMat('#2c6fa8'), boxGeo(2.2, 0.15, 5, ALL), x, CURB + 2.6, z);
+    batch.add(glassM, boxGeo(0.05, 2.3, 5, ALL), x + side * 1.0, CURB + 1.3, z);
+    for (const o of [-2.4, 2.4]) batch.add(M.metal, boxGeo(0.1, 2.6, 0.1, ALL), x + side * 1.0, CURB + 1.3, z + o);
+    addBench(x + side * 0.4, z, side > 0 ? -Math.PI / 2 : Math.PI / 2);
+    const t = TX.textCanvasTexture([['🚌 PONTO', 'bold 70px Inter, Arial'], ['PORTO PALMEIRA', 'bold 52px Inter, Arial']], { w: 512, h: 256, bg: '#ffffff', fg: '#1d3d6e', accent: '#2bb3a8' });
+    batch.add(M.darkMetal, boxGeo(0.1, 3.2, 0.1, ALL), x - side * 1.1, CURB + 1.6, z + 3);
+    batch.add(std({ map: t }), boxGeo(1.4, 0.7, 0.05, ['pz', 'nz'], { su: 1.4, sv: 0.7 }), x - side * 1.1, CURB + 2.9, z + 3);
+    circles.push({ x: x + side * 1.0, z, r: 0.3 });
+  }
+
+  highway(EXT.z0, HW.north, 'PORTO PALMEIRA', FAR_CITIES[0].name);
+  highway(EXT.z1, HW.south, 'PORTO PALMEIRA', FAR_CITIES[1].name);
+  for (const c of FAR_CITIES) farCity(c);
+
   // ---------- Vegetação (instanciada) ----------
   const barkMat = std({ map: TX.barkTexture(), roughness: 0.95 });
   const frondMat = std({ map: TX.frondTexture(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.75 });
@@ -1001,12 +1202,12 @@ export function buildCity(scene) {
     }
     const crown = merge(parts);
     const trunk = merge([transformed(new THREE.CylinderGeometry(0.18, 0.28, 4.6, 8), 0, 2.3, 0)]);
-    const items = trees.map((t) => ({ x: t.x, y: CURB, z: t.z, ry: t.ry, s: t.s }));
+    const items = trees.map((t) => ({ x: t.x, y: t.y ?? heightAt(t.x, t.z), z: t.z, ry: t.ry, s: t.s }));
     instanced(trunk, barkMat, items, root);
     instanced(crown, leafMat, items, root);
     for (const t of trees) circles.push({ x: t.x, z: t.z, r: 0.35 * t.s });
     const bush = merge([transformed(new THREE.IcosahedronGeometry(0.9, 1), 0, 0.55, 0, 0, 0, 0, 1.2, 0.75, 1.2)]);
-    instanced(bush, leafMat, bushes.map((b) => ({ x: b.x, y: CURB, z: b.z, s: b.s, ry: b.x })), root);
+    instanced(bush, leafMat, bushes.map((b) => ({ x: b.x, y: heightAt(b.x, b.z), z: b.z, s: b.s, ry: b.x })), root);
   }
 
   // ---------- Postes de luz ----------
@@ -1042,9 +1243,11 @@ export function buildCity(scene) {
     const hillMat = std({ color: '#4f6a48', roughness: 1, flatShading: true });
     hillMat.userData.noCast = true;
     const hr = TX.makeRng(77);
-    for (let k = 0; k < 22; k++) {
-      const a = Math.PI * 0.5 + hr() * Math.PI, dist = 1000 + hr() * 700;
-      const g = new THREE.ConeGeometry(320 + hr() * 380, 50 + hr() * 90, 9, 3);
+    for (let k = 0, made = 0; made < 26 && k < 400; k++) {
+      const a = Math.PI * 0.5 + hr() * Math.PI, dist = 900 + hr() * 1900, rad = 320 + hr() * 380;
+      if (Math.abs(Math.cos(a) * dist - HW.x) < rad + 260) continue;      // longe da rodovia e das cidades afastadas
+      made++;
+      const g = new THREE.ConeGeometry(rad, 50 + hr() * 90, 9, 3);
       const pos = g.attributes.position;
       for (let i = 0; i < pos.count; i++) if (pos.getY(i) < 40) { pos.setX(i, pos.getX(i) * (0.9 + hr() * 0.25)); pos.setZ(i, pos.getZ(i) * (0.9 + hr() * 0.25)); }
       batch.add(hillMat, g, Math.cos(a) * dist, 10, Math.sin(a) * dist, hr() * 6);

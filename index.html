@@ -26,26 +26,40 @@
     -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 
-  /* ---------- Tela inicial ---------- */
-  #start { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center;
-    justify-content: center; gap: 18px; padding: 24px 16px; text-align: center; cursor: pointer;
-    background: radial-gradient(120% 80% at 50% 100%, rgba(255,120,80,.55) 0%, rgba(150,40,120,.55) 40%, rgba(12,12,30,.92) 80%); }
-  #start h1 { margin: 0; font-family: Anton, Impact, sans-serif; font-weight: 400; letter-spacing: 2px; line-height: .95;
-    font-size: clamp(48px, 12vw, 128px); text-transform: uppercase;
-    background: linear-gradient(180deg, #fff6c9 0%, #ffb35c 35%, #ff4fa3 70%, #8a3cff 100%);
-    -webkit-background-clip: text; background-clip: text; color: transparent;
-    filter: drop-shadow(0 6px 24px rgba(255, 79, 163, .45)); }
-  #start .sub { font-size: clamp(13px, 2.4vw, 16px); letter-spacing: 6px; text-transform: uppercase; opacity: .85; }
-  #start .play { margin-top: 10px; padding: 14px 34px; border-radius: 999px; font-weight: 800; letter-spacing: 2px;
-    background: linear-gradient(90deg, var(--accent), var(--sun)); color: #1a0c14; text-transform: uppercase;
-    box-shadow: 0 10px 40px rgba(255, 79, 163, .45); }
-  #start .keys { max-width: 560px; font-size: 13px; line-height: 1.7; opacity: .8; }
-  #start .keys b { display: inline-block; min-width: 22px; padding: 0 6px; margin: 0 2px; border-radius: 5px;
-    background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25); }
-  #loading { font-size: 13px; letter-spacing: 3px; opacity: .8; }
-  #start.ready #loading { display: none; }
-  #start:not(.ready) .play { opacity: .35; }
-
+  /* ---------- Menu (arte do menu + áreas clicáveis) ---------- */
+  #start { position: fixed; inset: 0; z-index: 20; overflow: hidden; background: #1a0f24; cursor: pointer; }
+  #start .menuBg { position: absolute; inset: -40px; background: url(assets/menu.jpg) center / cover no-repeat; filter: blur(22px) brightness(0.55); }
+  #start .menuArt { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: min(100vw, calc(100vh * 1.7917)); height: min(100vh, calc(100vw / 1.7917)); }
+  #start .menuArt img { width: 100%; height: 100%; display: block; user-select: none; -webkit-user-drag: none; }
+  #start .hit { position: absolute; border: 0; padding: 0; background: transparent; border-radius: 12px; cursor: pointer; color: transparent; }
+  #start .hit:hover, #start .hit:focus-visible { background: rgba(255,255,255,0.10); box-shadow: 0 0 0 2px rgba(255,255,255,0.55); outline: none; }
+  #start .hit:active { background: rgba(255,255,255,0.18); }
+  #start .hit .wait { display: none; }
+  #start.waiting .hit.play { background: rgba(0,0,0,0.55); }
+  #start.waiting .hit.play .wait { display: flex; height: 100%; align-items: center; justify-content: center; color: #b6ff3b;
+    font-family: Anton, Impact, sans-serif; font-size: clamp(14px, 2.2vw, 30px); letter-spacing: 2px; animation: pulse 1s infinite alternate; }
+  @keyframes pulse { from { opacity: .45; } to { opacity: 1; } }
+  #menuPanel { position: fixed; inset: 0; z-index: 45; display: none; align-items: center; justify-content: center; background: rgba(5,6,10,.6); padding: 16px; }
+  #menuPanel.on { display: flex; }
+  #menuPanel .panel { width: min(760px, 100%); max-height: min(620px, 92vh); display: flex; flex-direction: column; background: #16131d; color: #f2eef7;
+    border-radius: 18px; overflow: hidden; border: 2px solid rgba(255,79,163,.45); box-shadow: 0 20px 80px rgba(0,0,0,.6); }
+  #menuPanel header { display: flex; align-items: center; padding: 14px 18px; background: linear-gradient(90deg, #ff4fa3, #ffb35c); color: #1a0c14; }
+  #menuPanel header h2 { margin: 0; flex: 1; font-family: Anton, Impact, sans-serif; font-weight: 400; letter-spacing: 1px; font-size: 26px; }
+  #menuPanel header .close { border: 0; background: rgba(0,0,0,.2); color: #1a0c14; width: 38px; height: 38px; border-radius: 50%; font-size: 18px; cursor: pointer; }
+  #menuPanel .body { padding: 16px 18px; overflow: auto; font-size: 14.5px; line-height: 1.55; }
+  #menuPanel .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,.08); flex-wrap: wrap; }
+  #menuPanel .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+  #menuPanel .seg button, #menuPanel .btn { border: 0; padding: 8px 14px; border-radius: 999px; background: #2a2533; color: #f2eef7; font-weight: 700; cursor: pointer; }
+  #menuPanel .seg button.on { background: #b6ff3b; color: #10140a; }
+  #menuPanel input[type=range] { width: 180px; accent-color: #ff4fa3; }
+  #menuPanel input[type=checkbox] { width: 22px; height: 22px; accent-color: #ff4fa3; }
+  #menuPanel .credits h3 { margin: 14px 0 4px; font-size: 15px; color: #ffb35c; }
+  #menuPanel .credits p { margin: 0 0 6px; color: #d6cfe0; }
+  #menuPanel .credits code { background: #2a2533; padding: 1px 6px; border-radius: 4px; }
+  #menuPanel .charView { display: flex; gap: 16px; flex-wrap: wrap; }
+  #menuPanel .charView canvas { width: min(360px, 100%); aspect-ratio: 4 / 5; border-radius: 14px; background: radial-gradient(circle at 50% 30%, #4a2b55, #120e18); touch-action: none; }
+  #menuPanel .charView .info { flex: 1; min-width: 200px; }
   /* ---------- HUD ---------- */
   .hud { position: fixed; z-index: 5; pointer-events: none; }
   #minimapWrap { left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom));
@@ -88,6 +102,7 @@
   #bRun  { right: 112px; bottom: 26px; }
   #bCar  { right: 30px; bottom: 126px; }
   #bTime { right: 16px; top: 84px; width: 50px; height: 50px; font-size: 9px; }
+  #bMenu { right: 74px; top: 84px; width: 50px; height: 50px; font-size: 20px; }
 </style>
 <script type="importmap">
 { "imports": {
@@ -100,15 +115,35 @@
 <canvas id="game"></canvas>
 
 <div id="start">
-  <div class="sub">um protótipo de mundo aberto</div>
-  <h1>Porto<br>Palmeira</h1>
-  <div id="loading">CONSTRUINDO A CIDADE…</div>
-  <div class="play">Clique para jogar</div>
-  <div class="keys">
-    <b>W</b><b>A</b><b>S</b><b>D</b> andar &nbsp;·&nbsp; <b>Shift</b> correr &nbsp;·&nbsp; <b>Espaço</b> pular<br>
-    <b>Mouse</b> câmera &nbsp;·&nbsp; <b>E</b> entrar/sair do carro &nbsp;·&nbsp; <b>T</b> hora do dia &nbsp;·&nbsp; <b>H</b> ajuda
+  <div class="menuBg"></div>
+  <div class="menuArt">
+    <img src="assets/menu.jpg" alt="Porto Palmeira — menu" draggable="false">
+    <button class="hit" data-act="quick" style="left:1.4%;top:2%;width:15.6%;height:7.7%" aria-label="Configurações rápidas"></button>
+    <button class="hit play" data-act="play" style="left:3%;top:34.8%;width:23%;height:11.1%" aria-label="Jogar"><span class="wait">CARREGANDO…</span></button>
+    <button class="hit" data-act="settings" style="left:3%;top:49.1%;width:23%;height:9%" aria-label="Configurações"></button>
+    <button class="hit" data-act="chars" style="left:3%;top:61.2%;width:23%;height:9%" aria-label="Personagens"></button>
+    <button class="hit" data-act="credits" style="left:3%;top:73.3%;width:23%;height:9%" aria-label="Créditos"></button>
+    <button class="hit" data-act="exit" style="left:3%;top:85.3%;width:23%;height:9%" aria-label="Sair"></button>
   </div>
 </div>
+<div id="menuPanel" role="dialog" aria-modal="true"><div class="panel"><header><h2></h2><button class="close" aria-label="Fechar">✕</button></header><div class="body"></div></div></div>
+<script>
+  // Menu disponível antes do jogo terminar de carregar
+  window.__menu = { wantPlay: false, ready: false, handlers: {} };
+  document.querySelectorAll('#start .hit').forEach(function (b) {
+    b.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var act = b.getAttribute('data-act'), h = window.__menu.handlers[act];
+      if (act === 'play' && !window.__menu.ready) { window.__menu.wantPlay = true; document.getElementById('start').classList.add('waiting'); return; }
+      if (h) h(); else if (window.__menuEarly) window.__menuEarly(act);
+    });
+  });
+  document.getElementById('start').addEventListener('click', function () {
+    if (document.getElementById('menuPanel').classList.contains('on')) return;
+    if (window.__menu.ready && window.__menu.handlers.play) window.__menu.handlers.play();
+    else { window.__menu.wantPlay = true; document.getElementById('start').classList.add('waiting'); }
+  });
+</script>
 
 <div id="title" class="hud">Porto Palmeira<small>protótipo</small></div>
 <div id="clock" class="hud"><div class="time">18:42</div><div class="label">Pôr do sol</div></div>
@@ -133,6 +168,7 @@
   <div class="tbtn" id="bRun">Correr</div>
   <div class="tbtn" id="bCar">Carro</div>
   <div class="tbtn" id="bTime">Hora</div>
+  <div class="tbtn" id="bMenu">☰</div>
 </div>
 
 <script type="module" src="./src/main.js"></script>
