@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const loader = new GLTFLoader();
-const load = (url) => new Promise((res, rej) => loader.load(url, res, undefined, rej));
+// window.__assetExt permite servir os modelos como glTF embutido (.gltf.json) onde .glb não é aceito.
+const load = (url) => new Promise((res, rej) => loader.load(url.replace(/\.glb$/, window.__assetExt || '.glb'), res, undefined, rej));
 
 export const glassMat = new THREE.MeshPhysicalMaterial({
   color: '#0a1016', transparent: true, opacity: 0.3, roughness: 0.03, metalness: 0.1, envMapIntensity: 1.6, depthWrite: false, side: THREE.DoubleSide,
