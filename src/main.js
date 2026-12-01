@@ -477,7 +477,8 @@ function updatePlayer(dt) {
   }
   hero.root.position.set(player.x, player.y, player.z);
   hero.root.rotation.y = player.heading;
-  hero.animate(dt, { speed: player.speed, grounded: player.grounded, vy: player.vy });
+  if (window.__animOverride) { const o = window.__animOverride; if (!o.done) { for (let q = 0; q < Math.ceil(o.t * 60); q++) hero.animate(1 / 60, { speed: o.speed, grounded: o.grounded, vy: 2, hold: o.hold }); o.done = true; } }   // pose congelada (teste)
+  else hero.animate(dt, { speed: player.speed, grounded: player.grounded, vy: player.vy });
 }
 
 function tryCar() {

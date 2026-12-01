@@ -257,8 +257,115 @@ function createRawHuman({ height = 1.8, hero = false } = {}) {
   return { root, animate() {}, height, bones: { 'hand-1': hand, head }, setOutfit() {}, raw: true };
 }
 
+// ---------------------------------------------------------------------------------------------------------
+// ESQUELETO v2 sobre o model.glb original (skinning na GPU: os vértices do arquivo não mudam).
+// Juntas medidas no próprio modelo (fatias horizontais), pesos por região com transição só em volta das juntas.
+// Coordenadas abaixo: pés em y = 0, modelo de referência com 1,903 m; escaladas para o tamanho real (k).
+const JOINTS = {
+  hips: [0, 0.93, -0.01], spine: [0, 1.06, -0.02], chest: [0, 1.26, -0.02], neck: [0, 1.56, -0.03], head: [0, 1.655, -0.01],
+  thigh: [0.095, 0.90, -0.01], shin: [0.125, 0.52, -0.04], foot: [0.152, 0.095, -0.065],
+  upper: [0.215, 1.43, -0.02], fore: [0.421, 1.16, -0.02], hand: [0.54, 0.99, -0.01],
+};
+const TORSO_HALF = [[0.86, 0.200], [0.90, 0.198], [1.00, 0.186], [1.10, 0.167], [1.20, 0.153], [1.26, 0.164], [1.30, 0.179], [1.34, 0.192], [1.38, 0.205]];
+const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+function torsoHalf(y) {
+  if (y <= TORSO_HALF[0][0]) return TORSO_HALF[0][1];
+  for (let i = 1; i < TORSO_HALF.length; i++) if (y <= TORSO_HALF[i][0]) { const [y0, a] = TORSO_HALF[i - 1], [y1, b] = TORSO_HALF[i]; return a + (b - a) * (y - y0) / (y1 - y0); }
+  return TORSO_HALF[TORSO_HALF.length - 1][1];
+}
+const BONE_NAMES = ['hips', 'spine', 'chest', 'neck', 'head', 'thigh1', 'shin1', 'foot1', 'upper1', 'fore1', 'hand1', 'thigh-1', 'shin-1', 'foot-1', 'upper-1', 'fore-1', 'hand-1'];
+
+function buildSkin(R) {
+  if (R.skin) return R.skin;
+  const g = R.mesh.geometry, P = g.attributes.position, n = P.count, y0 = R.box.min.y, k = R.height / 1.903;
+  const bi = (nm) => BONE_NAMES.indexOf(nm) + 1;   // 0 = raiz
+  const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+  const tB = [1.00, 1.17, 1.55, 1.65], tW = [0.06, 0.07, 0.04, 0.03], tN = ['hips', 'spine', 'chest', 'neck', 'head'];
+  const sh = JOINTS.upper, el = JOINTS.fore, wr = JOINTS.hand;
+  const ux0 = wr[0] - sh[0], uy0 = wr[1] - sh[1], ul = Math.hypot(ux0, uy0), ux = ux0 / ul, uy = uy0 / ul;
+  const tE = Math.hypot(el[0] - sh[0], el[1] - sh[1]), tWr = ul;
+  for (let i = 0; i < n; i++) {
+    const x = P.getX(i) / k, y = (P.getY(i) - y0) / k, z = P.getZ(i) / k, ax = Math.abs(x), side = x >= 0 ? 1 : -1;
+    const inf = [];
+    // ---- tronco (cadeia hips → spine → chest → neck → head) ----
+    let tor = null;
+    for (let j = 0; j < tB.length; j++) if (Math.abs(y - tB[j]) < tW[j]) { const w = sst(tB[j] - tW[j], tB[j] + tW[j], y); tor = [[tN[j], 1 - w], [tN[j + 1], w]]; break; }
+    if (!tor) { let j = 0; while (j < tB.length && y > tB[j]) j++; tor = [[tN[j], 1]]; }
+    // ---- braço: projeção no eixo ombro → pulso ----
+    const vx = ax - sh[0], vy = y - sh[1], t = vx * ux + vy * uy;
+    const px = vx - t * ux, py = vy - t * uy, perp = Math.hypot(px, py, z - sh[2]);
+    let armW = sst(-0.03, 0.05, t) * (1 - sst(0.10, 0.14, perp));
+    if (y < 1.37) armW *= sst(torsoHalf(y) - 0.01, torsoHalf(y) + 0.02, ax);
+    // ---- perna ----
+    let legW = (1 - sst(0.80, 0.97, y)) * sst(0.0, 0.045, ax);
+    if (ax > 0.32) legW = 0;
+    let limb = null, limbW = 0;
+    if (armW > legW && armW > 0.001) {
+      limbW = armW;
+      limb = t < (tE + tWr) / 2 ? [['upper' + side, 1 - sst(tE - 0.035, tE + 0.035, t)], ['fore' + side, sst(tE - 0.035, tE + 0.035, t)]]
+        : [['fore' + side, 1 - sst(tWr - 0.03, tWr + 0.03, t)], ['hand' + side, sst(tWr - 0.03, tWr + 0.03, t)]];
+    } else if (legW > 0.001) {
+      limbW = legW;
+      if (y > 0.30) { const w = 1 - sst(0.475, 0.565, y); limb = [['thigh' + side, 1 - w], ['shin' + side, w]]; }
+      else { const w = 1 - sst(0.07, 0.13, y); limb = [['shin' + side, 1 - w], ['foot' + side, w]]; }
+    }
+    for (const [nm, w] of tor) inf.push([bi(nm), w * (1 - limbW)]);
+    if (limb) for (const [nm, w] of limb) inf.push([bi(nm), w * limbW]);
+    inf.sort((a, b) => b[1] - a[1]);
+    let tot = 0; for (let q = 0; q < 4 && q < inf.length; q++) tot += inf[q][1];
+    for (let q = 0; q < 4 && q < inf.length; q++) { si[i * 4 + q] = inf[q][0]; sw[i * 4 + q] = inf[q][1] / (tot || 1); }
+  }
+  const geo = new THREE.BufferGeometry();
+  for (const key of Object.keys(g.attributes)) geo.setAttribute(key, g.attributes[key]);   // posições originais (compartilhadas)
+  if (g.index) geo.setIndex(g.index);
+  geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+  geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+  geo.boundingBox = g.boundingBox; geo.boundingSphere = g.boundingSphere;
+  if (!geo.boundingSphere) geo.computeBoundingSphere();
+  R.skin = { geo, k };
+  return R.skin;
+}
+
+function createSkinnedHuman({ height = 1.86, hero = false } = {}) {
+  const R = hero ? RAW : RAW_NPC;
+  const { geo, k } = buildSkin(R);
+  const y0 = R.box.min.y;
+  const J = (nm, side = 1) => { const j = JOINTS[nm]; return new THREE.Vector3(j[0] * side * k, j[1] * k + y0, j[2] * k); };
+  const rootBone = new THREE.Bone(); rootBone.userData.world = new THREE.Vector3();
+  const bones = [rootBone], byName = {};
+  const mk = (name, parent, world) => {
+    const b = new THREE.Bone(); b.name = name; b.position.copy(world).sub(parent.userData.world); b.userData.world = world.clone();
+    parent.add(b); byName[name] = b; return b;
+  };
+  const hips = mk('hips', rootBone, J('hips')), spine = mk('spine', hips, J('spine')), chest = mk('chest', spine, J('chest'));
+  const neck = mk('neck', chest, J('neck')), head = mk('head', neck, J('head'));
+  const legs = [], arms = [];
+  for (const sd of [1, -1]) {
+    const thigh = mk('thigh' + sd, hips, J('thigh', sd)), shin = mk('shin' + sd, thigh, J('shin', sd)), foot = mk('foot' + sd, shin, J('foot', sd));
+    const upper = mk('upper' + sd, chest, J('upper', sd)), fore = mk('fore' + sd, upper, J('fore', sd)), hand = mk('hand' + sd, fore, J('hand', sd));
+    legs.push({ thigh, shin, foot, side: sd }); arms.push({ upper, fore, wrist: hand, side: sd });
+  }
+  for (const nm of BONE_NAMES) bones.push(byName[nm]);
+  const mesh = new THREE.SkinnedMesh(geo, R.mesh.material);
+  mesh.castShadow = hero; mesh.receiveShadow = true; mesh.frustumCulled = !hero;
+  mesh.add(rootBone);
+  mesh.updateMatrixWorld(true);
+  mesh.bind(new THREE.Skeleton(bones));
+  const holder = new THREE.Group();
+  holder.scale.setScalar(height / R.height);     // escala uniforme
+  mesh.position.y = -y0;                         // pés no chão (posição do objeto)
+  holder.add(mesh);
+  const root = new THREE.Group(); root.add(holder);
+  // braço aberto ~37° na A-pose: abaixa só 0,38 rad (o resto fica natural, sem esmagar o ombro)
+  const animate = makeAnimator({ hips, spine, chest, head, legs, arms }, { hipBase: J('hips').y, armDown: 0.38, hs: 1, breatheScale: false });
+  const bonesOut = Object.assign({}, byName, { 'hand-1': byName['hand-1'], head });
+  return { root, animate, height, bones: bonesOut, setOutfit() {}, raw: true };
+}
+
+const POSE_ONLY = typeof location !== 'undefined' && new URLSearchParams(location.search).has('pose');
 export function createHuman(srcGeo, opts = {}) {
-  if (!RIG && RAW) return createRawHuman({ height: opts.female ? 1.72 : 1.86, hero: !!opts.hero });
+  if (!RIG && RAW) return POSE_ONLY ? createRawHuman({ height: opts.female ? 1.72 : 1.86, hero: !!opts.hero })
+    : createSkinnedHuman({ height: opts.female ? 1.72 : 1.86, hero: !!opts.hero });
   return createRiggedHuman(srcGeo, opts);
 }
 
