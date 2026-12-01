@@ -28,6 +28,11 @@ Abra http://localhost:8080 e clique para jogar. Three.js está incluído em `ven
 
 ## O que tem na cidade
 
+- **Pedreira e obras**: caminhões basculantes dirigidos por NPCs vão até a pedreira; o motorista desce e confere o pedido
+  na prancheta (pedras, areia ou terra + destino); a escavadeira vai até o caminhão e carrega (a caçamba enche);
+  o caminhão segue pelas ruas (respeitando semáforos e outros carros) até a OBRA CENTRO ou a OBRA ILHA, levanta a
+  caçamba e despeja, formando um monte. Depois volta para buscar outro pedido. Dá para roubar um caminhão (E).
+- Ilha maior: anel viário, quarteirões novos com torres e prédios em volta do distrito de Miami
 - Ponte (causeway) até a ilha com o distrito de Miami e anel viário na ilha
 - Subúrbios com casas estilo Miami: telhado de telha, garagem, entrada de carro, sebe, caixa de correio, piscinas
 - Semáforos funcionando (o trânsito para no vermelho), toldos listrados, outdoors, avenidas com canteiro de palmeiras
@@ -58,6 +63,8 @@ src/city.js         gerador da cidade (ruas, prédios, praia, píer, parque, veg
 src/vehicles.js     modelos de carro, trânsito e física arcade
 src/human.js        personagem com esqueleto automático + roupas por região
 src/assets.js       carregamento dos modelos .glb
+src/works.js        pedreira, escavadeira, caminhões de obra, rotas na grade e despejo nas obras
+tools/              scripts usados para converter os arquivos enviados (OBJ/USDZ → glb)
 src/mannequin.js    animação procedural (andar/correr/pular) e o manequim antigo
 src/textures.js     texturas procedurais (asfalto, fachadas, areia, água, palmeiras…)
 src/geometry.js     utilitários (caixas com UV em metros, batching, instancing)

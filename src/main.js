@@ -6,9 +6,10 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import * as TX from './textures.js';
-import { buildCity, roadLine, R, PIER, SHORE_X, PROM_X0, PROM_X1, EXT, ISLAND } from './city.js';
+import { buildCity, roadLine, R, PIER, SHORE_X, PROM_X0, PROM_X1, EXT, ISLAND, YARD } from './city.js';
 import { Vehicles, sharedCarMats, setVehicleTemplates } from './vehicles.js';
 import { loadAssets } from './assets.js';
+import { Works } from './works.js';
 import { createHuman, SKIN_TONES, SHIRTS, PANTS, HAIR } from './human.js';
 import { Input } from './input.js';
 
@@ -94,6 +95,7 @@ const loadingEl = $('loading');
 const ASSETS = await loadAssets((what) => { loadingEl.textContent = `CARREGANDO ${what.toUpperCase()}…`; });
 setVehicleTemplates(ASSETS.vehicles);
 const vehicles = new Vehicles(scene, world);
+const works = new Works(scene, world, vehicles, ASSETS);
 
 // Distrito de Miami (modelo escaneado) numa ilha do outro lado da água
 if (ASSETS.miami) {
@@ -111,7 +113,7 @@ if (ASSETS.miami) {
   m.position.y = ISLAND.y - 0.05;
   isl.add(m);
   isl.position.set(ISLAND.x, 0, ISLAND.z);
-  isl.rotation.y = -1.1;
+  isl.rotation.y = ISLAND.rot;
   scene.add(isl);
 }
 
@@ -341,8 +343,8 @@ function rayBoxes(o, dir, maxD) {
 }
 
 // ---------- Minimapa ----------
-const MAP_SIZE = ISLAND.x + ISLAND.r + 60 - (EXT.x0 - 40);
-const MAP = { minX: EXT.x0 - 40, minZ: -MAP_SIZE / 2, size: MAP_SIZE, px: 2048 };
+const MAP_SIZE = ISLAND.x + ISLAND.r + 60 - (YARD.x0 - 30);
+const MAP = { minX: YARD.x0 - 30, minZ: -MAP_SIZE / 2, size: MAP_SIZE, px: 2048 };
 const mapCanvas = (() => {
   const c = document.createElement('canvas'); c.width = c.height = MAP.px;
   const g = c.getContext('2d'), s = MAP.px / MAP.size;
@@ -359,6 +361,8 @@ const mapCanvas = (() => {
   for (const p of world.mapData.plaza) rect(p.x - p.w / 2, p.z - p.d / 2, p.x + p.w / 2, p.z + p.d / 2, '#a99f8c');
   rect(PIER.x0, PIER.z - PIER.half, PIER.x1, PIER.z + PIER.half, '#8a6a4a');
   if (world.mapData.island) { const I = world.mapData.island; g.fillStyle = '#dbc996'; g.beginPath(); g.arc(X(I.x), Z(I.z), (I.r + 20) * s, 0, 7); g.fill(); g.fillStyle = '#4f7a45'; g.beginPath(); g.arc(X(I.x), Z(I.z), I.r * s, 0, 7); g.fill(); g.strokeStyle = '#2e3138'; g.lineWidth = 16 * s; g.beginPath(); g.arc(X(I.x), Z(I.z), (I.r - 32) * s, 0, 7); g.stroke(); g.fillStyle = '#b9bcc6'; g.beginPath(); g.arc(X(I.x), Z(I.z), 140 * s, 0, 7); g.fill(); }
+  if (world.mapData.yard) { const Y = world.mapData.yard; rect(Y.x0, Y.z0, Y.x1, Y.z1, '#8a6a48'); }
+  for (const st of world.mapData.sites || []) rect(st.x - st.w / 2, st.z - st.d / 2, st.x + st.w / 2, st.z + st.d / 2, '#a87a4a');
   if (world.mapData.bridge) { const B = world.mapData.bridge; rect(B.x0, B.z - B.half, B.x1 + 20, B.z + B.half, '#585c66'); }
   for (const b of world.mapData.buildings) {
     const shade = Math.min(1, b.h / 90);
@@ -382,6 +386,10 @@ function drawMinimap() {
   for (const c of vehicles.cars) {
     if (c === driven || !c.traffic) continue;
     mg.beginPath(); mg.arc((c.x - px) * s, (c.z - pz) * s, 4, 0, Math.PI * 2); mg.fill();
+  }
+  for (const m of works.mapMarkers()) {
+    mg.fillStyle = m.exc ? '#ffd21a' : '#ff8a1a'; mg.strokeStyle = '#1a1a1a'; mg.lineWidth = 2;
+    mg.beginPath(); mg.rect((m.x - px) * s - 6, (m.z - pz) * s - 6, 12, 12); mg.fill(); mg.stroke();
   }
   // jogador
   const h = driven ? driven.heading : player.heading;
@@ -522,6 +530,7 @@ function frame() {
   }
   vehicles.update(dt, driven ? { x: driven.x, z: driven.z } : player, driven, camera.position);
   updatePointLights(dt, camTarget);
+  works.update(dt, { driven, player: driven ? null : player, cam: camera.position });
   updateNPCs(dt);
   world.update(dt, t);
   applyTime(dt);
@@ -560,5 +569,5 @@ const begin = () => {
 startEl.addEventListener('click', begin);
 startEl.addEventListener('touchend', (e) => { e.preventDefault(); begin(); });
 if (params.has('play')) begin();
-window.__game = { renderer, npcs, player, cam, vehicles, world, setPreset, get driven() { return driven; }, tryCar };
+window.__game = { renderer, works, npcs, player, cam, vehicles, world, setPreset, get driven() { return driven; }, tryCar };
 frame();

@@ -104,7 +104,7 @@ export function makeAnimator({ hips, spine, chest, head, legs, arms }, { hipBase
     obj.rotation[axis] = pose[id];
   };
 
-  return function animate(dt, { speed = 0, grounded = true, vy = 0 }) {
+  return function animate(dt, { speed = 0, grounded = true, vy = 0, hold = false }) {
     st.t += dt;
     const walk = Math.min(1, speed / 2.0), run = Math.max(0, Math.min(1, (speed - 2.6) / 3.2));
     st.phase += dt * (speed > 0.1 ? 2.6 + speed * 1.1 : 0);
@@ -138,9 +138,15 @@ export function makeAnimator({ hips, spine, chest, head, legs, arms }, { hipBase
       for (const a of arms) {
         const p = ph + (a.side > 0 ? Math.PI : 0);
         const idle = (1 - walk) * Math.sin(st.t * 1.6) * 0.03;
-        set('ua' + a.side, a.upper, 'x', -Math.sin(p) * (0.45 * walk + 0.4 * run) + idle, k, dt);
-        set('uz' + a.side, a.upper, 'z', a.side * (0.07 + 0.08 * run) - a.side * armDown, k, dt);
-        set('fa' + a.side, a.fore, 'x', -(0.18 + 0.35 * walk + 0.9 * run), k, dt);
+        if (!(hold && a.side === -1)) {
+          set('ua' + a.side, a.upper, 'x', -Math.sin(p) * (0.45 * walk + 0.4 * run) + idle, k, dt);
+          set('uz' + a.side, a.upper, 'z', a.side * (0.07 + 0.08 * run) - a.side * armDown, k, dt);
+          set('fa' + a.side, a.fore, 'x', -(0.18 + 0.35 * walk + 0.9 * run), k, dt);
+        } else {   // segurando a prancheta na frente do peito
+          set('ua' + a.side, a.upper, 'x', -0.55, 8, dt);
+          set('uz' + a.side, a.upper, 'z', -a.side * armDown + 0.42, 8, dt);
+          set('fa' + a.side, a.fore, 'x', -1.35, 8, dt);
+        }
       }
       hipsY = hipBase - Math.abs(Math.cos(ph)) * (0.03 * walk + 0.05 * run) * hs - 0.03 * run * hs;
     }
@@ -151,6 +157,6 @@ export function makeAnimator({ hips, spine, chest, head, legs, arms }, { hipBase
     hips.rotation.y = -Math.sin(ph) * 0.08 * walk;
     const breathe = 1 + Math.sin(st.t * 2.2) * 0.012 * (1 - walk);
     if (breatheScale) chest.scale.set(breathe, breathe, breathe);
-    set('headx', head, 'x', -lean * 0.6 + Math.sin(st.t * 0.7) * 0.02 * (1 - walk), 6, dt);
+    set('headx', head, 'x', (hold ? 0.38 : 0) - lean * 0.6 + Math.sin(st.t * 0.7) * 0.02 * (1 - walk), 6, dt);
   };
 }

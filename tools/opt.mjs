@@ -1,0 +1,15 @@
+import { NodeIO } from '@gltf-transform/core';
+import { KHRMeshQuantization } from '@gltf-transform/extensions';
+import { weld, simplify, quantize, dedup, prune, join, flatten } from '@gltf-transform/functions';
+import { MeshoptSimplifier } from 'meshoptimizer';
+const [,, inp, out, ratio, err] = process.argv;
+const io = new NodeIO().registerExtensions([KHRMeshQuantization]);
+const doc = await io.read(inp);
+await MeshoptSimplifier.ready;
+const steps = [dedup(), weld()];
+if (+ratio < 1) steps.push(simplify({ simplifier: MeshoptSimplifier, ratio: +ratio, error: +(err || 0.001) }));
+steps.push(prune()); if (process.argv[6] !== 'noq') steps.push(quantize({ quantizePosition: 16, quantizeTexcoord: 14, quantizeNormal: 10 }));
+await doc.transform(...steps);
+let tris = 0; for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) tris += p.getIndices() ? p.getIndices().getCount() / 3 : 0;
+await io.write(out, doc);
+console.log('tris', tris);

@@ -17,7 +17,17 @@ export const PIER = { x0: 192, x1: 282, z: 30, half: 4, top: 1.2 };
 export const WATER_Y = -0.15;
 // Ponte (estilo causeway de Miami) ligando a avenida z = roadLine(-1) à ilha com o distrito de Miami
 export const BRIDGE = { z: -HALF - P, half: 8, x0: 146, x1: 432, top: 7, upEnd: 206, downStart: 386 };
-export const ISLAND = { x: 628, z: -HALF - P, r: 198, y: 0.9, block: 150 };
+export const ISLAND = { x: 760, z: -HALF - P, r: 330, y: 0.9, block: 150, ring0: 158, ring1: 174, rot: -1.1 };
+// Quarteirões da ilha (centros em ISLAND + 28 + 56·a / 56·b), em volta do distrito escaneado
+export const ISLAND_BLOCKS = new Set();
+for (let a = -7; a <= 6; a++) for (let b = -7; b <= 6; b++) {
+  const d = Math.hypot(28 + a * 56, 28 + b * 56);
+  if (d >= 212 && d <= 330 - 48) ISLAND_BLOCKS.add(a + ',' + b);
+}
+export const ISLAND_SITE = '-5,0';
+// Pedreira / depósito de materiais (oeste da cidade) e obras
+export const YARD = { x0: -482, x1: -370, z0: -98, z1: 34 };
+export const SITE_A = { i: -1, j: 1 };
 export function bridgeY(x) {
   if (x < BRIDGE.upEnd) return Math.max(0, (x - BRIDGE.x0) / (BRIDGE.upEnd - BRIDGE.x0)) * BRIDGE.top;
   if (x > BRIDGE.downStart) return BRIDGE.top + (ISLAND.y - BRIDGE.top) * Math.min(1, (x - BRIDGE.downStart) / (BRIDGE.x1 - BRIDGE.downStart));
@@ -38,7 +48,11 @@ const mod = (a, n) => ((a % n) + n) % n;
 
 export function heightAt(x, z) {
   if (Math.abs(z - BRIDGE.z) < BRIDGE.half && x > BRIDGE.x0 && x < BRIDGE.x1) return bridgeY(x);
-  if (x > SHORE_X && (x - ISLAND.x) ** 2 + (z - ISLAND.z) ** 2 < ISLAND.r * ISLAND.r) return ISLAND.y;
+  if (x > SHORE_X && (x - ISLAND.x) ** 2 + (z - ISLAND.z) ** 2 < ISLAND.r * ISLAND.r) {
+    const dx = x - ISLAND.x, dz = z - ISLAND.z, a = Math.floor(dx / P), b = Math.floor(dz / P);
+    if (ISLAND_BLOCKS.has(a + ',' + b)) { const fx = dx - a * P, fz = dz - b * P; if (fx > R / 2 && fx < P - R / 2 && fz > R / 2 && fz < P - R / 2) return ISLAND.y + CURB; }
+    return ISLAND.y;
+  }
   for (const m of MEDIANS) if (Math.abs((m.axis === 'x' ? z : x) - m.c) < 0.9 && (m.axis === 'x' ? x : z) > m.a && (m.axis === 'x' ? x : z) < m.b) return CURB;
   if (x > PIER.x0 && x < PIER.x1 && Math.abs(z - PIER.z) < PIER.half) {
     if (x < PIER.x0 + 10) return 0.02 + (x - PIER.x0) / 10 * (PIER.top - 0.02);
@@ -56,11 +70,12 @@ export function heightAt(x, z) {
 
 // Água / limites do mundo: devolve true se a posição não pode ser ocupada a pé/carro.
 export function isOutOfBounds(x, z) {
+  if (x > YARD.x0 && x < YARD.x1 + 1 && z > YARD.z0 && z < YARD.z1) return false;
   if (z < EXT.z0 - 20 || z > EXT.z1 + 20 || x < EXT.x0 - 20) return true;
   if (x > SHORE_X - 0.5) {
     const onPier = x < PIER.x1 - 0.6 && Math.abs(z - PIER.z) < PIER.half - 0.5;
     const onBridge = x < BRIDGE.x1 + 2 && Math.abs(z - BRIDGE.z) < BRIDGE.half - 0.9;
-    const onIsland = (x - ISLAND.x) ** 2 + (z - ISLAND.z) ** 2 < (ISLAND.r - 2) ** 2;
+    const onIsland = (x - ISLAND.x) ** 2 + (z - ISLAND.z) ** 2 < (ISLAND.r - 14) ** 2;
     return !(onPier || onBridge || onIsland);
   }
   return false;
@@ -117,7 +132,12 @@ export function buildCity(scene) {
     door: std({ color: '#5b3a24', roughness: 0.55 }),
     straw: std({ map: TX.strawTexture(), roughness: 1 }),
     concrete: std({ map: curbT.map, color: '#c9c4ba', roughness: 0.9 }),
+    dirt: std({ map: TX.dirtTexture(), roughness: 1 }),
+    hoarding: std({ map: TX.stripeTexture('#1d3d6e', '#24497f', 6), roughness: 0.8 }),
+    fence: std({ color: '#9aa0a6', metalness: 0.5, roughness: 0.5, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }),
+    craneLattice: std({ color: '#f2c200', roughness: 0.6, metalness: 0.2 }),
   };
+  M.dirt.userData.noCast = true; M.fence.userData.noCast = true;
   M.awn = [['#2bb3a8', '#ffffff'], ['#d94a5a', '#ffffff'], ['#1d3d6e', '#f3e9da'], ['#f5a65b', '#fff7e6'], ['#2f5d43', '#f3e9da']]
     .map(([a, b]) => std({ map: TX.stripeTexture(a, b, 12), roughness: 0.8, side: THREE.DoubleSide }));
   for (const k of ['asphalt', 'sidewalk', 'plaza', 'grass', 'sand', 'lineW', 'lineY']) M[k].userData.noCast = true;
@@ -308,10 +328,10 @@ export function buildCity(scene) {
     batch.add(strip, boxGeo(0.12, 0.12, d + 0.4, ALL), x + w / 2 + 0.32, CURB + 4.05, z);
   }
 
-  function tower({ x, z, w, d, floors, crown = true }) {
+  function tower({ x, z, w, d, floors, crown = true, base = CURB }) {
     const tint = pick(GLASS_TINT);
     const pw = Math.min(35.2, w + 9.6), pd = Math.min(35.2, d + 9.6);
-    const podiumTop = building({ x, z, w: pw, d: pd, floors: ri(1, 2), style: 'office', color: pick(OFFICE_TINT) });
+    const podiumTop = building({ x, z, w: pw, d: pd, floors: ri(1, 2), style: 'office', color: pick(OFFICE_TINT), base });
     mapData.buildings.pop();
     mapData.buildings.push({ x, z, w: pw, d: pd, h: podiumTop });
     let y = podiumTop;
@@ -436,12 +456,69 @@ export function buildCity(scene) {
     if (dwx && rng() < 0.1) parkedSpots.push({ x: dwx.x, z: dwx.z, h: ry + Math.PI, drive: true });
   }
 
+  // Obra: chão de terra, tapume com portões (norte/sul), estrutura de concreto, contêineres e grua
+  function constructionSite(cx, cz, base, ih, name) {
+    batch.add(M.dirt, boxGeo(ih * 2, 0.03, ih * 2, ['py'], { su: 10, sv: 10 }), cx, base + 0.015, cz);
+    const tap = (ax, az, bx, bz) => {
+      const L = Math.hypot(bx - ax, bz - az); if (L < 0.5) return;
+      const ang = Math.atan2(bz - az, bx - ax);
+      batch.add(M.hoarding, boxGeo(L, 2.4, 0.08, ALL, { su: 2.4, sv: 2.4 }), (ax + bx) / 2, base + 1.2, (az + bz) / 2, -ang);
+      colliders.push({ x0: Math.min(ax, bx) - 0.2, x1: Math.max(ax, bx) + 0.2, z0: Math.min(az, bz) - 0.2, z1: Math.max(az, bz) + 0.2, y1: base + 2.6, noCam: true });
+    };
+    const e = ih - 0.3, g = 4.5;
+    tap(cx - e, cz - e, cx - g, cz - e); tap(cx + g, cz - e, cx + e, cz - e);
+    tap(cx - e, cz + e, cx - g, cz + e); tap(cx + g, cz + e, cx + e, cz + e);
+    tap(cx - e, cz - e, cx - e, cz + e); tap(cx + e, cz - e, cx + e, cz + e);
+    // estrutura de concreto inacabada (lado oeste)
+    const fx0 = cx - ih + 2, fx1 = cx - 6.5, fz0 = cz - ih + 2, fz1 = cz + ih - 2, floors = 4;
+    for (let f = 0; f < floors; f++) {
+      const y = base + f * 3.4;
+      batch.add(M.concrete, boxGeo(fx1 - fx0, 0.3, fz1 - fz0, ALL, { su: 3, sv: 3 }), (fx0 + fx1) / 2, y + 0.15, (fz0 + fz1) / 2);
+      if (f === floors - 1) break;
+      for (let xx = fx0 + 0.3; xx <= fx1 - 0.2; xx += (fx1 - fx0 - 0.6) / 2) for (let zz = fz0 + 0.3; zz <= fz1 - 0.2; zz += (fz1 - fz0 - 0.6) / 4) {
+        batch.add(M.concrete, boxGeo(0.45, 3.1, 0.45, ALL), xx, y + 0.3 + 1.55, zz);
+        if (f === floors - 2) batch.add(M.darkMetal, new THREE.CylinderGeometry(0.03, 0.03, 1.4, 4), xx, y + 3.4 + 0.85, zz);
+      }
+    }
+    colliders.push({ x0: fx0 - 0.3, x1: fx1 + 0.3, z0: fz0 - 0.3, z1: fz1 + 0.3, y1: base + 3.4 * floors });
+    mapData.buildings.push({ x: (fx0 + fx1) / 2, z: (fz0 + fz1) / 2, w: fx1 - fx0, d: fz1 - fz0, h: 10 });
+    // contêineres do canteiro e pilha de vigas
+    batch.add(trimMat('#f2f2f2'), boxGeo(2.4, 2.6, 6, ALL), cx + ih - 3, base + 1.3, cz - ih + 5);
+    batch.add(trimMat('#2c6fa8'), boxGeo(2.4, 2.6, 6, ALL), cx + ih - 3, base + 1.3, cz - ih + 11.5);
+    colliders.push({ x0: cx + ih - 4.4, x1: cx + ih - 1.6, z0: cz - ih + 1.8, z1: cz - ih + 14.6, y1: base + 3 });
+    for (let k = 0; k < 5; k++) batch.add(M.darkMetal, boxGeo(0.3, 0.3, 7, ALL), cx + ih - 7 - k * 0.35, base + 0.18 + (k % 2) * 0.3, cz + ih - 9);
+    const sTex = TX.textCanvasTexture([[name, 'bold 64px Anton, Impact, sans-serif'], ['CONSTRUTORA PALMEIRA · USE CAPACETE', 'bold 24px Inter, Arial, sans-serif']], { w: 512, h: 160, bg: '#1d3d6e', fg: '#ffffff', accent: '#f2c14e' });
+    const sMat = std({ map: sTex, roughness: 0.6 });
+    batch.add(sMat, boxGeo(6, 1.9, 0.1, ['nz'], { su: 6, sv: 1.9 }), cx - 10, base + 3.6, cz - ih - 0.05);
+    batch.add(sMat, boxGeo(6, 1.9, 0.1, ['pz'], { su: 6, sv: 1.9 }), cx + 10, base + 3.6, cz + ih + 0.05);
+    // grua (gira devagar)
+    const crane = new THREE.Group();
+    const yel = trimMat('#f2c200');
+    const mastH = 34;
+    const mast = new THREE.Mesh(boxGeo(1.6, mastH, 1.6, ALL), M.craneLattice); mast.position.y = mastH / 2; crane.add(mast);
+    const top = new THREE.Group(); top.position.y = mastH; crane.add(top);
+    const jib = new THREE.Mesh(boxGeo(30, 1.2, 1.2, ALL), M.craneLattice); jib.position.set(11, 0.6, 0); top.add(jib);
+    const cjib = new THREE.Mesh(boxGeo(9, 1, 1.4, ALL), yel); cjib.position.set(-6.5, 0.5, 0); top.add(cjib);
+    const cw = new THREE.Mesh(boxGeo(2.4, 2.2, 2.2, ALL), M.concrete); cw.position.set(-9.5, -0.6, 0); top.add(cw);
+    const cab = new THREE.Mesh(boxGeo(1.8, 1.8, 1.8, ALL), yel); cab.position.set(1.4, -1, 1.4); top.add(cab);
+    const apex = new THREE.Mesh(new THREE.ConeGeometry(0.9, 5, 4), yel); apex.position.y = 3.4; top.add(apex);
+    const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 18, 4), M.darkMetal); cable.position.set(20, -9, 0); top.add(cable);
+    const hook = new THREE.Mesh(boxGeo(1.2, 0.5, 2.8, ALL), M.darkMetal); hook.position.set(20, -18, 0); top.add(hook);
+    crane.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    crane.position.set(cx + ih - 9, base, cz + 6);
+    root.add(crane);
+    circles.push({ x: cx + ih - 9, z: cz + 6, r: 1.3 });
+    const ph = rng() * 6;
+    updaters.push((dt, t) => { top.rotation.y = ph + Math.sin(t * 0.05 + ph) * 1.6; });
+    (mapData.sites = mapData.sites || []).push({ x: cx, z: cz, w: ih * 2, d: ih * 2, name });
+  }
+
   // ---------- Quarteirões ----------
   for (let i = GI0; i <= GI1; i++) for (let j = GJ0; j <= GJ1; j++) {
     const x0 = roadLine(i) + R / 2, x1 = roadLine(i + 1) - R / 2, z0 = roadLine(j) + R / 2, z1 = roadLine(j + 1) - R / 2;
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, B = x1 - x0, inner = B - SW * 2, ih = inner / 2;
     const core = i >= 0 && i < N && j >= 0 && j < N;
-    const type = !core ? (i === 4 ? 'beach' : 'sub') : (i === 2 && j === 2) ? 'park' : (i === 0 && j === 4) ? 'parking' : (i === 4) ? 'beach'
+    const type = (i === SITE_A.i && j === SITE_A.j) ? 'site' : !core ? (i === 4 ? 'beach' : 'sub') : (i === 2 && j === 2) ? 'park' : (i === 0 && j === 4) ? 'parking' : (i === 4) ? 'beach'
       : (Math.max(Math.abs(i - 2), Math.abs(j - 2)) <= 1) ? 'downtown' : 'res';
     mapData.blocks.push({ x0, x1, z0, z1, type });
     batch.add(M.sidewalk, boxGeo(B, CURB, B, ['py'], { su: 6, sv: 6 }), cx, CURB / 2, cz);
@@ -471,6 +548,8 @@ export function buildCity(scene) {
 
     if (type === 'sub') {
       suburb(cx, cz, ih);
+    } else if (type === 'site') {
+      constructionSite(cx, cz, CURB, ih, 'OBRA CENTRO');
     } else if (type === 'park') {
       batch.add(M.grass, boxGeo(inner, 0.02, inner, ['py'], { su: 6, sv: 6 }), cx, CURB + 0.01, cz);
       mapData.grass.push({ x: cx, z: cz, w: inner, d: inner });
@@ -781,23 +860,81 @@ export function buildCity(scene) {
     mapData.bridge = { x0, x1, z, half };
   }
 
-  // ---------- Ilha de Miami (chão, anel viário, palmeiras) ----------
+  // ---------- Ilha de Miami (chão, anel viário, quarteirões novos, obra) ----------
   {
     const { x, z, r, y } = ISLAND;
-    batch.add(M.sand, new THREE.CylinderGeometry(r + 18, r + 46, 3, 72), x, y - 1.6, z);
-    batch.add(M.grass, new THREE.CylinderGeometry(r, r + 2, 0.4, 72), x, y - 0.21, z);
-    const ring = new THREE.RingGeometry(r - 40, r - 24, 96, 1).rotateX(-Math.PI / 2);
-    { const p = ring.attributes.position, uv = ring.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 8, p.getZ(i) / 8); }
-    batch.add(M.asphalt, ring, x, y + 0.006, z);
-    batch.add(M.asphalt, boxGeo(r - 24 - (r - 40) + 30, 0, BRIDGE.half * 2 - 0.8, ['py'], { su: 8, sv: 8 }), BRIDGE.x1 + 6, y + 0.005, z);
-    for (let a = 0; a < 360; a += 9) {
-      const rr = r - 13, px = x + Math.cos(a * Math.PI / 180) * rr, pz = z + Math.sin(a * Math.PI / 180) * rr;
-      if (Math.abs(pz - z) < 14 && px < x) continue;
+    batch.add(M.sand, new THREE.CylinderGeometry(r + 16, r + 46, 3, 96), x, y - 1.6, z);
+    batch.add(M.asphalt, (() => { const g = new THREE.CylinderGeometry(r - 10, r - 8, 0.4, 96); const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 8, p.getZ(i) / 8); return g; })(), x, y - 0.2, z);
+    batch.add(M.grass, new THREE.CylinderGeometry(ISLAND.ring0 - 1, ISLAND.ring0 - 1, 0.02, 72), x, y + 0.004, z);
+    for (const rr of [ISLAND.ring0, ISLAND.ring1]) {
+      const ring = new THREE.RingGeometry(rr - 0.1, rr + 0.1, 128, 1).rotateX(-Math.PI / 2);
+      batch.add(M.lineW, ring, x, y + 0.012, z);
+    }
+    // calçadão da orla da ilha com palmeiras e postes
+    for (let a = 0; a < 360; a += 5) {
+      const ar = a * Math.PI / 180, rr = r - 16, px = x + Math.cos(ar) * rr, pz = z + Math.sin(ar) * rr;
+      if (Math.abs(pz - z) < 12 && px < x) continue;
       palms.push({ x: px, z: pz, v: ri(0, 2), ry: rng() * 6.28, s: 1 + rng() * 0.3 });
-      if (a % 18 === 0) lamps.push({ x: x + Math.cos(a * Math.PI / 180) * (r - 22), z: z + Math.sin(a * Math.PI / 180) * (r - 22), ry: -a * Math.PI / 180 + Math.PI, y });
+      if (a % 15 === 0) lamps.push({ x: x + Math.cos(ar) * (r - 20), z: z + Math.sin(ar) * (r - 20), ry: Math.PI - ar, y });
+    }
+    // quarteirões novos (torres e prédios) em volta do distrito escaneado
+    const base = y + CURB;
+    for (const key of ISLAND_BLOCKS) {
+      const [a, b] = key.split(',').map(Number);
+      const bx0 = x + a * P + R / 2, bz0 = z + b * P + R / 2, B = P - R, cx = bx0 + B / 2, cz = bz0 + B / 2, ih = (B - SW * 2) / 2;
+      mapData.blocks.push({ x0: bx0, x1: bx0 + B, z0: bz0, z1: bz0 + B, type: 'island' });
+      batch.add(M.sidewalk, boxGeo(B, CURB, B, ['py'], { su: 6, sv: 6 }), cx, y + CURB / 2, cz);
+      batch.add(M.curb, boxGeo(B, CURB, B, SIDES, { su: 2, sv: 2 }), cx, y + CURB / 2, cz);
+      for (const t of [0.27, 0.73]) {
+        lamps.push({ x: bx0 + t * B, z: bz0 + 0.55, ry: Math.PI / 2, y: base }, { x: bx0 + t * B, z: bz0 + B - 0.55, ry: -Math.PI / 2, y: base });
+        lamps.push({ x: bx0 + 0.55, z: bz0 + t * B, ry: Math.PI, y: base }, { x: bx0 + B - 0.55, z: bz0 + t * B, ry: 0, y: base });
+      }
+      for (const t of [0.1, 0.5, 0.9]) for (const [px, pz] of [[bx0 + t * B, bz0 + 1.2], [bx0 + t * B, bz0 + B - 1.2]]) if (rng() < 0.7) palms.push({ x: px, z: pz, v: ri(0, 2), ry: rng() * 6.28, s: 0.9 + rng() * 0.3 });
+      if (key === ISLAND_SITE) { constructionSite(cx, cz, base, ih, 'OBRA ILHA'); continue; }
+      const d = Math.hypot(cx - x, cz - z);
+      if (d < 250 && rng() < 0.7) tower({ x: cx, z: cz, w: pick([19.2, 22.4]), d: pick([19.2, 22.4]), floors: ri(12, 26), base });
+      else for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const w = pick([12.8, 16]), dd = pick([12.8, 16]);
+        building({ x: cx + sx * (ih - w / 2), z: cz + sz * (ih - dd / 2), w, d: dd, floors: ri(2, 6), style: rng() < 0.7 ? 'stucco' : 'office', color: pick(PASTEL), storefront: rng() < 0.7, trim: rng() < 0.3 ? pick(DECO_TRIM) : '#f7f4ee', base });
+      }
+    }
+    // torres novas no lugar de duas torres que vieram defeituosas no escaneamento
+    const c = Math.cos(ISLAND.rot), sn = Math.sin(ISLAND.rot);
+    for (const [lx, lz, w, fl] of [[10, 97, 25.6, 36], [103, -17, 22.4, 30]]) {
+      tower({ x: x + lx * c + lz * sn, z: z - lx * sn + lz * c, w, d: w, floors: fl, base: y });
     }
     circles.push({ x, z, r: ISLAND.block });
     mapData.island = { x, z, r };
+  }
+
+  // ---------- Pedreira / depósito de materiais ----------
+  {
+    const { x0, x1, z0, z1 } = YARD, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    batch.add(M.dirt, boxGeo(x1 - x0, 0, z1 - z0, ['py'], { su: 10, sv: 10 }), cx, 0.01, cz);
+    batch.add(M.asphalt, boxGeo(14, 0, 12, ['py'], { su: 8, sv: 8 }), x1 - 5, 0.012, -28);
+    // cerca de tela com portão
+    const fence = (ax, az, bx, bz) => {
+      const L = Math.hypot(bx - ax, bz - az), ang = Math.atan2(bz - az, bx - ax);
+      batch.add(M.fence, boxGeo(L, 2.2, 0.05, ['pz', 'nz'], { su: 2.2, sv: 2.2 }), (ax + bx) / 2, 1.1, (az + bz) / 2, -ang);
+      for (let t = 0; t <= L; t += 3) batch.add(M.darkMetal, new THREE.CylinderGeometry(0.05, 0.05, 2.4, 6), ax + Math.cos(ang) * t, 1.2, az + Math.sin(ang) * t);
+    };
+    fence(x0, z0, x1, z0); fence(x0, z1, x1, z1); fence(x0, z0, x0, z1);
+    fence(x1, z0, x1, -35); fence(x1, -21, x1, z1);
+    for (const sd of [-1, 1]) colliders.push({ x0: x0 - 0.3, x1: x1 + 0.3, z0: (sd < 0 ? z0 : z1) - 0.3, z1: (sd < 0 ? z0 : z1) + 0.3, y1: 3, noCam: true });
+    colliders.push({ x0: x0 - 0.3, x1: x0 + 0.3, z0, z1, y1: 3, noCam: true });
+    colliders.push({ x0: x1 - 0.3, x1: x1 + 0.3, z0, z1: -35, y1: 3, noCam: true }, { x0: x1 - 0.3, x1: x1 + 0.3, z0: -21, z1, y1: 3, noCam: true });
+    // escritório (contêineres), placa e postes
+    for (const [ox, oz, col] of [[-393, 24, '#e08a1e'], [-393, 27.2, '#2c6fa8'], [-386.5, 25.6, '#2c8c5a']]) {
+      batch.add(trimMat(col), boxGeo(6, 2.6, 2.4, ALL), ox, 1.3, oz);
+      colliders.push({ x0: ox - 3.1, x1: ox + 3.1, z0: oz - 1.3, z1: oz + 1.3, y1: 2.8 });
+    }
+    batch.add(trimMat('#e08a1e'), boxGeo(6, 2.6, 2.4, ALL), -393, 3.95, 25.6);
+    const signTex = TX.textCanvasTexture([['PEDREIRA', 'bold 70px Anton, Impact, sans-serif'], ['PORTO PALMEIRA · AREIA · PEDRA · TERRA', 'bold 26px Inter, Arial, sans-serif']], { w: 512, h: 192, bg: '#f2c14e', fg: '#1a1a1a' });
+    const signMat = std({ map: signTex, roughness: 0.6 });
+    batch.add(signMat, boxGeo(0.2, 2.2, 6.6, ['px'], { su: 6.6, sv: 2.2 }), x1 + 0.3, 4.2, -42);
+    for (const o of [-2.8, 2.8]) batch.add(M.darkMetal, boxGeo(0.15, 5.3, 0.15, ALL), x1 + 0.2, 2.65, -42 + o);
+    for (const [lx, lz] of [[-400, -6], [-400, -52], [-450, 22], [-450, -88], [-380, -60]]) lamps.push({ x: lx, z: lz, ry: 0, y: 0 });
+    mapData.yard = { x0, x1, z0, z1 };
   }
 
   // ---------- Praia: bar de palha, capim de duna, pranchas, barcos ----------

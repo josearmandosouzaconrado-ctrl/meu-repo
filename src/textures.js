@@ -451,3 +451,38 @@ export function billboardTexture(i) {
   g.beginPath(); g.arc(440, 70, 40, 0, Math.PI * 2); g.fill();
   return toTex(c, true, false);
 }
+
+export function dirtTexture(seed = 61, base = '#7a5a3c') {
+  const r = makeRng(seed), S = 512;
+  const { c, g } = cnv(S);
+  g.fillStyle = base; g.fillRect(0, 0, S, S);
+  blotches(g, S, 26, 'rgba(60,40,25,0.35)', 30, 110, r);
+  blotches(g, S, 18, 'rgba(160,125,90,0.3)', 30, 90, r);
+  speckle(g, S, S, 30000, ['#5e432c', '#9a7a58', '#4a3322', '#b39270', '#6b5a48'], 1, 3, r, 0.2, 0.6);
+  g.strokeStyle = 'rgba(40,28,18,0.35)'; g.lineWidth = 3;
+  for (let k = 0; k < 6; k++) { g.beginPath(); const y = r() * S; for (let x = 0; x <= S; x += 16) g.lineTo(x, y + Math.sin(x * 0.03 + k) * 8); g.stroke(); }
+  return toTex(c);
+}
+
+export function gravelTexture(seed = 71) {
+  const r = makeRng(seed), S = 512;
+  const { c, g } = cnv(S);
+  g.fillStyle = '#77777a'; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 2600; i++) {
+    const x = r() * S, y = r() * S, rad = 3 + r() * 9, v = 90 + r() * 110 | 0;
+    g.fillStyle = `rgb(${v},${v - 4 + r() * 8 | 0},${v - 8 + r() * 10 | 0})`;
+    g.beginPath(); g.ellipse(x, y, rad, rad * (0.6 + r() * 0.4), r() * 3, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.18)'; g.beginPath(); g.ellipse(x - rad * 0.3, y - rad * 0.3, rad * 0.35, rad * 0.25, 0, 0, Math.PI * 2); g.fill();
+  }
+  return toTex(c);
+}
+
+// Texto em placa/canvas (prancheta, letreiros)
+export function textCanvasTexture(lines, { w = 512, h = 256, bg = '#ffffff', fg = '#1a1a1a', font = 'bold 44px Inter, Arial, sans-serif', accent = null } = {}) {
+  const { c, g } = cnv(w, h);
+  g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  if (accent) { g.fillStyle = accent; g.fillRect(0, 0, w, 14); }
+  g.fillStyle = fg; g.textBaseline = 'top';
+  lines.forEach((ln, i) => { g.font = Array.isArray(ln) ? ln[1] : font; g.fillText(Array.isArray(ln) ? ln[0] : ln, 24, 28 + i * (h - 40) / lines.length); });
+  return toTex(c, true, false);
+}

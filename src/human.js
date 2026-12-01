@@ -215,7 +215,7 @@ export function createHuman(srcGeo, { female = false, longPants = false, skin = 
   mesh.bind(new THREE.Skeleton(bones));
   root.add(mesh);
   const animate = makeAnimator({ hips, spine, chest, head, legs, arms }, { hipBase: J.hips.y, armDown: Math.max(0, J.armAngle - 0.13), hs: H / 1.9, breatheScale: false });
-  return { root, animate, height: H };
+  return { root, animate, height: H, bones: byName };
 }
 
 export const SKIN_TONES = ['#f1c7a8', '#e0ac88', '#c68e68', '#a56f4e', '#7d4f35', '#5a3824'];
