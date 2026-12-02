@@ -18,8 +18,8 @@ ajude os moradores, aprenda jutsus e acenda as cinco lanternas sagradas para com
 
 ## 📲 Baixar e instalar no celular
 
-1. Abra a página de **[Releases](https://github.com/josearmandosouzaconrado-ctrl/meu-repo/releases/latest)** no celular
-   e baixe **`LanternaShinobi.apk`**.
+1. No celular, baixe o APK: **[⬇️ LanternaShinobi.apk](https://github.com/josearmandosouzaconrado-ctrl/meu-repo/raw/ccr-7c657983-tjuig4/apk/LanternaShinobi.apk)**
+   (arquivo [`apk/LanternaShinobi.apk`](apk/LanternaShinobi.apk) deste repositório, ~57 MB, arm64 + armv7).
 2. Toque no arquivo baixado. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Abra **Lanterna Shinobi** (o jogo roda em modo paisagem).
 

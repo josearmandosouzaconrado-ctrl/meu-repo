@@ -494,9 +494,7 @@ PROP_DEFS: Dict[str, dict] = {}
 
 
 def export_all(preview=True):
-    if os.path.isdir(ASSETS):
-        for sub in ("ground", "buildings", "props", "chars", "fx"):
-            shutil.rmtree(os.path.join(ASSETS, sub), ignore_errors=True)
+    # files are overwritten in place (keeping Godot's .import files and their UIDs stable)
     level = {"map": [MAP_W, MAP_H], "chunk": CHUNK, "buildings": [], "props": [], "npcs": [], "walls": WALLS + canal_walls(),
              "scrolls": SCROLLS, "kitten": KITTEN, "player": PLAYER_START, "bridges": BRIDGES, "canal": [CANAL_Y0, CANAL_Y1],
              "plaza": PLAZA, "training": TRAINING}
