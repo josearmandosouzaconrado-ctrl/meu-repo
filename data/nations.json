@@ -1,0 +1,20 @@
+{
+	"nations": [
+		{ "name": "República de Aurora", "color": "#3d7dd8" },
+		{ "name": "Federação Kestrel", "color": "#d8463d" },
+		{ "name": "União Boreal", "color": "#e0b034" },
+		{ "name": "Império Vashti", "color": "#9b4dd8" },
+		{ "name": "Liga Meridiana", "color": "#2fb38a" },
+		{ "name": "Domínio Orsk", "color": "#e07a2f" },
+		{ "name": "Coalizão Tessaly", "color": "#d84d9b" },
+		{ "name": "Estado Livre Varn", "color": "#9fb3c8" }
+	],
+	"city_names": [
+		"Porto Alto", "Vila Ferro", "Nova Brisa", "Ardena", "Calvária", "Dunmar", "Esterlina", "Faro Azul",
+		"Gálata", "Hessen", "Ilhéu", "Jarvik", "Korval", "Lumen", "Marisol", "Norvik", "Oriel", "Pedra Negra",
+		"Quintal", "Rocamar", "Solano", "Tarvos", "Ulmar", "Valdera", "Wester", "Xisto", "Yaren", "Zafira",
+		"Acrópole", "Bastião", "Cidreira", "Delta Sul", "Erebo", "Fortaleza", "Granada", "Horizonte",
+		"Istmo", "Jade", "Karst", "Lagoa Funda", "Monteverde", "Nébula", "Ostra", "Palmira", "Quimera",
+		"Ribeira", "Serrana", "Tálus"
+	]
+}

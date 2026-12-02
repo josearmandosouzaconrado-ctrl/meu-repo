@@ -3,7 +3,9 @@ extends Node
 ## enxame detectado...). A HUD lista os alertas; tocar em um deles centraliza
 ## a câmera nas coordenadas do ocorrido.
 
-const MAX_ACTIVE := 8
+const MAX_ACTIVE := 4
+## Alertas somem sozinhos depois disso (segundos).
+const LIFETIME_MSEC := 45000
 
 var _next_id := 1
 var _active: Array[GameAlert] = []
@@ -24,6 +26,10 @@ func raise(type: GameAlert.Type, title: String, world_pos: Vector2,
 	alert.focus_zoom = focus_zoom if focus_zoom > 0.0 else default_zoom_for(type)
 	alert.created_msec = Time.get_ticks_msec()
 
+	# O mesmo aviso de novo substitui o antigo (vai para o topo, posição nova).
+	for old in _active.duplicate():
+		if old.title == title:
+			dismiss(old.id)
 	_active.push_front(alert)
 	while _active.size() > MAX_ACTIVE:
 		var dropped: GameAlert = _active.pop_back()
@@ -33,6 +39,13 @@ func raise(type: GameAlert.Type, title: String, world_pos: Vector2,
 	if type == GameAlert.Type.NUCLEAR_STRIKE:
 		EventBus.camera_shake_requested.emit(14.0, 0.8)
 	return alert.id
+
+
+func _process(_delta: float) -> void:
+	var now := Time.get_ticks_msec()
+	for alert in _active.duplicate():
+		if now - alert.created_msec > LIFETIME_MSEC:
+			dismiss(alert.id)
 
 
 ## Centraliza a câmera no alerta. Retorna false se o id não existe mais.

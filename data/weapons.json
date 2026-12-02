@@ -1,0 +1,30 @@
+{
+	"weapons": {
+		"rifle":           { "range": 90,   "damage": 7,   "cooldown": 1.0,  "targets": ["land", "building"], "fire": "direct" },
+		"cannon":          { "range": 150,  "damage": 26,  "cooldown": 2.2,  "targets": ["land", "building", "sea"], "fire": "direct" },
+		"base_gun":        { "range": 200,  "damage": 18,  "cooldown": 1.5,  "targets": ["land"], "fire": "direct" },
+		"rocket_salvo":    { "range": 900,  "min_range": 140, "damage": 22, "splash": 36, "cooldown": 9, "salvo": 6, "spread": 46, "targets": ["land", "building"], "fire": "projectile", "projectile": "rocket" },
+		"sam":             { "range": 560,  "damage": 120, "cooldown": 2.0,  "targets": ["air", "missile"], "fire": "projectile", "projectile": "interceptor", "hit_chance": 0.8 },
+		"sam_short":       { "range": 340,  "damage": 90,  "cooldown": 1.6,  "targets": ["air", "missile"], "fire": "projectile", "projectile": "interceptor", "hit_chance": 0.7 },
+		"ciws":            { "range": 130,  "damage": 14,  "cooldown": 0.25, "targets": ["air", "missile"], "fire": "direct", "hit_chance": 0.3 },
+		"aam":             { "range": 300,  "damage": 110, "cooldown": 3.5,  "targets": ["air"], "fire": "projectile", "projectile": "aam", "hit_chance": 0.75 },
+		"gun_air":         { "range": 110,  "damage": 10,  "cooldown": 0.4,  "targets": ["air"], "fire": "direct", "hit_chance": 0.5 },
+		"bombs":           { "range": 30,   "damage": 70,  "splash": 56, "cooldown": 5, "salvo": 4, "spread": 40, "targets": ["land", "building", "sea"], "fire": "bomb" },
+		"naval_gun":       { "range": 320,  "damage": 30,  "cooldown": 2.5,  "targets": ["land", "building", "sea"], "fire": "direct" },
+		"cruise_launcher": { "range": 2400, "damage": 180, "splash": 40, "cooldown": 25, "targets": ["building", "sea"], "fire": "projectile", "projectile": "cruise", "known_targets_only": true }
+	},
+	"projectiles": {
+		"rocket":      { "speed": 340, "arc": 0.25, "interceptable": true, "evasion": 0.3,  "color": "#ffb347" },
+		"interceptor": { "speed": 620, "homing": true, "color": "#e8f4ff" },
+		"aam":         { "speed": 520, "homing": true, "color": "#e8f4ff" },
+		"cruise":      { "speed": 230, "interceptable": true, "evasion": 0.0, "color": "#ff7a4d" },
+		"ballistic":   { "speed": 520, "arc": 0.35, "interceptable": true, "evasion": 0.45, "color": "#ff4d4d" },
+		"nuke":        { "speed": 480, "arc": 0.4,  "interceptable": true, "evasion": 0.5,  "color": "#fff04d" }
+	},
+	"strikes": {
+		"cruise_strike":    { "name": "Míssil de cruzeiro", "cost": 220,  "cooldown": 12,  "projectile": "cruise",    "damage": 200,  "splash": 44,  "launch_from": ["missile_silo", "military_base"], "range": 3000 },
+		"rocket_swarm":     { "name": "Enxame de foguetes", "cost": 260,  "cooldown": 15,  "projectile": "rocket",    "damage": 40,   "splash": 40,  "salvo": 16, "spread": 110, "launch_from": ["military_base"], "range": 1600 },
+		"ballistic_strike": { "name": "Míssil balístico",   "cost": 500,  "cooldown": 20,  "projectile": "ballistic", "damage": 380,  "splash": 80,  "launch_from": ["missile_silo"], "range": 100000 },
+		"nuke":             { "name": "Ogiva nuclear",      "cost": 4000, "cooldown": 120, "projectile": "nuke",      "damage": 3000, "splash": 280, "launch_from": ["missile_silo"], "range": 100000, "nuclear": true }
+	}
+}

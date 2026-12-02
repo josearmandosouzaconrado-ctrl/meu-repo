@@ -12,12 +12,14 @@ config_version=5
 
 config/name="Shado"
 config/description="Estratégia em tempo real 2D pixel art: drones, mísseis, defesa antiaérea e economia."
-run/main_scene="res://scenes/main/world_map.tscn"
+run/main_scene="res://scenes/main/match_setup.tscn"
 config/features=PackedStringArray("4.3", "Mobile")
 config/icon="res://icon.svg"
 
 [autoload]
 
+GameData="*res://scripts/autoload/game_data.gd"
+MatchSettings="*res://scripts/autoload/match_settings.gd"
 EventBus="*res://scripts/autoload/event_bus.gd"
 ViewCulling="*res://scripts/autoload/view_culling.gd"
 AlertSystem="*res://scripts/autoload/alert_system.gd"

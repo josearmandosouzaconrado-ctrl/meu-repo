@@ -1,0 +1,13 @@
+{
+	"infantry":       { "name": "Infantaria",            "domain": "land", "cost": 100,  "build_time": 5,  "hp": 120,  "speed": 14,  "sight": 240, "weapons": ["rifle"], "capture": true, "sprite": "infantry" },
+	"tank":           { "name": "Blindado",              "domain": "land", "cost": 260,  "build_time": 9,  "hp": 340,  "speed": 22,  "sight": 260, "weapons": ["cannon"], "capture": true, "sprite": "tank" },
+	"artillery":      { "name": "Lança-foguetes",        "domain": "land", "cost": 300,  "build_time": 10, "hp": 140,  "speed": 16,  "sight": 260, "weapons": ["rocket_salvo"], "sprite": "artillery" },
+	"aa_battery":     { "name": "Antiaérea móvel",       "domain": "land", "cost": 240,  "build_time": 8,  "hp": 160,  "speed": 16,  "sight": 420, "weapons": ["sam_short", "ciws"], "sprite": "aa_battery" },
+	"drone_recon":    { "name": "Drone de reconhecimento","domain": "air", "cost": 80,   "build_time": 4,  "hp": 40,   "speed": 70,  "sight": 650, "weapons": [], "role": "recon", "turn_rate": 2.5, "sprite": "drone_recon" },
+	"drone_kamikaze": { "name": "Drone kamikaze (FPV)",  "domain": "air",  "cost": 45,   "build_time": 2,  "hp": 20,   "speed": 95,  "sight": 220, "weapons": [], "role": "kamikaze", "turn_rate": 4.0, "kamikaze": { "damage": 90, "radius": 24 }, "sprite": "drone_kamikaze" },
+	"fighter":        { "name": "Caça",                  "domain": "air",  "cost": 420,  "build_time": 12, "hp": 180,  "speed": 210, "sight": 520, "weapons": ["aam", "gun_air"], "role": "fighter", "turn_rate": 2.6, "sprite": "fighter" },
+	"bomber":         { "name": "Bombardeiro",           "domain": "air",  "cost": 650,  "build_time": 16, "hp": 320,  "speed": 130, "sight": 360, "weapons": ["bombs"], "role": "bomber", "turn_rate": 1.4, "sprite": "bomber" },
+	"destroyer":      { "name": "Destróier",             "domain": "sea",  "cost": 700,  "build_time": 18, "hp": 700,  "speed": 30,  "sight": 600, "weapons": ["naval_gun", "sam", "ciws", "cruise_launcher"], "sprite": "destroyer" },
+	"submarine":      { "name": "Submarino lança-mísseis","domain": "sea", "cost": 800,  "build_time": 20, "hp": 420,  "speed": 24,  "sight": 380, "stealth": 160, "weapons": ["cruise_launcher"], "sprite": "submarine" },
+	"carrier":        { "name": "Porta-aviões",          "domain": "sea",  "cost": 1600, "build_time": 30, "hp": 1600, "speed": 20,  "sight": 700, "weapons": ["sam_short", "ciws"], "airfield": true, "sprite": "carrier" }
+}

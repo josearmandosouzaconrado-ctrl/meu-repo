@@ -1,0 +1,11 @@
+{
+	"city":          { "name": "Cidade",          "hp": 900,  "cost": 1500, "build_time": 40, "income": 5, "sight": 220, "sprite": "city" },
+	"factory":       { "name": "Fábrica",         "hp": 500,  "cost": 800,  "build_time": 25, "income": 4, "power_use": 1, "production_bonus": 0.25, "sight": 160, "sprite": "factory" },
+	"power_plant":   { "name": "Usina de energia","hp": 450,  "cost": 600,  "build_time": 20, "power": 3, "sight": 160, "sprite": "power_plant" },
+	"military_base": { "name": "Base militar",    "hp": 1000, "cost": 900,  "build_time": 25, "produces": "land", "weapons": ["base_gun"], "sight": 320, "sprite": "military_base", "launches": true },
+	"airbase":       { "name": "Base aérea",      "hp": 700,  "cost": 1000, "build_time": 25, "produces": "air", "sight": 360, "sprite": "airbase" },
+	"port":          { "name": "Porto naval",     "hp": 700,  "cost": 1000, "build_time": 25, "produces": "sea", "coastal": true, "sight": 360, "sprite": "port" },
+	"radar":         { "name": "Radar",           "hp": 260,  "cost": 400,  "build_time": 12, "radar": true, "sight": 1100, "sprite": "radar" },
+	"sam_site":      { "name": "Bateria SAM",     "hp": 380,  "cost": 500,  "build_time": 15, "weapons": ["sam", "ciws"], "sight": 360, "sprite": "sam_site" },
+	"missile_silo":  { "name": "Silo de mísseis", "hp": 800,  "cost": 1500, "build_time": 35, "silo": true, "launches": true, "sight": 160, "sprite": "missile_silo" }
+}

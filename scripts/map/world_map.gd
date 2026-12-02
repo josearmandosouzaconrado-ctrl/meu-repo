@@ -1,99 +1,137 @@
 extends Node2D
-## Cena principal do mapa-múndi. Gera um terreno pixel art procedural
-## (placeholder até existirem mapas reais / de mods) e configura a câmera
-## com os limites do mapa.
+## Cena da partida: gera o mapa, monta a simulação (World) com as regras do
+## MatchSettings e liga câmera, desenho, controles, HUD, efeitos e alertas.
 
-@export var map_size_tiles := Vector2i(320, 200)
-@export var tile_px := 16
-@export var terrain_seed := 1337
-@export var city_count := 28
+const EXPLOSION := preload("res://scenes/vfx/explosion.tscn")
+const TILE_PX := 16
+const CITY_ALERT_COOLDOWN := 25.0
 
 @onready var terrain: Sprite2D = $Terrain
+@onready var territory_sprite: Sprite2D = $Territory
 @onready var overlay: MapOverlay = $Overlay
+@onready var world: World = $World
+@onready var renderer: EntityRenderer = $Entities
+@onready var effects: Node2D = $Effects
 @onready var camera: StrategicCamera = $StrategicCamera
+@onready var controller: PlayerController = $PlayerController
+@onready var hud = $HUD
 
-var map_rect: Rect2
-var cities: Array[Dictionary] = [] ## { name, position (mundo), capital }
-
-var _height: Image
+var _attack_alerts: Dictionary = {} # id da construção -> hora do último alerta
 
 
 func _ready() -> void:
-	map_rect = Rect2(Vector2.ZERO, Vector2(map_size_tiles * tile_px))
-	_generate_terrain()
-	_place_cities()
-	overlay.setup(map_rect, tile_px, cities)
+	var ms := MatchSettings
+	var nation_count := 1 + ms.ai_nations
+	var map := MapData.generate(ms.map_size(), TILE_PX, ms.map_seed, nation_count * 5 + 4)
 
-	camera.map_rect = map_rect
-	camera.recenter(true)
-	camera.tapped.connect(_on_map_tapped)
+	terrain.texture = ImageTexture.create_from_image(map.terrain_image)
+	terrain.scale = Vector2(TILE_PX, TILE_PX)
+	overlay.setup(map.world_rect, TILE_PX)
 
+	world.setup(map, nation_count, ms.starting_money, ms.aggression, ms.sandbox, ms.map_seed)
+	world.unit_cap = ms.unit_cap
+	territory_sprite.texture = world.territory.texture
+	territory_sprite.scale = Vector2(TILE_PX, TILE_PX)
 
-func is_land(world_pos: Vector2) -> bool:
-	var t := Vector2i(world_pos / tile_px)
-	if t.x < 0 or t.y < 0 or t.x >= map_size_tiles.x or t.y >= map_size_tiles.y:
-		return false
-	return _height.get_pixel(t.x, t.y).r > 0.5
+	camera.map_rect = map.world_rect
+	controller.setup(world, camera)
+	renderer.setup(world, controller)
+	hud.setup(world, camera, controller)
+	if world.player.capital:
+		camera.focus_on(world.player.capital.pos, 0.7, true)
+	else:
+		camera.recenter(true)
 
-
-func _generate_terrain() -> void:
-	var noise := FastNoiseLite.new()
-	noise.seed = terrain_seed
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	noise.fractal_octaves = 5
-	noise.frequency = 0.012
-
-	var w := map_size_tiles.x
-	var h := map_size_tiles.y
-	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	_height = Image.create(w, h, false, Image.FORMAT_L8)
-	for y in h:
-		for x in w:
-			# Afunda as bordas para o mapa ficar cercado de oceano.
-			var edge := minf(minf(x, w - 1 - x) / float(w), minf(y, h - 1 - y) / float(h))
-			var v := noise.get_noise_2d(x, y) * 0.5 + 0.5 - (0.18 - minf(edge, 0.18)) * 2.0
-			img.set_pixel(x, y, _terrain_color(v))
-			_height.set_pixel(x, y, Color(1, 1, 1) if v > 0.5 else Color(0, 0, 0))
-
-	terrain.texture = ImageTexture.create_from_image(img)
-	terrain.centered = false
-	terrain.scale = Vector2(tile_px, tile_px)
-	terrain.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	world.exploded.connect(_on_exploded)
+	world.intercepted.connect(_on_intercepted)
+	world.entity_destroyed.connect(_on_destroyed)
+	world.entity_damaged.connect(_on_damaged)
+	world.capital_fallen.connect(_on_capital_fallen)
+	world.building_captured.connect(_on_building_captured)
+	world.nation_eliminated.connect(_on_nation_eliminated)
+	world.swarm_detected.connect(_on_swarm)
+	world.missile_detected.connect(_on_missile_detected)
+	EventBus.camera_view_mode_changed.connect(_on_view_mode_changed)
 
 
-func _terrain_color(v: float) -> Color:
-	if v < 0.38: return Color("10263d") # oceano profundo
-	if v < 0.47: return Color("173a5a") # oceano
-	if v < 0.50: return Color("1f5076") # águas rasas
-	if v < 0.52: return Color("c9b77c") # praia
-	if v < 0.62: return Color("4c7f3b") # planície
-	if v < 0.70: return Color("37612f") # floresta
-	if v < 0.78: return Color("6d6553") # montanha
-	return Color("d8dde2") # neve
+## De perto, o território fica mais transparente para não esconder o terreno.
+func _on_view_mode_changed(mode: int) -> void:
+	territory_sprite.modulate.a = 0.45 if mode == StrategicCamera.ViewMode.TACTICAL else 1.0
 
 
-func _place_cities() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = terrain_seed
-	var attempts := 0
-	while cities.size() < city_count and attempts < 5000:
-		attempts += 1
-		var p := Vector2(rng.randf_range(0, map_rect.size.x), rng.randf_range(0, map_rect.size.y))
-		if not is_land(p):
-			continue
-		var too_close := false
-		for c in cities:
-			if c.position.distance_to(p) < tile_px * 14:
-				too_close = true
-				break
-		if too_close:
-			continue
-		cities.append({
-			"name": "Cidade %d" % (cities.size() + 1),
-			"position": p.snapped(Vector2(tile_px, tile_px)),
-			"capital": cities.size() % 7 == 0,
-		})
+# ---------------------------------------------------------------- Efeitos
+
+func _on_exploded(pos: Vector2, radius: float, nuclear: bool) -> void:
+	if nuclear:
+		AlertSystem.raise(GameAlert.Type.NUCLEAR_STRIKE, "ATAQUE NUCLEAR", pos, GameAlert.Severity.CRITICAL)
+	var fx := ViewCulling.spawn_vfx(EXPLOSION, pos, effects)
+	if fx:
+		fx.max_radius = radius
+		fx.nuclear = nuclear
+		if nuclear:
+			fx._ready()
 
 
-func _on_map_tapped(world_pos: Vector2) -> void:
-	overlay.set_selection(world_pos)
+func _on_intercepted(pos: Vector2) -> void:
+	var fx := ViewCulling.spawn_vfx(EXPLOSION, pos, effects)
+	if fx:
+		fx.max_radius = 10.0
+		fx.small = true
+
+
+func _on_destroyed(e: SimEntity) -> void:
+	if e is Unit:
+		var fx := ViewCulling.spawn_vfx(EXPLOSION, e.pos, effects)
+		if fx:
+			fx.max_radius = 14.0 if e.is_air() else 20.0
+
+
+# ---------------------------------------------------------------- Alertas
+
+func _on_damaged(e: SimEntity, _attacker: Nation) -> void:
+	if not (e is Building) or e.nation != world.player:
+		return
+	var last := float(_attack_alerts.get(e.id, -1000.0))
+	if world.time - last < CITY_ALERT_COOLDOWN:
+		return
+	_attack_alerts[e.id] = world.time
+	AlertSystem.raise(GameAlert.Type.CITY_UNDER_ATTACK, "%s sob ataque" % e.display_name, e.pos,
+		GameAlert.Severity.CRITICAL if e.is_capital else GameAlert.Severity.WARNING)
+
+
+func _on_capital_fallen(b: Building, old_owner: Nation, new_owner: Nation) -> void:
+	if old_owner == world.player:
+		AlertSystem.raise(GameAlert.Type.CAPITAL_FALLEN, "NOSSA CAPITAL CAIU: %s" % b.display_name,
+			b.pos, GameAlert.Severity.CRITICAL)
+	elif new_owner == world.player:
+		AlertSystem.raise(GameAlert.Type.CAPITAL_FALLEN, "Tomamos a capital de %s" % (old_owner.name if old_owner else "?"),
+			b.pos, GameAlert.Severity.INFO)
+	else:
+		AlertSystem.raise(GameAlert.Type.CAPITAL_FALLEN, "Capital de %s caiu" % (old_owner.name if old_owner else "?"),
+			b.pos, GameAlert.Severity.WARNING)
+
+
+func _on_building_captured(b: Building, old_owner: Nation, _new_owner: Nation) -> void:
+	if old_owner == world.player and b.def_id == "city" and not b.is_capital:
+		AlertSystem.raise(GameAlert.Type.CITY_UNDER_ATTACK, "Perdemos %s" % b.display_name, b.pos,
+			GameAlert.Severity.WARNING)
+
+
+func _on_nation_eliminated(n: Nation) -> void:
+	if n != world.player:
+		var pos: Vector2 = n.capital.pos if n.capital else camera.global_position
+		AlertSystem.raise(GameAlert.Type.GENERIC, "%s foi eliminada" % n.name, pos, GameAlert.Severity.INFO)
+
+
+func _on_swarm(pos: Vector2, count: int) -> void:
+	AlertSystem.raise(GameAlert.Type.SWARM_DETECTED, "Enxame de %d drones detectado" % count, pos,
+		GameAlert.Severity.WARNING)
+
+
+func _on_missile_detected(p: Projectile) -> void:
+	if p.nuclear:
+		AlertSystem.raise(GameAlert.Type.MISSILE_LAUNCH, "OGIVA NUCLEAR A CAMINHO", p.target_pos,
+			GameAlert.Severity.CRITICAL, 0.8)
+	else:
+		AlertSystem.raise(GameAlert.Type.MISSILE_LAUNCH, "Míssil balístico detectado", p.target_pos,
+			GameAlert.Severity.WARNING, 0.8)
