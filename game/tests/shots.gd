@@ -34,7 +34,7 @@ func _load_main() -> void:
 	await _wait(0.6)
 
 
-func _player() -> CharacterBody2D:
+func _player() -> Node2D:
 	return get_tree().get_first_node_in_group("player")
 
 
@@ -72,6 +72,37 @@ func _run() -> void:
 		add_child(t)
 		await _wait(2.5)
 		await _shot("title")
+		get_tree().quit()
+		return
+	if scenario == "world":
+		await _run_world()
+		get_tree().quit()
+		return
+	if scenario == "journey":
+		Game.new_game()
+		Game.talked["intro"] = true
+		Game.stage = Game.Stage.FESTIVAL
+		Game.finale_seen = true
+		Game.jutsus = ["shuriken", "dash", "fire"]
+		await _load_main()
+		await _talk("elder")
+		await _close_dialogs()
+		print("journey_started: ", Game.journey_started)
+		await _teleport(Vector2(800, 1206), "down")
+		var gate := get_tree().get_root().find_child("GateExit", true, false)
+		print("gate exists: ", gate != null)
+		gate.interact(_player())
+		await _wait(0.4)
+		var menu := get_tree().get_first_node_in_group("choice_menu")
+		print("choice open: ", menu._root.visible)
+		await _shot("j1_portao")
+		menu._pick(-1)
+		await _wait(0.3)
+		get_tree().call_group("map_screen", "open")
+		await _wait(0.4)
+		await _shot("j2_mapa_vila")
+		get_tree().call_group("map_screen", "close_map")
+		print("JOURNEY OK")
 		get_tree().quit()
 		return
 	Game.new_game()
@@ -218,3 +249,65 @@ func _run() -> void:
 		print("scrolls: ", Game.scrolls_count())
 		print("QUEST OK")
 	get_tree().quit()
+
+
+func _loc(id: String) -> Node2D:
+	for n in get_tree().get_nodes_in_group("location"):
+		if n.loc_id == id:
+			return n
+	return null
+
+
+func _run_world() -> void:
+	Game.new_game()
+	Game.stage = Game.Stage.FESTIVAL
+	Game.finale_seen = true
+	Game.jutsus = ["shuriken", "dash", "fire"]
+	Game.journey_started = true
+	Game.in_world = true
+	Game.talked["world_intro"] = true
+	var w = load("res://scenes/world.tscn").instantiate()
+	add_child(w)
+	await _wait(1.2)
+	var pl := _player()
+	print("spawn at ", pl.global_position, " walk=", w.map.walk_at(pl.global_position), " nation=", w.map.nation_at(pl.global_position))
+	await _shot("w1_torogakure")
+	# walk east along the road for a second using the joystick vector
+	Game.joy_vector = Vector2(1, 0)
+	await _wait(1.0)
+	Game.joy_vector = Vector2.ZERO
+	print("after walk ", pl.global_position)
+	var spots := [["miragem", "w2_deserto"], ["yukimine", "w3_neve"], ["kitsune", "w4_raposas"], ["libelulas", "w5_pantano"], ["forja", "w6_vulcao"], ["corujas", "w7_corujas"]]
+	for sp in spots:
+		var l := _loc(sp[0])
+		pl.global_position = w.map.find_walkable_near(l.global_position + Vector2(0, 14))
+		pl.cam.reset_smoothing()
+		await _wait(0.5)
+		await _shot(sp[1])
+	# deliver at a village through the real interaction path
+	var mir := _loc("miragem")
+	pl.global_position = w.map.find_walkable_near(mir.global_position + Vector2(0, 6))
+	await _wait(0.3)
+	w.on_location(mir)
+	await _wait(0.5)
+	await _shot("w8_dialogo_vila")
+	await _close_dialogs()
+	print("delivered: ", Game.delivered)
+	# ferry
+	var pier := _loc("porto_leste")
+	pl.global_position = w.map.find_walkable_near(pier.global_position)
+	await _wait(0.3)
+	w._sail_to("porto_farol")
+	await _wait(2.4)
+	print("after ferry ", pl.global_position, " near farol: ", pl.global_position.distance_to(_loc("porto_farol").global_position))
+	await _shot("w9_ilhas")
+	# map screen
+	get_tree().call_group("map_screen", "open")
+	await _wait(0.5)
+	await _shot("w10_mapa")
+	get_tree().call_group("map_screen", "_toggle_zoom")
+	await _wait(0.3)
+	await _shot("w11_mapa_zoom")
+	get_tree().call_group("map_screen", "close_map")
+	await _wait(0.2)
+	print("WORLD OK")

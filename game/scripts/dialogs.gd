@@ -24,9 +24,95 @@ const SCROLL_TEXTS := [
 ]
 
 
+const CHIEFS := {
+	"miragem": {"name": "Matriarca Sarai", "sheet": "villager_f",
+		"hello": ["Um viajante de Torogakure? Bem-vindo ao oásis, onde até as miragens têm nome.",
+			"As caravanas cruzam as Dunas Douradas guiadas pelas estrelas... e por boas histórias."],
+		"thanks": "Uma lanterna da amizade! Vamos pendurá-la na tenda mais alta. À noite, as caravanas vão segui-la como uma estrela."},
+	"yukimine": {"name": "Abade Seiren", "sheet": "monk",
+		"hello": ["Subir até o mosteiro com esse frio? Você tem a teimosia de um verdadeiro ninja.",
+			"Aqui guardamos o Sino de Gelo. Dizem que ele só toca quando duas nações fazem as pazes."],
+		"thanks": "A chama da sua vila vai aquecer o sino de gelo. Que ele toque pela amizade entre nossos povos."},
+	"moinhos": {"name": "Moleiro Taro", "sheet": "villager_m",
+		"hello": ["As rodas d'água nunca param, e eu também não! O que traz você aos Mil Rios?",
+			"Cada riacho daqui tem um nome. Eu sei todos de cor... são mil, viu?"],
+		"thanks": "Uma lanterna para a nossa ponte principal! Os barqueiros vão adorar."},
+	"forja": {"name": "Mestra Hinoe", "sheet": "sensei",
+		"hello": ["Cuidado com as faíscas, garoto. Aqui o fogo é trabalho, não festa.",
+			"As melhores lâminas do mundo nascem no calor do Vulcão Rubro."],
+		"thanks": "Hm. Uma chama acesa com o coração... Vou guardá-la na forja. Talvez ela tempere um aço mais gentil."},
+	"farol": {"name": "Faroleiro Umi", "sheet": "chef",
+		"hello": ["Os barcos se perdem nas marés sem uma boa luz. Você veio de longe, hein?",
+			"Meu farol tem cem anos. Igual ao festival de vocês, dizem."],
+		"thanks": "Esta lanterna vai brilhar ao lado do farol. Nenhum pescador vai se perder esta noite."},
+	"sussurro": {"name": "Guardiã Kaze", "sheet": "hikari",
+		"hello": ["Psiu... escute. Os bambus estão contando que você chegou.",
+			"Quem aprende a ouvir o vento nunca se perde na floresta."],
+		"thanks": "Vamos pendurar sua lanterna no bambu mais alto. Quando o vento passar, ela vai dançar."},
+	"libelulas": {"name": "Anciã Numa", "sheet": "fuji",
+		"hello": ["Cuidado com as tábuas soltas! As libélulas daqui brilham, mas não iluminam o caminho.",
+			"Moro nestas palafitas há oitenta anos. O pântano é traiçoeiro, mas generoso."],
+		"thanks": "Uma lanterna! Agora as libélulas vão morrer de inveja. Hohoho!"},
+	"kitsune": {"name": "Sacerdotisa Kohaku", "sheet": "yui",
+		"hello": ["As raposas me avisaram que um viajante viria. Elas nunca erram... quase nunca.",
+			"Cada portão vermelho do santuário foi doado por alguém que encontrou o seu caminho."],
+		"thanks": "Os mil portões vão brilhar com a sua lanterna. As raposas agradecem, Ren."},
+	"mergulho": {"name": "Mergulhadora Sango", "sheet": "aiko",
+		"hello": ["Veio pelo mar? Então já sabe: as pérolas mais bonitas ficam nas águas mais calmas.",
+			"Eu prendo a respiração por quatro minutos. Quer apostar?"],
+		"thanks": "Vou levar a lanterna até a lagoa. À noite, as pérolas vão refletir a luz como estrelas no fundo do mar."},
+	"cavaleiros": {"name": "Jovem Temur", "sheet": "kenta",
+		"hello": ["Você anda a pé pelas estepes? Corajoso! Aqui até as crianças cavalgam.",
+			"Nosso acampamento muda de lugar a cada lua. Você teve sorte de nos achar!"],
+		"thanks": "Vamos amarrar sua lanterna na bandeira do acampamento. Ela vai viajar com a gente pelo mundo todo!"},
+	"corujas": {"name": "Mestre Fukuro", "sheet": "guard",
+		"hello": ["Hoo... um visitante de dia? Os ninjas da Floresta das Corujas preferem a noite.",
+			"Daqui de cima das árvores, a gente vê o mundo inteiro dormir."],
+		"thanks": "Uma lanterna para as noites sem lua. Hoo... nossos ninjas vão agradecer."},
+}
+
+const LANDMARK_TEXT := {
+	"lago_espelho": "O lago reflete o céu... e, por um instante, você vê o Festival das Lanternas acontecendo em todas as vilas do mundo.",
+	"arvore_ancestral": "A casca da árvore é quente. Dizem que ela guarda a memória de todas as lanternas já acesas.",
+	"estatuas": "Mil estátuas de viajantes, todas olhando para o leste... na direção de Torogakure.",
+	"muralha": "Uma inscrição antiga na pedra: \"Nenhuma muralha separa quem compartilha a mesma luz.\"",
+	"ruinas_farol": "Entre as pedras, você encontra o pavio do primeiro farol do mundo. Ainda está morno.",
+	"cratera": "O calor é intenso. Lá no fundo, a lava brilha como uma enorme lanterna.",
+}
+
+
+func display_name(who: String) -> String:
+	if who.begins_with("chief_"):
+		return CHIEFS.get(who.substr(6), {}).get("name", "")
+	return NAMES.get(who, "")
+
+
+func village_talk(id: String) -> Dictionary:
+	var c: Dictionary = CHIEFS.get(id, {})
+	var who := "chief_" + id
+	var L: Array = []
+	var end := Callable()
+	if c.is_empty():
+		return {"lines": L, "end": end}
+	if Game.delivered.has(id):
+		L.append(_l(who, c["thanks"]))
+	else:
+		for t in c["hello"]:
+			L.append(_l(who, t))
+		if Game.journey_started:
+			L.append(_l("ren", "Trouxe uma lanterna da amizade de Torogakure para vocês!"))
+			L.append(_l(who, c["thanks"]))
+			end = func(): Game.deliver(id)
+	return {"lines": L, "end": end}
+
+
 func portrait(who: String) -> Array:
 	if who == "mikan":
 		return ["res://assets/chars/mikan.png", Rect2(24, 22, 24, 22)]
+	if who.begins_with("chief_"):
+		var c: Dictionary = CHIEFS.get(who.substr(6), {})
+		if not c.is_empty():
+			return ["res://assets/chars/%s.png" % c["sheet"], Rect2(24, 2, 24, 26)]
 	if SHEETS.has(who):
 		return ["res://assets/chars/%s.png" % SHEETS[who], Rect2(24, 2, 24, 26)]
 	return []
@@ -89,13 +175,32 @@ func talk(id: String) -> Dictionary:
 			elif Game.stage == S.LANTERNS:
 				L.append(_l("elder", "Faltam %d lanternas, Ren. Fique de frente para elas e use o Katon!" % (5 - Game.lanterns_count())))
 				L.append(_l("elder", "O botão azul usa a técnica escolhida. O botão pequeno troca de técnica."))
+			elif not Game.journey_started:
+				L.append(_l("elder", "Ren... o festival foi um sucesso. Mas a luz de Torogakure não deve ficar só aqui."))
+				L.append(_l("elder", "Existem onze vilas no mundo de Akari. Todas vivem sob o mesmo céu, mas há muito tempo não trocamos lanternas."))
+				L.append(_l("elder", "Leve estas lanternas da amizade a cada uma delas. O portão sul da vila está aberto para você."))
+				L.append(_l("ren", "Uma jornada pelo mundo todo? Pode deixar, Ancião!"))
+				L.append(_l("sign", "Dica: o Mapa Global fica no menu de pausa. Nos portos, você pode pegar barcos para as ilhas."))
+				end = func():
+					Game.journey_started = true
+					Game.toast.emit("Nova missão: Jornada das Lanternas!", "fire")
+					Audio.play_sfx("jingle")
+					Game._changed()
+			elif Game.journey_done:
+				L.append(_l("elder", "O Viajante das Lanternas voltou! A vila inteira conta as suas histórias, Ren."))
+				L.append(_l("elder", "Selos do Mundo: %d de 6. Pergaminhos: %d de 5." % [Game.world_seals.size(), Game.scrolls_count()]))
+			elif Game.delivered.size() >= Game.JOURNEY_VILLAGES:
+				L.append(_l("elder", "Onze vilas... e todas acenderam a sua lanterna. Consegue sentir? O mundo inteiro está um pouco mais iluminado."))
+				L.append(_l("elder", "A partir de hoje, você não é apenas um genin de Torogakure. Você é o Viajante das Lanternas."))
+				L.append(_l("sign", "Parabéns! Você completou Lanterna Shinobi. Obrigado por jogar!"))
+				end = func():
+					Game.journey_done = true
+					Game.toast.emit("Título: Viajante das Lanternas", "fire")
+					Audio.play_sfx("jingle")
+					Game._changed()
 			else:
-				L.append(_l("elder", "Olhe para o céu, Ren... Os ancestrais agradecem."))
-				L.append(_l("elder", "Você é um verdadeiro ninja de Torogakure."))
-				if Game.scrolls_count() >= Game.SCROLL_COUNT:
-					L.append(_l("elder", "E ainda encontrou os cinco pergaminhos perdidos! Nem eu conhecia toda essa história."))
-				else:
-					L.append(_l("elder", "Dizem que ainda há pergaminhos antigos perdidos pela vila... (%d/5)" % Game.scrolls_count()))
+				L.append(_l("elder", "Você já levou lanternas a %d das 11 vilas. O mundo é grande, Ren!" % Game.delivered.size()))
+				L.append(_l("elder", "Lembre-se: os barcos dos portos levam às ilhas das Marés, das Pérolas e ao Vulcão Rubro."))
 		"chef":
 			if Game.stage == S.START:
 				L.append(_l("chef", "Bem-vindo ao Lámen Tsukimi! O melhor caldo da vila, receita do meu avô."))
@@ -191,7 +296,9 @@ func talk(id: String) -> Dictionary:
 			L.append(_l("aiko", "Dizem que há cinco pergaminhos antigos perdidos pela vila. Quem achar todos conhece a verdadeira história de Torogakure."))
 			L.append(_l("aiko", "Você já achou %d." % Game.scrolls_count()))
 		"guard1":
-			if Game.stage == S.FESTIVAL:
+			if Game.journey_started:
+				L.append(_l("guard1", "O portão sul está aberto para você, Ren. Boa viagem pelo mundo de Akari!"))
+			elif Game.stage == S.FESTIVAL:
 				L.append(_l("guard1", "Foi você que acendeu as lanternas sagradas? Nada mal para quem dormia nas aulas!"))
 			else:
 				L.append(_l("guard1", "Alto lá! O portão fica fechado durante o festival. Ordens do Ancião."))

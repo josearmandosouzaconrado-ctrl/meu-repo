@@ -1,0 +1,33 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world_main.gd" id="1_worldmaingd"]
+[ext_resource type="PackedScene" path="res://scenes/world_map.tscn" id="2_worldmaptscn"]
+[ext_resource type="Script" path="res://scripts/hud.gd" id="3_hudgd"]
+[ext_resource type="Script" path="res://scripts/touch_controls.gd" id="4_touchcontrol"]
+[ext_resource type="Script" path="res://scripts/dialog_box.gd" id="5_dialogboxgd"]
+[ext_resource type="Script" path="res://scripts/pause_menu.gd" id="6_pausemenugd"]
+[ext_resource type="Script" path="res://scripts/choice_menu.gd" id="7_choicemenugd"]
+[ext_resource type="Script" path="res://scripts/world_map_screen.gd" id="8_worldmapscre"]
+
+[node name="World" type="Node2D"]
+script = ExtResource("1_worldmaingd")
+
+[node name="WorldMap" parent="." instance=ExtResource("2_worldmaptscn")]
+
+[node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("3_hudgd")
+
+[node name="Touch" type="CanvasLayer" parent="."]
+script = ExtResource("4_touchcontrol")
+
+[node name="Dialog" type="CanvasLayer" parent="."]
+script = ExtResource("5_dialogboxgd")
+
+[node name="Pause" type="CanvasLayer" parent="."]
+script = ExtResource("6_pausemenugd")
+
+[node name="Choice" type="CanvasLayer" parent="."]
+script = ExtResource("7_choicemenugd")
+
+[node name="MapScreen" type="CanvasLayer" parent="."]
+script = ExtResource("8_worldmapscre")

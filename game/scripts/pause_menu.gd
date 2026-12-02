@@ -49,6 +49,11 @@ func _ready() -> void:
 	var b1 := UIKit.button("Continuar")
 	b1.pressed.connect(close)
 	row.add_child(b1)
+	var bm := UIKit.button("Mapa")
+	bm.pressed.connect(func():
+		close()
+		get_tree().call_group("map_screen", "open"))
+	row.add_child(bm)
 	_music_btn = UIKit.button("Música: Sim")
 	_music_btn.pressed.connect(func():
 		Audio.set_music_enabled(not Game.music_on)

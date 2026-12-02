@@ -140,7 +140,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _start() -> void:
 	Game.in_cutscene = false
 	Audio.play_sfx("jingle", -4.0)
-	get_tree().change_scene_to_file("res://scenes/main.tscn")
+	get_tree().change_scene_to_file("res://scenes/world.tscn" if Game.in_world else "res://scenes/main.tscn")
 
 
 func _new_game() -> void:

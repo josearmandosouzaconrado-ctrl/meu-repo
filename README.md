@@ -19,7 +19,7 @@ ajude os moradores, aprenda jutsus e acenda as cinco lanternas sagradas para com
 ## 📲 Baixar e instalar no celular
 
 1. No celular, baixe o APK: **[⬇️ LanternaShinobi.apk](https://github.com/josearmandosouzaconrado-ctrl/meu-repo/raw/ccr-7c657983-tjuig4/apk/LanternaShinobi.apk)**
-   (arquivo [`apk/LanternaShinobi.apk`](apk/LanternaShinobi.apk) deste repositório, ~57 MB, arm64 + armv7).
+   (arquivo [`apk/LanternaShinobi.apk`](apk/LanternaShinobi.apk) deste repositório, ~59 MB, arm64 + armv7).
 2. Toque no arquivo baixado. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
 3. Abra **Lanterna Shinobi** (o jogo roda em modo paisagem).
 
@@ -52,6 +52,41 @@ Requisitos: Android 7.0+ com OpenGL ES 3.0 (praticamente qualquer celular dos ú
   <img src="docs/screenshots/07_lanternas_sagradas.png" width="49%">
 </p>
 
+## 🗺️ Mapa Global — o Mundo de Akari
+
+Depois do festival, o Ancião entrega a Ren onze **lanternas da amizade** e o portão sul da vila se abre para o mundo:
+um continente de **256×224 tiles (4096×3584 px)** com **12 nações originais**, mares, ilhas e rotas de barco.
+
+| Nação | Bioma | Vila |
+|---|---|---|
+| Terra das Lanternas | colinas de cerejeiras | **Torogakure** (sua casa) |
+| Terra das Dunas Douradas | deserto | Vila da Miragem (oásis) |
+| Picos Nevados | montanhas de neve | Mosteiro de Yukimine |
+| Terra dos Mil Rios | arrozais e riachos | Vila dos Moinhos |
+| Terra do Vulcão Rubro | ilha vulcânica | Vila da Forja |
+| Ilhas das Marés | ilhas tropicais | Vila do Farol |
+| Terra dos Bambuzais | bambuzais | Vila do Bambu Sussurrante |
+| Terra dos Pântanos | pântano | Vila das Libélulas (palafitas) |
+| Bosque das Raposas | floresta de outono | Santuário Kitsune |
+| Arquipélago das Pérolas | lagoas e praias | Vila dos Mergulhadores |
+| Estepes dos Cavaleiros | estepe | Acampamento dos Cavaleiros |
+| Floresta das Corujas | floresta profunda | Vila das Corujas |
+
+- **Jornada das Lanternas**: entregue uma lanterna em cada uma das 11 vilas (cada vila tem um chefe com diálogo próprio) e volte ao Ancião para o final "Viajante das Lanternas".
+- **6 marcos** com os *Selos do Mundo*: Lago Espelho, Árvore Ancestral, Vale das Mil Estátuas, Grande Muralha de Pedra, Ruínas do Primeiro Farol e Cratera do Dragão.
+- **Barcos** nos portos levam às ilhas das Marés, das Pérolas, ao Vulcão Rubro e às Ruínas.
+- Estradas aceleram, florestas e arrozais deixam mais lento; o *Passo Sombrio* (botão azul) faz Ren correr.
+- **Mapa Global** no menu de pausa: mapa ilustrado com fronteiras, vilas visitadas e a sua posição (arraste para mover, botão de zoom).
+- O mapa é um `TileMapLayer` de verdade em `game/scenes/world_map.tscn`: dá para continuar pintando o mundo no editor do Godot.
+
+<p align="center">
+  <img src="docs/screenshots/mapa_global.png" width="70%"><br>
+  <img src="docs/screenshots/09_mapa_torogakure.png" width="49%">
+  <img src="docs/screenshots/10_mapa_picos_nevados.png" width="49%">
+  <img src="docs/screenshots/11_mapa_vulcao.png" width="49%">
+  <img src="docs/screenshots/12_mapa_global_tela.png" width="49%">
+</p>
+
 ## 🎨 Como foi feito
 
 Tudo é gerado por código e pode ser refeito a qualquer momento:
@@ -63,6 +98,8 @@ Tudo é gerado por código e pode ser refeito a qualquer momento:
 | Árvores, adereços, efeitos, interface e logo | Python | `tools/art/props.py`, `tools/art/ui.py` |
 | Props 3D → pixel art (tigela de lámen gigante, tōrō de pedra, barril, taiko, lanterna do festival, ícones) | **Blender (bpy)** + Cycles, quantização toon | `tools/blender/render_props.py` (`.blend` em `tools/blender/blend/`) |
 | Mapa da vila (1600×1280), chão, colisões e luzes | Python | `tools/art/world.py` |
+| Mundo de Akari: geografia, nações, rios, estradas, tileset 16×16, ícones, mapa ilustrado | Python | `tools/art/overworld.py`, `overworld_tiles.py`, `overworld_icons.py` |
+| TileSet + cena `world_map.tscn` (TileMapLayers) | Godot (script de build) | `game/tools/build_overworld.tscn` |
 | Cenas Godot (`village.tscn` com ~800 nós) | Python → `.tscn` | `tools/gen_scenes.py` |
 | Trilha sonora (escalas japonesas *In* e *Yo*: koto, shakuhachi, fue, shamisen, taiko) e efeitos | Síntese em numpy/scipy | `tools/audio/compose.py` |
 | Jogo (missões, diálogos, jutsus, touch, iluminação noturna, final) | **Godot 4.7** (GDScript, renderer Compatibility) | `game/` |

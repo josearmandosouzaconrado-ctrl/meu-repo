@@ -23,6 +23,12 @@ func _ready() -> void:
 	player.set_camera_limits(village.map_size)
 	player.cam.make_current()
 	player.cam.reset_smoothing()
+	Game.in_world = false
+	var gate := Node2D.new()
+	gate.set_script(load("res://scripts/gate_exit.gd"))
+	gate.name = "GateExit"
+	gate.position = Vector2(800, 1226)
+	village.get_node("World").add_child(gate)
 	Game.state_changed.connect(_on_state)
 	if Game.stage == Game.Stage.FESTIVAL:
 		Audio.play_music("festival")
@@ -44,6 +50,25 @@ func _process(delta: float) -> void:
 	if _save_t > 6.0:
 		_save_t = 0.0
 		save_position()
+
+
+func leave_to_world() -> void:
+	Game.player_pos = Vector2(800, 1190)
+	Game.in_world = true
+	Game.save_game()
+	Game.in_cutscene = true
+	var layer := CanvasLayer.new()
+	layer.layer = 40
+	add_child(layer)
+	var fade := ColorRect.new()
+	fade.color = Color(0, 0, 0, 0)
+	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(fade)
+	var tw := create_tween()
+	tw.tween_property(fade, "color:a", 1.0, 0.6)
+	await tw.finished
+	Game.in_cutscene = false
+	get_tree().change_scene_to_file("res://scenes/world.tscn")
 
 
 func save_position() -> void:

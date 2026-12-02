@@ -10,6 +10,8 @@ const SAVE_PATH := "user://save.cfg"
 enum Stage { START, HELP, LANTERNS, FESTIVAL }
 
 const LANTERN_IDS := ["1", "2", "3", "4", "big"]
+const JOURNEY_VILLAGES := 11
+const WORLD_SEALS := 6
 const SCROLL_COUNT := 5
 const TARGET_COUNT := 3
 
@@ -30,6 +32,14 @@ var talked := {}
 var player_pos := Vector2(-1, -1)
 var music_on := true
 var finale_seen := false
+# global map journey
+var journey_started := false
+var journey_done := false
+var delivered := {}
+var discovered := {}
+var world_seals := {}
+var in_world := false
+var world_pos := Vector2(-1, -1)
 
 # runtime only
 var joy_vector := Vector2.ZERO
@@ -162,11 +172,26 @@ func objective_lines() -> Array:
 			else:
 				out.append("Acenda com o Katon (%d/5)" % lanterns_count())
 		Stage.FESTIVAL:
-			out.append("Festival das Lanternas!")
-			if scrolls_count() < SCROLL_COUNT:
-				out.append("Pergaminhos perdidos: %d/%d" % [scrolls_count(), SCROLL_COUNT])
+			if journey_done:
+				out.append("Viajante das Lanternas!")
+				out.append("Selos do Mundo: %d/%d" % [world_seals.size(), WORLD_SEALS])
+				if scrolls_count() < SCROLL_COUNT:
+					out.append("Pergaminhos perdidos: %d/%d" % [scrolls_count(), SCROLL_COUNT])
+			elif journey_started:
+				out.append("Missão: Jornada das Lanternas")
+				if delivered.size() >= JOURNEY_VILLAGES:
+					out.append("Volte ao Ancião em Torogakure!")
+				else:
+					out.append("Vilas visitadas: %d/%d" % [delivered.size(), JOURNEY_VILLAGES])
+					if not in_world:
+						out.append("Saia pelo portão sul da vila")
+					else:
+						out.append("Mapa Global: menu de pausa")
 			else:
-				out.append("Você completou tudo. Obrigado!")
+				out.append("Festival das Lanternas!")
+				out.append("Fale com o Ancião Soun na praça.")
+				if scrolls_count() < SCROLL_COUNT:
+					out.append("Pergaminhos perdidos: %d/%d" % [scrolls_count(), SCROLL_COUNT])
 	return out
 
 
@@ -226,6 +251,32 @@ func collect_scroll(i: int) -> void:
 	_changed()
 
 
+func discover(id: String) -> void:
+	if not discovered.has(id):
+		discovered[id] = true
+
+
+func deliver(id: String) -> void:
+	if delivered.has(id):
+		return
+	delivered[id] = true
+	if delivered.size() >= JOURNEY_VILLAGES:
+		toast.emit("Todas as vilas visitadas! Volte a Torogakure.", "scroll")
+	else:
+		toast.emit("Lanterna entregue! (%d/%d)" % [delivered.size(), JOURNEY_VILLAGES], "fire")
+	Audio.play_sfx("jingle")
+	_changed()
+
+
+func collect_seal(id: String) -> void:
+	if world_seals.has(id):
+		return
+	world_seals[id] = true
+	toast.emit("Selo do Mundo! (%d/%d)" % [world_seals.size(), WORLD_SEALS], "scroll")
+	Audio.play_sfx("pickup")
+	_changed()
+
+
 func _changed() -> void:
 	state_changed.emit()
 	save_game()
@@ -253,6 +304,13 @@ func new_game() -> void:
 	talked = {}
 	player_pos = Vector2(-1, -1)
 	finale_seen = false
+	journey_started = false
+	journey_done = false
+	delivered = {}
+	discovered = {}
+	world_seals = {}
+	in_world = false
+	world_pos = Vector2(-1, -1)
 	in_dialog = false
 	in_cutscene = false
 	save_game()
@@ -262,7 +320,8 @@ func save_game() -> void:
 	var c := ConfigFile.new()
 	for k in ["stage", "has_ramen", "ramen_delivered", "training_started", "targets_hit", "training_done", "kitten_quest",
 			"kitten_following", "kitten_returned", "lanterns_lit", "scrolls", "jutsus", "current_jutsu", "talked",
-			"player_pos", "music_on", "finale_seen"]:
+			"player_pos", "music_on", "finale_seen", "journey_started", "journey_done", "delivered", "discovered",
+			"world_seals", "in_world", "world_pos"]:
 		c.set_value("state", k, get(k))
 	c.save(SAVE_PATH)
 

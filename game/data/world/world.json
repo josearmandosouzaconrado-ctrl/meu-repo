@@ -1,0 +1,479 @@
+{
+ "w": 256,
+ "h": 224,
+ "tile": 16,
+ "nations": {
+  "lanternas": {
+   "name": "Terra das Lanternas",
+   "jp": "灯の国",
+   "color": [
+    214,
+    92,
+    84
+   ]
+  },
+  "dunas": {
+   "name": "Terra das Dunas Douradas",
+   "jp": "金砂の国",
+   "color": [
+    222,
+    182,
+    96
+   ]
+  },
+  "picos": {
+   "name": "Picos Nevados",
+   "jp": "雪峰の国",
+   "color": [
+    196,
+    214,
+    232
+   ]
+  },
+  "rios": {
+   "name": "Terra dos Mil Rios",
+   "jp": "千川の国",
+   "color": [
+    122,
+    178,
+    92
+   ]
+  },
+  "vulcao": {
+   "name": "Terra do Vulcão Rubro",
+   "jp": "紅火山の国",
+   "color": [
+    150,
+    70,
+    60
+   ]
+  },
+  "mares": {
+   "name": "Ilhas das Marés",
+   "jp": "潮の国",
+   "color": [
+    86,
+    170,
+    160
+   ]
+  },
+  "bambu": {
+   "name": "Terra dos Bambuzais",
+   "jp": "竹の国",
+   "color": [
+    96,
+    160,
+    82
+   ]
+  },
+  "pantanos": {
+   "name": "Terra dos Pântanos",
+   "jp": "沼の国",
+   "color": [
+    98,
+    120,
+    82
+   ]
+  },
+  "raposas": {
+   "name": "Bosque das Raposas",
+   "jp": "狐の国",
+   "color": [
+    214,
+    128,
+    64
+   ]
+  },
+  "perolas": {
+   "name": "Arquipélago das Pérolas",
+   "jp": "真珠の国",
+   "color": [
+    120,
+    196,
+    206
+   ]
+  },
+  "estepes": {
+   "name": "Estepes dos Cavaleiros",
+   "jp": "草原の国",
+   "color": [
+    176,
+    172,
+    98
+   ]
+  },
+  "corujas": {
+   "name": "Floresta das Corujas",
+   "jp": "梟の国",
+   "color": [
+    70,
+    110,
+    80
+   ]
+  }
+ },
+ "nation_ids": [
+  "lanternas",
+  "dunas",
+  "picos",
+  "rios",
+  "vulcao",
+  "mares",
+  "bambu",
+  "pantanos",
+  "raposas",
+  "perolas",
+  "estepes",
+  "corujas"
+ ],
+ "locations": [
+  {
+   "id": "torogakure",
+   "kind": "village",
+   "nation": "lanternas",
+   "name": "Torogakure",
+   "icon": "home",
+   "pos": [
+    140,
+    100
+   ],
+   "desc": "A Vila Oculta das Lanternas, seu lar. As lanternas do festival ainda brilham."
+  },
+  {
+   "id": "miragem",
+   "kind": "village",
+   "nation": "dunas",
+   "name": "Vila da Miragem",
+   "icon": "oasis",
+   "pos": [
+    56,
+    132
+   ],
+   "desc": "Um oásis de tendas coloridas no coração do deserto dourado."
+  },
+  {
+   "id": "yukimine",
+   "kind": "village",
+   "nation": "picos",
+   "name": "Mosteiro de Yukimine",
+   "icon": "monastery",
+   "pos": [
+    135,
+    34
+   ],
+   "desc": "Monges guardam um sino de gelo que nunca derrete, no alto dos picos nevados."
+  },
+  {
+   "id": "moinhos",
+   "kind": "village",
+   "nation": "rios",
+   "name": "Vila dos Moinhos",
+   "icon": "mills",
+   "pos": [
+    62,
+    50
+   ],
+   "desc": "Rodas d'água giram dia e noite entre arrozais e mil riachos."
+  },
+  {
+   "id": "forja",
+   "kind": "village",
+   "nation": "vulcao",
+   "name": "Vila da Forja",
+   "icon": "forge",
+   "pos": [
+    222,
+    40
+   ],
+   "desc": "Ferreiros forjam lâminas no calor do vulcão. O ar cheira a enxofre."
+  },
+  {
+   "id": "farol",
+   "kind": "village",
+   "nation": "mares",
+   "name": "Vila do Farol",
+   "icon": "lighthouse",
+   "pos": [
+    226,
+    122
+   ],
+   "desc": "Pescadores e um farol antigo que guia navios entre as ilhas das marés."
+  },
+  {
+   "id": "sussurro",
+   "kind": "village",
+   "nation": "bambu",
+   "name": "Vila do Bambu Sussurrante",
+   "icon": "bamboo",
+   "pos": [
+    124,
+    150
+   ],
+   "desc": "Casas suspensas entre bambus altíssimos que cantam com o vento."
+  },
+  {
+   "id": "libelulas",
+   "kind": "village",
+   "nation": "pantanos",
+   "name": "Vila das Libélulas",
+   "icon": "stilts",
+   "pos": [
+    66,
+    186
+   ],
+   "desc": "Palafitas sobre o pântano, iluminadas por libélulas que brilham."
+  },
+  {
+   "id": "kitsune",
+   "kind": "village",
+   "nation": "raposas",
+   "name": "Santuário Kitsune",
+   "icon": "shrine",
+   "pos": [
+    186,
+    118
+   ],
+   "desc": "Mil portões vermelhos sobem a colina das raposas de outono."
+  },
+  {
+   "id": "mergulho",
+   "kind": "village",
+   "nation": "perolas",
+   "name": "Vila dos Mergulhadores",
+   "icon": "pearl",
+   "pos": [
+    196,
+    196
+   ],
+   "desc": "Mergulhadoras buscam pérolas em lagoas de água cristalina."
+  },
+  {
+   "id": "cavaleiros",
+   "kind": "village",
+   "nation": "estepes",
+   "name": "Acampamento dos Cavaleiros",
+   "icon": "yurts",
+   "pos": [
+    36,
+    90
+   ],
+   "desc": "Tendas redondas e cavalos velozes nas estepes sem fim."
+  },
+  {
+   "id": "corujas",
+   "kind": "village",
+   "nation": "corujas",
+   "name": "Vila das Corujas",
+   "icon": "treehouse",
+   "pos": [
+    96,
+    72
+   ],
+   "desc": "Ninjas noturnos vivem em casas nas copas das árvores gigantes."
+  },
+  {
+   "id": "lago_espelho",
+   "kind": "landmark",
+   "name": "Lago Espelho",
+   "icon": "lake_mark",
+   "pos": [
+    159,
+    114
+   ],
+   "desc": "Dizem que nas noites sem vento o lago reflete o futuro de quem olha."
+  },
+  {
+   "id": "arvore_ancestral",
+   "kind": "landmark",
+   "name": "Árvore Ancestral",
+   "icon": "bigtree",
+   "pos": [
+    106,
+    62
+   ],
+   "desc": "A árvore mais antiga do mundo. Suas raízes tocam todas as nações."
+  },
+  {
+   "id": "estatuas",
+   "kind": "landmark",
+   "name": "Vale das Mil Estátuas",
+   "icon": "statues",
+   "pos": [
+    88,
+    150
+   ],
+   "desc": "Estátuas de pedra de antigos viajantes, todas olhando para o leste."
+  },
+  {
+   "id": "muralha",
+   "kind": "landmark",
+   "name": "Grande Muralha de Pedra",
+   "icon": "wall",
+   "pos": [
+    40,
+    112
+   ],
+   "desc": "Uma muralha milenar entre a estepe e o deserto. Ninguém sabe quem a construiu."
+  },
+  {
+   "id": "ruinas_farol",
+   "kind": "landmark",
+   "name": "Ruínas do Primeiro Farol",
+   "icon": "ruins",
+   "pos": [
+    20,
+    204
+   ],
+   "desc": "Aqui foi aceso o primeiro farol do mundo, que inspirou as lanternas de Torogakure."
+  },
+  {
+   "id": "cratera",
+   "kind": "landmark",
+   "name": "Cratera do Dragão",
+   "icon": "crater",
+   "pos": [
+    228,
+    27
+   ],
+   "desc": "A cratera fumegante do Vulcão Rubro. O chão treme de leve sob seus pés."
+  },
+  {
+   "id": "porto_leste",
+   "kind": "pier",
+   "name": "Porto Leste",
+   "icon": "pier",
+   "pos": [
+    201,
+    130
+   ],
+   "to": [
+    "porto_farol",
+    "porto_perolas"
+   ]
+  },
+  {
+   "id": "porto_farol",
+   "kind": "pier",
+   "name": "Cais do Farol",
+   "icon": "pier",
+   "pos": [
+    214,
+    127
+   ],
+   "to": [
+    "porto_leste",
+    "porto_perolas"
+   ]
+  },
+  {
+   "id": "porto_perolas",
+   "kind": "pier",
+   "name": "Cais das Pérolas",
+   "icon": "pier",
+   "pos": [
+    191,
+    189
+   ],
+   "to": [
+    "porto_leste",
+    "porto_farol"
+   ]
+  },
+  {
+   "id": "porto_norte",
+   "kind": "pier",
+   "name": "Porto Norte",
+   "icon": "pier",
+   "pos": [
+    176,
+    42
+   ],
+   "to": [
+    "porto_vulcao"
+   ]
+  },
+  {
+   "id": "porto_vulcao",
+   "kind": "pier",
+   "name": "Cais do Vulcão",
+   "icon": "pier",
+   "pos": [
+    209,
+    40
+   ],
+   "to": [
+    "porto_norte"
+   ]
+  },
+  {
+   "id": "porto_sul",
+   "kind": "pier",
+   "name": "Porto Sul",
+   "icon": "pier",
+   "pos": [
+    57,
+    192
+   ],
+   "to": [
+    "porto_ruinas"
+   ]
+  },
+  {
+   "id": "porto_ruinas",
+   "kind": "pier",
+   "name": "Cais das Ruínas",
+   "icon": "pier",
+   "pos": [
+    24,
+    198
+   ],
+   "to": [
+    "porto_sul"
+   ]
+  }
+ ],
+ "seas": [
+  [
+   "Mar do Norte",
+   [
+    60,
+    12
+   ]
+  ],
+  [
+   "Mar das Marés",
+   [
+    238,
+    86
+   ]
+  ],
+  [
+   "Mar de Coral",
+   [
+    150,
+    208
+   ]
+  ],
+  [
+   "Mar Ocidental",
+   [
+    10,
+    150
+   ]
+  ],
+  [
+   "Estreito do Dragão",
+   [
+    196,
+    22
+   ]
+  ],
+  [
+   "Baía da Lua",
+   [
+    176,
+    168
+   ]
+  ]
+ ]
+}

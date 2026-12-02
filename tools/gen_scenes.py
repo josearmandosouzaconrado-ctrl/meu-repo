@@ -216,7 +216,22 @@ def main_scene():
     sc.node("Touch", "CanvasLayer", ".", props={"script": sc.res("res://scripts/touch_controls.gd")})
     sc.node("Dialog", "CanvasLayer", ".", props={"script": sc.res("res://scripts/dialog_box.gd")})
     sc.node("Pause", "CanvasLayer", ".", props={"script": sc.res("res://scripts/pause_menu.gd")})
+    sc.node("Choice", "CanvasLayer", ".", props={"script": sc.res("res://scripts/choice_menu.gd")})
+    sc.node("MapScreen", "CanvasLayer", ".", props={"script": sc.res("res://scripts/world_map_screen.gd")})
     sc.write(os.path.join(SCENES, "main.tscn"))
+
+
+def world_scene():
+    sc = Scene()
+    sc.node("World", "Node2D", None, props={"script": sc.res("res://scripts/world_main.gd")})
+    sc.node("WorldMap", None, ".", instance=sc.res("res://scenes/world_map.tscn"))
+    sc.node("HUD", "CanvasLayer", ".", props={"script": sc.res("res://scripts/hud.gd")})
+    sc.node("Touch", "CanvasLayer", ".", props={"script": sc.res("res://scripts/touch_controls.gd")})
+    sc.node("Dialog", "CanvasLayer", ".", props={"script": sc.res("res://scripts/dialog_box.gd")})
+    sc.node("Pause", "CanvasLayer", ".", props={"script": sc.res("res://scripts/pause_menu.gd")})
+    sc.node("Choice", "CanvasLayer", ".", props={"script": sc.res("res://scripts/choice_menu.gd")})
+    sc.node("MapScreen", "CanvasLayer", ".", props={"script": sc.res("res://scripts/world_map_screen.gd")})
+    sc.write(os.path.join(SCENES, "world.tscn"))
 
 
 def title_scene():
@@ -356,5 +371,6 @@ if __name__ == "__main__":
     scroll_scene()
     village_scene(level)
     main_scene()
+    world_scene()
     title_scene()
     print("scenes written")

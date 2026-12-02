@@ -14,11 +14,14 @@ if [[ "${RENDER_BLENDER:-0}" == "1" ]]; then
 fi
 python3 tools/art/ui.py
 python3 tools/art/world.py
+(cd tools/art && python3 overworld_tiles.py && python3 overworld_icons.py)   # global map data + art
 python3 tools/gen_scenes.py
 if [[ "${REBUILD_AUDIO:-0}" == "1" ]]; then
   python3 tools/audio/compose.py game
 fi
 
+godot --headless --path game --import || true
+godot --headless --path game res://tools/build_overworld.tscn   # TileSet + scenes/world_map.tscn
 godot --headless --path game --import || true
 mkdir -p build
 godot --headless --path game --export-release "Android" ../build/LanternaShinobi.apk

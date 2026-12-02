@@ -384,6 +384,42 @@ def title_theme():
     return mx.master(0.8)
 
 
+def journey_theme():
+    """Travel theme for the global map: bright Yo scale, walking tempo."""
+    bpm = 100
+    beat = 60 / bpm
+    bars = 32
+    total = bars * 4 * beat
+    mx = Mix(total)
+    # Yo scale on D: D E G A B
+    A1 = [(74, 1.5), (76, 0.5), (79, 1), (81, 1), (83, 2), (81, 1), (79, 1), (76, 2), (74, 1), (76, 1), (79, 4)]
+    A2 = [(74, 1.5), (76, 0.5), (79, 1), (81, 1), (83, 2), (86, 1), (83, 1), (81, 2), (79, 1), (76, 1), (74, 4)]
+    B1 = [(81, 2), (83, 1), (86, 1), (88, 2), (86, 2), (83, 1), (81, 1), (79, 1), (81, 1), (83, 4)]
+    B2 = [(86, 1), (83, 1), (81, 1), (79, 1), (76, 2), (79, 2), (81, 1), (79, 1), (76, 1), (74, 1), (74, 4)]
+    mel = A1 + A2 + B1 + B2 + A1 + A2 + B1 + B2
+    t = 0.0
+    for m, b in mel:
+        mx.add(flute(m, b * beat * 0.94, amp=0.15, vib=0.008, breath=0.1, attack=0.03, kind="fue"), t, pan=0.18)
+        t += b * beat
+    prog = [62, 67, 69, 62, 71, 67, 69, 62]
+    for bar in range(bars):
+        root = prog[bar % len(prog)]
+        b0 = bar * 4 * beat
+        arp = [root - 12, root - 5, root, root + 2, root + 5, root, root - 5, root + 2]
+        for i, m in enumerate(arp):
+            mx.add_wrap(koto(m, 1.2, amp=0.2 if i % 2 == 0 else 0.15), b0 + i * 0.5 * beat, pan=-0.3)
+        mx.add_wrap(taiko(0.7, amp=0.42, pitch=1.0), b0, pan=0.0)
+        mx.add_wrap(taiko(0.5, amp=0.28, pitch=1.15), b0 + 2.5 * beat, pan=0.0)
+        for bt in (1, 3):
+            mx.add_wrap(shime(0.14), b0 + bt * beat, pan=-0.4)
+        for bt in (0.5, 1.5, 2.5, 3.5):
+            mx.add_wrap(ka(0.12), b0 + bt * beat, pan=0.4)
+        if bar % 4 == 0:
+            mx.add_wrap(pad([root, root + 7, root + 12], 4 * 4 * beat + 1.5, amp=0.05), b0 - 0.5)
+    mx.reverb(wet=0.22, room=0.8)
+    return mx.master(0.82)
+
+
 # ------------------------------------------------------------------ sfx
 def sfx_all():
     out = {}
@@ -477,21 +513,26 @@ def sfx_all():
     return out
 
 
-def main(game_dir):
+def main(game_dir, only=None):
     mdir = os.path.join(game_dir, "assets", "audio", "music")
     sdir = os.path.join(game_dir, "assets", "audio", "sfx")
     os.makedirs(mdir, exist_ok=True)
     os.makedirs(sdir, exist_ok=True)
-    for name, fn in (("village", village_theme), ("festival", festival_theme), ("title", title_theme)):
+    for name, fn in (("village", village_theme), ("festival", festival_theme), ("title", title_theme), ("journey", journey_theme)):
+        if only and name not in only:
+            continue
         data = fn()
         wav = os.path.join(mdir, name + ".wav")
         write_wav(wav, data)
         to_ogg(wav, os.path.join(mdir, name + ".ogg"), q=4)
         print("music", name, round(len(data) / SR, 1), "s")
+    if only:
+        return
     for name, sig in sfx_all().items():
         write_wav(os.path.join(sdir, name + ".wav"), sig, stereo=False)
     print("sfx ok")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "..", "game"))
+    main(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "..", "game"),
+         sys.argv[2:] or None)

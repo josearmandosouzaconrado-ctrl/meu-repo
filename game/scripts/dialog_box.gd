@@ -99,7 +99,7 @@ func _show_line() -> void:
 	_text.text = line.get("text", "")
 	_text.visible_characters = 0
 	_shown = 0.0
-	var nm: String = Dialogs.NAMES.get(who, "")
+	var nm: String = Dialogs.display_name(who)
 	_name.text = nm
 	_name_bg.visible = nm != ""
 	var pr: Array = Dialogs.portrait(who)
