@@ -2,6 +2,7 @@
 // bairros pastel, hotéis art déco de frente para a praia, parque com chafariz e um píer.
 import * as THREE from 'three';
 import * as TX from './textures.js';
+import { makeHomes } from './homes.js';
 import { boxGeo, ALL, SIDES, Batcher, instanced, merge, transformed, hipRoofGeo } from './geometry.js';
 
 export const N = 5, P = 56, R = 12, HALF = N * P / 2, SW = 3.5, CURB = 0.15;
@@ -409,7 +410,7 @@ export function buildCity(scene, opts = {}) {
   }
 
   // Subúrbio: casas baixas pastel em volta do quarteirão, quintal central com grama/piscina
-  function suburb(cx, cz, ih) {
+  function suburb(cx, cz, ih, tier = 'media') {
     const kind = rng();
     if (kind < 0.08) { // pracinha
       batch.add(M.grass, boxGeo(ih * 2, 0.02, ih * 2, ['py'], { su: 6, sv: 6 }), cx, CURB + 0.01, cz);
@@ -419,6 +420,10 @@ export function buildCity(scene, opts = {}) {
       return;
     }
     batch.add(M.grass, boxGeo(ih * 2, 0.02, ih * 2, ['py'], { su: 6, sv: 6 }), cx, CURB + 0.005, cz);
+    if (tier === 'rica') {   // bairro nobre: duas propriedades grandes por quarteirão (frente para cada rua)
+      for (const sz of [-1, 1]) houseReqs.push({ lx: cx, lz: cz + sz * ih / 2, W: ih * 2, D: ih, fx: 0, fz: sz, tier });
+      return;
+    }
     const lot = ih * 2 / 3;
     for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) {
       const lx = cx - ih + lot * (a + 0.5), lz = cz - ih + lot * (b + 0.5);
@@ -428,76 +433,8 @@ export function buildCity(scene, opts = {}) {
         continue;
       }
       const [fx, fz] = a === 0 ? [-1, 0] : a === 2 ? [1, 0] : b === 0 ? [0, -1] : [0, 1];
-      house(lx, lz, lot, fx, fz);
+      houseReqs.push({ lx, lz, W: lot, D: lot, fx, fz, tier: tier === 'popular' && rng() < 0.2 ? 'media' : tier });
     }
-  }
-
-  // Casa estilo Miami: estuque pastel, telhado de telha (ou laje moderna), garagem, entrada, sebe, caixa de correio
-  function house(lx, lz, lot, fx, fz) {
-    if (opts.houses) {   // casas do pacote low-poly-city (colocadas depois, para escolher as 100 abertas)
-      houseReqs.push({ lx, lz, lot, fx, fz });
-      if (rng() < 0.5) palms.push({ x: lx - fz * (lot / 2 - 1.2) + fx * (lot / 2 - 1.4), z: lz + fx * (lot / 2 - 1.2) + fz * (lot / 2 - 1.4), v: ri(0, 2), ry: rng() * 6.28, s: 0.75 + rng() * 0.3 });
-      return;
-    }
-    houseOld(lx, lz, lot, fx, fz);
-  }
-  function houseOld(lx, lz, lot, fx, fz) {
-    const rx = -fz, rz = fx, half = lot / 2, ry = Math.atan2(fx, fz);
-    const hasGarage = rng() < 0.7, gW = 3.2, gD = 6;
-    const W = hasGarage ? pick([6.4, 7.2]) : pick([8, 9.6]), D = pick([7.2, 8]);
-    const floors = rng() < 0.68 ? 1 : 2, modern = rng() < 0.18, setback = 3;
-    const color = modern ? '#ffffff' : pick(PASTEL);
-    const off = hasGarage ? -gW / 2 : 0;
-    const hx = lx + fx * (half - setback - D / 2) + rx * off, hz = lz + fz * (half - setback - D / 2) + rz * off;
-    const ax = fz !== 0; // largura ao longo de x quando a frente aponta para ±z
-    const wx = ax ? W : D, wz = ax ? D : W, H = floors * FLOOR + 0.25;
-    batch.add(facadeMat(modern ? 'office' : 'stucco', color), boxGeo(wx, H, wz, SIDES, { su: TILE_U, sv: TILE_V, ou: ri(0, 7) / 8, ov: ri(0, 7) / 8 }), hx, CURB + H / 2, hz);
-    const top = CURB + H;
-    if (modern) {
-      batch.add(M.white, boxGeo(wx + 0.5, 0.45, wz + 0.5, ALL), hx, top + 0.22, hz);
-      batch.add(M.roof, boxGeo(wx - 0.4, 0.05, wz - 0.4, ['py'], { su: 4, sv: 4 }), hx, top + 0.46, hz);
-    } else {
-      batch.add(trimMat('#f6f1e7'), boxGeo(wx + 0.3, 0.22, wz + 0.3, ALL), hx, top + 0.11, hz);
-      batch.add(M.tile, hipRoofGeo(wx + 1.1, wz + 1.1, 1.5 + rng() * 0.9), hx, top + 0.2, hz);
-    }
-    // porta, degrau e luminária
-    const fxp = hx + fx * (D / 2 + 0.04), fzp = hz + fz * (D / 2 + 0.04);
-    batch.add(M.door, boxGeo(1.1, 2.15, 0.08, ALL), fxp, CURB + 1.08, fzp, ry);
-    batch.add(trimMat('#f6f1e7'), boxGeo(1.5, 2.45, 0.05, ALL), fxp - fx * 0.03, CURB + 1.2, fzp - fz * 0.03, ry);
-    batch.add(M.concrete, boxGeo(2.4, 0.14, 1.4, ALL), hx + fx * (D / 2 + 0.7), CURB + 0.07, hz + fz * (D / 2 + 0.7), ry);
-    batch.add(M.concrete, boxGeo(1.2, 0.02, setback - 1.4, ['py']), hx + fx * (D / 2 + 1.4 + (setback - 1.4) / 2), CURB + 0.03, hz + fz * (D / 2 + 1.4 + (setback - 1.4) / 2), ry);
-    colliders.push({ x0: hx - wx / 2 - 0.3, x1: hx + wx / 2 + 0.3, z0: hz - wz / 2 - 0.3, z1: hz + wz / 2 + 0.3, y1: top + 2 });
-    mapData.buildings.push({ x: hx, z: hz, w: wx, d: wz, h: top });
-    let dwx = null;
-    if (hasGarage) {
-      const go = off + W / 2 + gW / 2;
-      const gx = lx + fx * (half - setback - gD / 2) + rx * go, gz = lz + fz * (half - setback - gD / 2) + rz * go;
-      const gwx = ax ? gW : gD, gwz = ax ? gD : gW;
-      batch.add(facadeMat('stucco', color), boxGeo(gwx, 3, gwz, SIDES, { su: TILE_U, sv: TILE_V, ov: 0.55 }), gx, CURB + 1.5, gz);
-      batch.add(trimMat('#f6f1e7'), boxGeo(gwx + 0.3, 0.25, gwz + 0.3, ALL), gx, CURB + 3.1, gz);
-      if (!modern) batch.add(M.tile, hipRoofGeo(gwx + 0.7, gwz + 0.7, 1.0), gx, CURB + 3.2, gz);
-      const gdx = gx + fx * (gD / 2 + 0.03), gdz = gz + fz * (gD / 2 + 0.03);
-      batch.add(M.garage, boxGeo(2.7, 2.3, 0.05, ['pz']), gdx, CURB + 1.2, gdz, ry);
-      colliders.push({ x0: gx - gwx / 2 - 0.2, x1: gx + gwx / 2 + 0.2, z0: gz - gwz / 2 - 0.2, z1: gz + gwz / 2 + 0.2, y1: CURB + 4 });
-      // entrada de carro até a calçada
-      const dl = setback + 0.2;
-      dwx = { x: gx + fx * (gD / 2 + dl / 2), z: gz + fz * (gD / 2 + dl / 2) };
-      batch.add(M.concrete, boxGeo(3, 0.02, dl, ['py'], { su: 3, sv: 3 }), dwx.x, CURB + 0.025, dwx.z, ry);
-      // caixa de correio
-      const mx = dwx.x + fx * (dl / 2 - 0.3) + rx * 1.9, mz = dwx.z + fz * (dl / 2 - 0.3) + rz * 1.9;
-      batch.add(M.white, boxGeo(0.08, 1.0, 0.08, ALL), mx, CURB + 0.5, mz);
-      batch.add(pick([M.red, M.green, M.darkMetal, M.white]), boxGeo(0.28, 0.24, 0.45, ALL), mx, CURB + 1.08, mz, ry);
-    }
-    // sebe na frente do lote (com abertura para o caminho e a garagem)
-    const ex = lx + fx * (half - 0.45), ez = lz + fz * (half - 0.45);
-    for (const [u0, u1] of [[-half + 0.3, off - 0.9], [off + 0.9, hasGarage ? off + W / 2 + 0.2 : half - 0.3]]) {
-      if (u1 - u0 < 0.6) continue;
-      const um = (u0 + u1) / 2;
-      batch.add(M.hedge, boxGeo(u1 - u0, 0.85, 0.6, ALL, { su: 1.5, sv: 1.5 }), ex + rx * um, CURB + 0.43, ez + rz * um, ry);
-    }
-    if (rng() < 0.6) palms.push({ x: lx + fx * (half - 1.8) + rx * (off - W / 2 + 0.6), z: lz + fz * (half - 1.8) + rz * (off - W / 2 + 0.6), v: ri(0, 2), ry: rng() * 6.28, s: 0.75 + rng() * 0.3 });
-    else bushes.push({ x: lx + fx * (half - 1.6) + rx * (off - W / 2 + 0.8), z: lz + fz * (half - 1.6) + rz * (off - W / 2 + 0.8), s: 0.9 });
-    if (dwx && rng() < 0.1) parkedSpots.push({ x: dwx.x, z: dwx.z, h: ry + Math.PI, drive: true });
   }
 
   // Obra: chão de terra, tapume com portões (norte/sul), estrutura de concreto, contêineres e grua
@@ -595,7 +532,7 @@ export function buildCity(scene, opts = {}) {
     if (type === 'bus') {
       busTerminal(x0, x1, z0, z1);
     } else if (type === 'sub') {
-      suburb(cx, cz, ih);
+      suburb(cx, cz, ih, i >= 2 || (j >= 7 && i >= 0) ? 'rica' : i <= -3 || j <= -3 ? 'popular' : 'media');
     } else if (type === 'site') {
       constructionSite(cx, cz, CURB, ih, 'OBRA CENTRO');
     } else if (type === 'park') {
@@ -1158,7 +1095,7 @@ export function buildCity(scene, opts = {}) {
         continue;
       }
       const k = rng();
-      if (k < 0.45) suburb(cx, cz, ih);
+      if (k < 0.45) suburb(cx, cz, ih, rng() < 0.55 ? 'popular' : 'media');
       else if (k < 0.82) for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
         const w = pick([12.8, 16]), d = pick([12.8, 16]);
         building({ x: cx + sx * (ih - w / 2), z: cz + sz * (ih - d / 2), w, d, floors: ri(1, 4), style: rng() < 0.75 ? 'stucco' : 'office', color: pick(PASTEL), storefront: rng() < 0.7, trim: rng() < 0.25 ? pick(DECO_TRIM) : '#f7f4ee' });
@@ -1189,15 +1126,16 @@ export function buildCity(scene, opts = {}) {
   highway(EXT.z1, HW.south, 'PORTO PALMEIRA', FAR_CITIES[1].name);
   for (const c of FAR_CITIES) farCity(c);
 
-  // ---------- Casas do pacote: as 100 mais perto do centro ficam abertas (com interior) ----------
-  if (opts.houses) {
-    const order = houseReqs.map((r, i) => [Math.hypot(r.lx - 40, r.lz - 40), i]).sort((a, b) => a[0] - b[0]);
-    const openSet = new Set(order.slice(0, 100).map((o) => o[1]));
-    houseReqs.forEach((r, i) => {
-      const res = opts.houses.place(r.lx, r.lz, r.fx, r.fz, r.lot, rng, colliders, openSet.has(i), CURB);
-      const it = res.item || { x: res.mesh.position.x, z: res.mesh.position.z };
-      mapData.buildings.push({ x: it.x, z: it.z, w: 9, d: 9, h: 4, open: !!res.mesh });
-    });
+  // ---------- Casas de Miami (popular → mansão). 100 ficam abertas, com interior; as outras têm vidro e mobília visível ----------
+  const homes = makeHomes({ batch, M, std, colliders, circles, mapData, palms, bushes, trees, parkedSpots, rng, ri, pick, CURB, timeFns, TX, low: !!opts.low });
+  {
+    const byTier = {};
+    houseReqs.forEach((r, i) => (byTier[r.tier] = byTier[r.tier] || []).push([Math.hypot(r.lx - 40, r.lz - 40) + (r.lz < -300 || r.lz > 700 ? 1e5 : 0), i]));
+    const openSet = new Set();
+    for (const t in byTier) byTier[t].sort((a, b) => a[0] - b[0]).slice(0, 25).forEach((o) => openSet.add(o[1]));
+    const rest = houseReqs.map((r, i) => [Math.hypot(r.lx - 40, r.lz - 40), i]).sort((a, b) => a[0] - b[0]);
+    for (const [, i] of rest) { if (openSet.size >= 100) break; openSet.add(i); }
+    houseReqs.forEach((r, i) => homes.build(r.lx, r.lz, r.W, r.D, r.fx, r.fz, r.tier, openSet.has(i)));
   }
 
   // ---------- Vegetação (instanciada) ----------
@@ -1305,10 +1243,9 @@ export function buildCity(scene, opts = {}) {
   }
 
   batch.build(root);
-  if (opts.houses) opts.houses.build(root);
 
   return {
-    root, colliders, circles, parkedSpots, mapData, timeFns, heightAt, isOutOfBounds, lampHeads,
+    root, colliders, circles, parkedSpots, mapData, timeFns, heightAt, isOutOfBounds, lampHeads, homes,
     update(dt, t) { for (const u of updaters) u(dt, t); },
   };
 }

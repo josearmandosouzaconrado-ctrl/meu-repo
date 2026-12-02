@@ -108,7 +108,7 @@ function openCredits() {
     <p><code>gta-character.zip</code> → <code>model.glb</code>: personagem gerado no Meshy (protagonista, pedestres e motoristas; versão leve gerada para os pedestres).</p>
     <p><code>54-vehicle-pack.zip</code> → OBJ + 54 texturas: carros, caminhões basculantes, escavadeira e os 2 ônibus intermunicipais.</p>
     <p><code>Miami_City.usdz</code> → distrito escaneado na ilha: “Miami City” por <b>aaelick</b> (Sketchfab), licença <b>CC BY 4.0</b> — sketchfab.com/3d-models/miami-city-30f86a072f3b4b229040a678e2538de7</p>
-    <p><code>low-poly-city-v2.zip</code> → <code>city_merged.gltf</code> + atlas: casas dos bairros (36 modelos separados do arquivo; 100 casas com interior e porta, as demais com janelas mostrando o interior).</p>
+    <p><code>low-poly-city-v2.zip</code>: testado nas casas, mas substituído por casas procedurais no estilo real de Miami (popular, mediterrânea, Coral Gables e moderna de Miami Beach).</p>
     <p>Arte do menu (imagem “Porto Palmeira”).</p>
     <p style="opacity:.7"><code>gta-v-sapphire.zip</code> não foi usado (personagem extraído do GTA V, da Rockstar).</p>
     <h3>Bibliotecas e fontes</h3>

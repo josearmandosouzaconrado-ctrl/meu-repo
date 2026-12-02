@@ -12,7 +12,6 @@ import { loadAssets } from './assets.js';
 import { Works } from './works.js';
 import { Shops } from './shops.js';
 import { Buses } from './buses.js';
-import { Houses, loadHouseModels } from './houses.js';
 import { settings, onSettings, setHeroFactory, menuPanelOpen } from './menu.js';
 import { createHuman, SKIN_TONES, SHIRTS, PANTS, HAIR } from './human.js';
 import { Input } from './input.js';
@@ -97,9 +96,8 @@ scene.add(nightDome);
 stars.renderOrder = 0;
 
 // ---------- Mundo ----------
-const houses = new Houses(scene, await loadHouseModels(), []);
-const world = buildCity(scene, { houses });
-world.timeFns.push(...houses.timeFns0());
+const world = buildCity(scene, { low: LOW });
+const houses = world.homes;
 const ASSETS = await loadAssets(() => {});
 setVehicleTemplates(ASSETS.vehicles);
 const vehicles = new Vehicles(scene, world, { traffic: LOW ? 14 : 30, parkedKeep: LOW ? 0.45 : 1, viewDist: LOW ? 100 : 170 });
@@ -154,7 +152,7 @@ let plTimer = 0;
 let insideZone = null;
 function updatePointLights(dt, focus) {
   insideZone = driven ? null : (shops.zoneAt(player) || houses.zoneAt(player));
-  if (insideZone) { pointLights.forEach((pl, i) => { const p = insideZone.lights[i % insideZone.lights.length]; pl.position.copy(p); pl.intensity = 4; pl.distance = 10; }); return; }
+  if (insideZone) { pointLights.forEach((pl, i) => { const p = insideZone.lights[i % insideZone.lights.length]; pl.position.copy(p); pl.intensity = i < insideZone.lights.length ? (insideZone.li || 4) : 0; pl.distance = 10; }); return; }
   pointLights.forEach((pl) => { pl.distance = 22; });
   plTimer -= dt; if (plTimer > 0) return; plTimer = 0.3;
   const best = world.lampHeads.map((h) => [h, (h.x - focus.x) ** 2 + (h.z - focus.z) ** 2]).sort((a, b) => a[1] - b[1]);
@@ -599,7 +597,7 @@ function frame() {
   updateNPCs(dt);
   world.update(dt, t);
   applyTime(dt);
-  if (insideZone) for (const pl of pointLights) pl.intensity = 4;
+  if (insideZone) pointLights.forEach((pl, i) => { pl.intensity = i < insideZone.lights.length ? (insideZone.li || 4) : 0; });
   updateCamera(dt);
   for (const c of clouds) c.position.x += dt * 3, c.position.x > 2200 && (c.position.x -= 4400);
 

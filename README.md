@@ -37,8 +37,12 @@ Abra http://localhost:8080 e clique para jogar. Three.js está incluído em `ven
 - Rodas dos carros girando e esterçando; escavadeira com lança, braço e concha articulados; material caindo na caçamba
 - **Menu** com a arte do jogo: Jogar, Configurações (qualidade, hora, sensibilidade, inverter câmera, FPS, minimapa),
   Personagens (prévia 3D animada), Créditos (todos os arquivos usados) e Sair (fecha o app no Android). Esc / ☰ / botão PS volta ao menu.
-- **Casas do pacote low-poly-city-v2** nos bairros (36 modelos); **100 casas abertas** com porta e sala mobiliada;
-  as outras com janelas de vidro que mostram um interior (com perspectiva, luz acesa à noite) mas sem entrada
+- **Casas de Miami por faixa de renda**, procedurais: popular (bloco e reboco anos 50, carport, grade e toldo nas janelas,
+  ar de janela, alambrado), média (mediterrânea com telha cerâmica curva, entrada em arco, garagem), rica (Mediterranean
+  Revival de Coral Gables: 2 andares, loggia em arcos, torre, sacada de ferro, muro, piscina) e mansão (tropical modern de
+  Miami Beach: volumes brancos, laje com beiral profundo e balanço, vidro do piso ao teto, garagem para 3 carros, deck e piscina).
+  Janelas com vidro de verdade e mobília dentro; **100 casas abertas** (25 de cada tipo perto do centro) com porta livre,
+  paredes sólidas e luz interna; as outras não dão para entrar
 - **Rodoviária** com 2 ônibus intermunicipais (do pacote de veículos) com rotina: embarque → rodovia → cidade afastada → volta
 - **Rodovia estilo interestadual** (3 faixas por sentido, mureta, guard-rail, pórticos com placas) até **Serra Azul** (norte, 2,6 km)
   e **Vale Dourado** (sul, 2,6 km)

@@ -519,3 +519,27 @@ export function sandTextures(S = 1024) {
   n.g.putImageData(img, 0, 0);
   return { map: toTex(c), normalMap: toTex(n.c, false) };
 }
+
+// Reboco (estuque) liso com leve variação — tingido pela cor do material
+export function plasterTexture(seed = 33) {
+  const r = makeRng(seed), S = 256;
+  const { c, g } = cnv(S);
+  g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, S, S);
+  blotches(g, S, 10, 'rgba(255,255,255,0.06)', 30, 90, r);
+  blotches(g, S, 8, 'rgba(180,180,180,0.05)', 30, 90, r);
+  speckle(g, S, S, 7000, ['#e8e8e8', '#fbfbfb', '#e0e0e0'], 0.6, 1.4, r, 0.15, 0.35);
+  return toTex(c);
+}
+
+// Tábuas de madeira (painéis e decks)
+export function plankTexture(seed = 44, base = [150, 104, 66]) {
+  const r = makeRng(seed), S = 256;
+  const { c, g } = cnv(S);
+  for (let y = 0; y < S; y += 16) {
+    const k = 0.8 + r() * 0.35;
+    g.fillStyle = `rgb(${base[0] * k | 0},${base[1] * k | 0},${base[2] * k | 0})`; g.fillRect(0, y, S, 16);
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, y + 15, S, 1);
+    for (let i = 0; i < 6; i++) { g.strokeStyle = 'rgba(60,35,15,0.25)'; g.beginPath(); const yy = y + 2 + r() * 12; g.moveTo(0, yy); g.bezierCurveTo(80, yy + 2, 160, yy - 2, S, yy + 1); g.stroke(); }
+  }
+  return toTex(c);
+}
