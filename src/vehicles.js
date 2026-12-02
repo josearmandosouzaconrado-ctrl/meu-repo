@@ -267,6 +267,7 @@ export class Vehicles {
   update(dt, player, driven, camPos) {
     for (const car of this.cars) {
       if (car === driven) { car.group.visible = true; continue; }
+      if (car.wreck) { if (camPos) car.group.visible = (car.x - camPos.x) ** 2 + (car.z - camPos.z) ** 2 < this.viewDist * this.viewDist; continue; }   // destroço: posição vem da física
       if (car.mission) { if (camPos) car.group.visible = (car.x - camPos.x) ** 2 + (car.z - camPos.z) ** 2 < 260 * 260; this.place(car, dt); continue; }
       if (camPos) car.group.visible = (car.x - camPos.x) ** 2 + (car.z - camPos.z) ** 2 < this.viewDist * this.viewDist;
       if (car.traffic) this.updateTraffic(car, dt, player);

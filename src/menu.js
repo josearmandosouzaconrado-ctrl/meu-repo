@@ -113,6 +113,7 @@ function openCredits() {
     <p style="opacity:.7"><code>gta-v-sapphire.zip</code> não foi usado (personagem extraído do GTA V, da Rockstar).</p>
     <h3>Bibliotecas e fontes</h3>
     <p>Three.js r170 — licença MIT (three.js authors).</p>
+    <p><b>cannon-es</b> 0.20 (Cannon.js) — motor de física, licença MIT (cannon.js authors): suspensão e batidas dos carros, destroços e atropelamentos.</p>
     <p>Fontes Anton e Inter — Google Fonts, licença SIL Open Font License.</p>
     <h3>Ferramentas usadas na conversão</h3>
     <p><b>Blender</b> (módulo <code>bpy</code> 5.0, Blender Foundation, GPL) — árvores e arbusto modelados por script (<code>tools/blender_trees.py</code>). glTF-Transform e meshoptimizer (MIT), OpenUSD <code>usd-core</code> (Pixar, Apache 2.0 modificada), Pillow, Playwright (testes), Gradle + Android SDK no GitHub Actions (APK).</p>

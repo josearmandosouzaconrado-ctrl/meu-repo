@@ -13,6 +13,7 @@ import { Works } from './works.js';
 import { Shops } from './shops.js';
 import { Buses } from './buses.js';
 import { Police } from './police.js';
+import { Physics } from './physics.js';
 import { settings, onSettings, setHeroFactory, menuPanelOpen } from './menu.js';
 import { createHuman, SKIN_TONES, SHIRTS, PANTS, HAIR } from './human.js';
 import { Input } from './input.js';
@@ -309,6 +310,16 @@ const npcs = [];
     npcs.push({ m, pts, lens, per, s: r() * per, speed: 1.1 + r() * 0.5, x: 0, z: 0, h: 0, cur: 0 });
   }
 }
+// Física (cannon-es): carro com suspensão, batidas, destroços e atropelamentos. ?arcade volta à direção antiga.
+const physics = params.has('arcade') ? null : new Physics(world, vehicles);
+function npcPathPos(n) {
+  let seg = 0, rem = n.s % n.per;
+  while (seg < 3 && rem > n.lens[seg]) { rem -= n.lens[seg]; seg++; }
+  const t = Math.min(1, rem / n.lens[seg]), a = n.pts[seg], b = n.pts[(seg + 1) % 4];
+  return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t };
+}
+let shakeT = 0;
+
 // Polícia, bandidos, viaturas e delegacia
 const police = new Police(scene, world, vehicles, ASSETS, npcs, { low: LOW, toast: (m) => shops.toast(m) });
 
@@ -517,7 +528,7 @@ function tryCar() {
       driven = null; collideCircle(p, 0.32, 0.5); driven = c;
       if (Math.hypot(p.x - before.x, p.z - before.z) < 0.3 && !world.isOutOfBounds(p.x, p.z)) {
         player.x = p.x; player.z = p.z; player.y = world.heightAt(p.x, p.z); player.vx = player.vz = 0;
-        player.heading = h; vehicles.setDriver(c, false); driven = null; hero.root.visible = true;
+        player.heading = h; if (physics) physics.exit(); vehicles.setDriver(c, false); driven = null; hero.root.visible = true;
         cam.dist = 5.4; return;
       }
     }
@@ -527,6 +538,7 @@ function tryCar() {
   if (c) {
     driven = c; c.parked = false; c.traffic = null; c.speed = Math.min(c.speed, 4); c.group.visible = true;
     vehicles.setDriver(c, true, true);
+    if (physics) physics.enter(c);
     cam.pitch = 0.2;
     hero.root.visible = false;
     cam.yaw = c.heading + Math.PI;
@@ -561,6 +573,7 @@ function updateCamera(dt) {
   const gy = world.heightAt(camera.position.x, camera.position.z) + 0.3;
   if (camera.position.y < gy) camera.position.y = gy;
   camera.lookAt(camTarget);
+  if (shakeT > 0) { shakeT -= dt; const k = shakeT * 0.25; camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; }   // tremida da batida
   const fc = window.__free || freeCam;
   if (fc) { camera.position.set(fc[0], fc[1], fc[2]); camera.lookAt(fc[3], fc[4], fc[5]); }
   // sombra acompanha o foco (com snap ao texel para não tremer)
@@ -592,8 +605,8 @@ function frame() {
     }
     if (driven) {
       const a = input.axis();
-      vehicles.drive(driven, dt, { throttle: a.y, steer: -a.x, brake: input.jumpHeld }, world.colliders, world.circles, world.isOutOfBounds);
-      vehicles.place(driven, dt);
+      if (physics) physics.drive(driven, dt, { throttle: a.y, steer: -a.x, brake: input.jumpHeld });
+      else { vehicles.drive(driven, dt, { throttle: a.y, steer: -a.x, brake: input.jumpHeld }, world.colliders, world.circles, world.isOutOfBounds); vehicles.place(driven, dt); }
       player.x = driven.x; player.z = driven.z;
       input.consume('Space');
     } else if (!shops.uiOpen) updatePlayer(dt);
@@ -606,6 +619,14 @@ function frame() {
   buses.update(dt, { driven, player: driven ? null : player, cam: camera.position });
   shops.update(dt);
   updateNPCs(dt);
+  if (physics) {
+    physics.step(dt, driven || player, npcs, npcPathPos);
+    if (driven) { player.x = driven.x; player.z = driven.z; }
+    for (const e of physics.events.splice(0)) {
+      if (e.kind === 'crash' && e.imp > 5) shakeT = Math.min(0.5, 0.15 + e.imp * 0.02);
+      if (e.kind === 'ped') shops.toast('💥 Você atropelou um pedestre!');
+    }
+  }
   police.update(dt * (window.__ts || 1), { player: driven ? null : player, driven, cam: camera.position });
   world.update(dt, t);
   applyTime(dt);
@@ -675,5 +696,5 @@ onSettings((st) => {
   if (want !== quality) { quality = want; dynScale = 1; setupComposer(); }
 });
 if (window.__menu.wantPlay || params.has('play')) begin();
-window.__game = { police, hero, houses, renderer, buses, input, works, shops, npcs, player, cam, vehicles, world, setPreset, get driven() { return driven; }, tryCar };
+window.__game = { physics, police, hero, houses, renderer, buses, input, works, shops, npcs, player, cam, vehicles, world, setPreset, get driven() { return driven; }, tryCar };
 frame();

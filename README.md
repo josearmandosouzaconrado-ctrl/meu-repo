@@ -43,6 +43,11 @@ Abra http://localhost:8080 e clique para jogar. Three.js está incluído em `ven
   Miami Beach: volumes brancos, laje com beiral profundo e balanço, vidro do piso ao teto, garagem para 3 carros, deck e piscina).
   Janelas com vidro de verdade e mobília dentro; **100 casas abertas** (25 de cada tipo perto do centro) com porta livre,
   paredes sólidas e luz interna; as outras não dão para entrar
+- **Física com cannon-es** (Cannon.js, `vendor/cannon-es`): o carro do jogador é um veículo com suspensão e rodas
+  (RaycastVehicle) — derrapa com o freio de mão, sobe no meio-fio, pode capotar (desvira sozinho) e volta à pista se cair no mar;
+  chão em relevo gerado em volta do carro, prédios/muros/postes/palmeiras viram corpos sólidos por perto; carros do trânsito
+  atingidos com força viram **destroços** que deslizam, giram e podem bater em outros (engavetamento); pedestres atropelados são
+  arremessados, caem e depois se levantam e voltam para a calçada. `?arcade` na URL volta à direção antiga
 - **Polícia**: delegacia (1º Distrito, a oeste do centro) com recepção e 3 celas com portão de grade; policiais a pé fardados
   (boné e distintivo) que sentem **fome e sede** e vão comer na Coroa Burger ou tomar água de coco no quiosque do calçadão;
   viaturas brancas com giroflex no trânsito; **bandidos** que assaltam pedestres e fogem; o policial persegue, algema, chama a
