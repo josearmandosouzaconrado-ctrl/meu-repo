@@ -15,6 +15,17 @@ o quartel e enfrenta **19 missões**.
    - Versão do Minecraft: **1.21.90 ou mais nova**.
 4. Entre no mundo. Você recebe o **Diário de Guerra**, que fica preso no inventário e não cai quando você morre.
 
+## Atualizar para uma versão nova
+
+1. Toque no novo `Campanha_WW2.mcaddon` para importar (a versão nova substitui a antiga).
+2. O jeito mais garantido é **criar um mundo novo** com o complemento ativado.
+   Para usar o mesmo mundo: Editar mundo → Complementos → desative e ative de novo a *Campanha WW2*.
+
+### Novidades da versão 1.0.1
+- Depois que o trem parte da estação, a tela escurece e você aparece **direto no acampamento** (sem a viagem longa, que podia cair).
+- Proteção contra queda ao chegar no acampamento e ao entrar nas missões.
+- Rede de segurança: se você cair de uma cidade ou campo de batalha, volta para um lugar seguro.
+
 ## Como funciona a história
 
 1. **Diário de Guerra → História** abre a escolha de facção. Cada país tem sua cidade:
@@ -24,7 +35,7 @@ o quartel e enfrenta **19 missões**.
 2. Você aparece em frente à sua casa, com a mãe, o pai e a irmã.
 3. Um **oficial** chega pela rua (com câmera de cinema), lê a convocação e entrega a **carta**.
 4. **Despedida triste** da família, com chuva começando a cair.
-5. Na estação, você embarca no **trem de blocos** com outros recrutas sentados no vagão. O trem anda de verdade até o quartel, e os colegas conversam no caminho.
+5. Na estação, você embarca no **trem de blocos** com outros recrutas sentados no vagão. O trem parte, a tela escurece e você chega ao quartel semanas depois.
 6. No **quartel**, vá até a barraca do intendente para receber o **uniforme 3D** (capacete, túnica com equipamento, calça e botas) e o **fuzil 3D** com mira e coronha completa.
 7. Abra o Diário para começar as missões.
 
@@ -56,7 +67,6 @@ todas as referências entre arquivos foram validadas. Mas ele **ainda não foi t
 O que mais provavelmente precisa de ajuste fino:
 
 - **Posição dos fuzis em primeira pessoa.** Os números estão em `RP/animations/ww2_armas.animation.json`.
-- **Velocidade do trem.** Se o empurrão de física não mover o trem, o script troca sozinho para movimento por teleporte.
 - **Equilíbrio das missões.** Quantidade de inimigos e dano estão em `BP/scripts/dados.js` e nos arquivos de `BP/entities`.
 
 Se algo der errado, mande uma foto ou o texto do erro (Configurações → Criador → Registro de conteúdo).

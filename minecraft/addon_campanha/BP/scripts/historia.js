@@ -3,14 +3,14 @@ import { ActionFormData } from "@minecraft/server-ui";
 import { FACCOES, MISSOES, FINAIS, AJUDA } from "./dados.js";
 import {
   dim, espera, segundos, rel, comando, titulo, barra, som, fala, mostrar, prop, propMundo,
-  cameraLivre, cameraNormal, escurecer, travar, seguro, particula, distancia,
+  cameraLivre, cameraNormal, escurecer, travar, seguro, particula, distancia, emCena,
 } from "./util.js";
 import {
-  construir, metaDe, origemCidade, origemQuartel, trilhoZ, chaoY, detectarChao, abrirBarreira,
+  construir, metaDe, origemCidade, origemQuartel, chaoY, detectarChao,
 } from "./construir.js";
 import { iniciarMissao, abandonarMissao, emMissao } from "./missoes.js";
 
-const ocupado = new Set(); // jogadores no meio de uma cena
+const ocupado = emCena; // jogadores no meio de uma cena ou carregando uma área
 
 // ===========================================================================
 // Diário de Guerra (item permanente)
@@ -51,7 +51,7 @@ export async function abrirDiario(player) {
     add("Continuar a história", "textures/items/ww2_diario", () => cenaCidade(player, f));
   } else if (etapa === "chegada") {
     form.body(`Campanha: ${FACCOES[f].nome}\nVocê chegou ao campo de treinamento.`);
-    add("Ir até o intendente", "textures/items/ww2_uniforme_" + f, () => chegadaQuartel(player, f));
+    add("Ir até o intendente", "textures/items/ww2_uniforme_" + f, () => comCena(player, () => chegadaQuartel(player, f)));
   } else if (etapa === "missao" && emMissao(player)) {
     form.body("Você está em uma missão.");
     add("§cAbandonar a missão", "textures/items/ww2_granada", () => abandonarMissao(player));
@@ -66,7 +66,7 @@ export async function abrirDiario(player) {
       add(`§lMissão ${prox + 1}: ${m.titulo}\n§r§8${m.local}`, "textures/items/" + armaIcone(f), () => iniciarMissao(player, prox, false));
     }
     if (prox > 0) add("Jogar uma missão de novo", "textures/items/ww2_diario", () => listaMissoes(player, f, prox));
-    add("Ir para o quartel", "textures/items/ww2_uniforme_" + f, () => irParaQuartel(player, f));
+    add("Ir para o quartel", "textures/items/ww2_uniforme_" + f, () => comCena(player, () => irParaQuartel(player, f)));
     if (etapa === "fim") add("Ver o final de novo", "textures/items/ww2_diario", () => cenaFinal(player, f));
   }
   add("Como jogar", "textures/items/ww2_diario", () => mostrar(player, new ActionFormData().title("Como jogar").body(AJUDA).button("Voltar")));
@@ -75,6 +75,15 @@ export async function abrirDiario(player) {
   const r = await mostrar(player, form);
   if (r.canceled || r.selection === undefined) return;
   await acoes[r.selection]();
+}
+
+async function comCena(player, fn) {
+  ocupado.add(player.id);
+  try {
+    await fn();
+  } finally {
+    ocupado.delete(player.id);
+  }
 }
 
 function armaIcone(f) {
@@ -142,17 +151,40 @@ export function limparCena() {
   for (const e of dim().getEntities({ tags: ["ww2_cena"] })) seguro(() => e.remove());
 }
 
+export function protegerQueda(player, ticks = 400) {
+  seguro(() => player.addEffect("slow_falling", ticks, { showParticles: false }));
+  seguro(() => player.addEffect("resistance", ticks, { amplifier: 4, showParticles: false }));
+}
+
 async function irComProtecao(player, local) {
-  seguro(() => player.addEffect("slow_falling", 400, { showParticles: false }));
-  seguro(() => player.addEffect("resistance", 400, { amplifier: 4, showParticles: false }));
+  protegerQueda(player);
   player.teleport({ x: local.x, y: local.y + 2, z: local.z });
+}
+
+/** Rede de segurança: quem cair de uma construção volta para um lugar seguro. */
+export function resgatarSeCaiu(player, pontoMissao) {
+  const etapa = prop(player, "etapa");
+  const f = prop(player, "faccao");
+  if (!f || etapa === "nova" || ocupado.has(player.id)) return;
+  const p = player.location;
+  if (p.x < 29000 || p.y >= chaoY() - 6) return;
+  if (seguro(() => player.getComponent("minecraft:riding")?.entityRidingOn)) return;
+  let destino = pontoMissao;
+  if (!destino) {
+    const quartel = etapa === "quartel" || etapa === "chegada" || etapa === "missao";
+    const origem = quartel ? origemQuartel(f) : origemCidade(f);
+    destino = rel(origem, metaDe(quartel ? `quartel_${f}` : `cidade_${f}`).inicio);
+  }
+  protegerQueda(player, 200);
+  player.teleport({ x: destino.x, y: destino.y + 1, z: destino.z });
+  barra(player, "§7Você foi levado de volta a um lugar seguro.");
 }
 
 async function garantirObra(nome, origem, player) {
   const chave = `obra_${nome}`;
   if (propMundo(chave) === 2) return;
-  await construir(nome, origem, player);
-  propMundo(chave, 2);
+  const ok = await construir(nome, origem, player);
+  if (ok) propMundo(chave, 2);
 }
 
 async function andarAte(entidade, destino, ticks) {
@@ -261,43 +293,10 @@ export async function cenaCidade(player, f) {
 }
 
 // ===========================================================================
-// Cena 2: a viagem de trem
+// Cena 2: o trem parte da estação (depois a tela escurece e você chega ao quartel)
 // ===========================================================================
-function construirTrecho(x1, x2, z, y) {
-  const plano = propMundo("mundo_plano");
-  if (!plano) comando(`fill ${x1} ${y - 3} ${z - 10} ${x2} ${y} ${z + 10} grass_block`);
-  comando(`fill ${x1} ${y + 1} ${z - 10} ${x2} ${y + 8} ${z + 10} air`);
-  comando(`fill ${x1} ${y} ${z - 2} ${x2} ${y} ${z + 2} gravel`);
-  comando(`fill ${x1} ${y + 1} ${z} ${x2} ${y + 1} ${z} rail`);
-  // cenário: postes de telégrafo, cercas, árvores e plantações
-  for (let x = x1; x <= x2; x++) {
-    if (x % 14 === 0) {
-      comando(`fill ${x} ${y + 1} ${z - 5} ${x} ${y + 5} ${z - 5} spruce_fence`);
-      comando(`setblock ${x} ${y + 6} ${z - 5} spruce_planks`);
-    }
-    if (x % 9 === 0 && Math.random() < 0.6) {
-      const lado = Math.random() < 0.5 ? -1 : 1;
-      const zz = z + lado * (6 + Math.floor(Math.random() * 4));
-      comando(`fill ${x} ${y + 1} ${zz} ${x} ${y + 4} ${zz} oak_log`);
-      comando(`fill ${x - 2} ${y + 4} ${zz - 2} ${x + 2} ${y + 5} ${zz + 2} oak_leaves ["persistent_bit"=true]`);
-    }
-    if (x % 23 === 0) comando(`fill ${x - 3} ${y + 1} ${z + 4} ${x + 3} ${y + 1} ${z + 9} hay_block`);
-  }
-}
-
 async function viagemTrem(player, f, trem, familia) {
   const D = FACCOES[f];
-  const y = chaoY();
-  const z = trilhoZ(f);
-  const cidade = origemCidade(f);
-  const quartel = origemQuartel(f);
-  const metaQ = metaDe(`quartel_${f}`);
-  const destinoX = quartel.x + metaQ.trem[0] + 0.5;
-  abrirBarreira(cidade.x + 57, y + 1, z - 3, z + 3);
-
-  // o quartel é construído enquanto o trem viaja
-  const obraQuartel = garantirObra(`quartel_${f}`, quartel, undefined).then(() => abrirBarreira(quartel.x - 49, y + 1, z - 3, z + 3));
-
   for (const p of [0.9, 1.2, 0.9]) {
     som(player, "note.flute", p, 1);
     await espera(8);
@@ -305,57 +304,29 @@ async function viagemTrem(player, f, trem, familia) {
   titulo(player, " ", "§7§oSua família acena na plataforma...", 80);
   familia.forEach((e) => e && seguro(() => e.teleport(e.location, { facingLocation: trem?.location ?? player.location })));
 
-  let construidoAte = cidade.x + 57;
+  // o trem anda devagar só dentro da cidade, onde o chão já existe
   let vel = 0;
-  let modoTeleporte = false;
-  let ultimoX = trem?.location.x ?? 0;
-  let ticksParado = 0;
-  let conversa = 0;
-  const inicioTick = system.currentTick;
-  if (!trem) return chegadaQuartel(player, f);
-
-  while (trem.isValid) {
-    const pos = trem.location;
-    const falta = destinoX - pos.x;
-    if (falta <= 0.5) break;
-    // acelera e freia
-    const alvo = falta < 40 ? Math.max(0.06, falta / 90) : 0.45;
-    vel += Math.sign(alvo - vel) * Math.min(0.01, Math.abs(alvo - vel));
-    // constrói o trilho à frente
-    while (construidoAte < Math.min(pos.x + 56, quartel.x - 48)) {
-      construirTrecho(Math.floor(construidoAte), Math.floor(construidoAte) + 8, z, y);
-      construidoAte += 9;
+  for (let t = 0; t < 110 && trem?.isValid; t++) {
+    vel = Math.min(0.09, vel + 0.002);
+    seguro(() => {
+      trem.clearVelocity();
+      trem.applyImpulse({ x: vel, y: -0.08, z: 0 });
+    });
+    if (t % 6 === 0) {
+      const pos = trem.location;
+      particula("minecraft:campfire_smoke_particle", { x: pos.x + 4.6, y: pos.y + 3.4, z: pos.z });
     }
-    if (modoTeleporte) {
-      seguro(() => trem.teleport({ x: pos.x + vel, y: y + 1, z: z + 0.5 }, { rotation: { x: 0, y: -90 } }));
-      if (!seguro(() => player.getComponent("minecraft:riding")?.entityRidingOn)) {
-        seguro(() => player.teleport({ x: pos.x + vel - 2, y: y + 2, z: z + 0.5 }, { keepVelocity: false }));
-      }
-    } else {
-      seguro(() => {
-        trem.clearVelocity();
-        trem.applyImpulse({ x: vel, y: -0.08, z: 0 });
-      });
-      if (Math.abs(pos.x - ultimoX) < 0.02 && vel > 0.1) ticksParado++;
-      else ticksParado = 0;
-      if (ticksParado > 40) modoTeleporte = true; // se o empurrão não funcionar, move por teleporte
-    }
-    ultimoX = pos.x;
-    const t = system.currentTick - inicioTick;
-    if (t % 6 === 0) particula("minecraft:campfire_smoke_particle", { x: pos.x + 4.6, y: pos.y + 3.4, z: pos.z });
-    if (t === 200) world.setTimeOfDay(9000);
-    if (t > 160 && t % 260 === 0 && conversa < D.conversaTrem.length) {
-      const [quem, texto] = D.conversaTrem[conversa++];
-      fala(player, quem, texto, 90);
+    if (t === 50) {
+      const [quem, texto] = D.conversaTrem[0];
+      player.sendMessage(`§e${quem}:§f ${texto}`);
     }
     await espera(1);
   }
-  seguro(() => trem.clearVelocity());
-  await obraQuartel;
-  for (const p of [1.2, 1.0]) {
-    som(player, "note.flute", p, 1);
-    await espera(8);
-  }
+  seguro(() => trem?.clearVelocity());
+  escurecer(player, 1.0, 4, 1.0);
+  await segundos(1);
+  titulo(player, "§7Semanas depois...", "§8A caminho do campo de treinamento", 100);
+  for (const [quem, texto] of D.conversaTrem.slice(1)) player.sendMessage(`§7§o${quem}: ${texto}`);
   await chegadaQuartel(player, f, trem);
 }
 
@@ -367,12 +338,18 @@ export async function chegadaQuartel(player, f, trem) {
   const D = FACCOES[f];
   const origem = origemQuartel(f);
   const meta = metaDe(`quartel_${f}`);
-  await garantirObra(`quartel_${f}`, origem, player);
+  // primeiro desce do trem e some com a cena antiga, depois teleporta com proteção contra queda
   seguro(() => trem?.getComponent("minecraft:rideable")?.ejectRiders());
+  await espera(5);
   limparCena();
+  travar(player, true);
+  await irComProtecao(player, rel(origem, meta.desembarque));
+  await garantirObra(`quartel_${f}`, origem, player);
   world.setTimeOfDay(10000);
   comando("weather clear");
+  protegerQueda(player, 200);
   player.teleport(rel(origem, meta.desembarque), { facingLocation: rel(origem, meta.intendente) });
+  travar(player, false);
   titulo(player, "§lCampo de Treinamento", "§7Semanas depois...", 80);
   povoarQuartel(f);
   const intendente = spawnCena("ww2:oficial", rel(origem, meta.intendente), `ww2:${f}`, "Intendente");

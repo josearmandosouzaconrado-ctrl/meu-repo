@@ -33,6 +33,7 @@ import construcoes as K                    # noqa: E402
 RP, BP = RAIZ / "RP", RAIZ / "BP"
 FACCOES = ("eua", "uk", "de")
 NOME_FACCAO = {"eua": "Americano", "uk": "Britânico", "de": "Alemão"}
+VERSAO = [1, 0, 1]
 NS = uuid.UUID("6f7a1c2e-0b7e-4d51-9a3c-2f4b8f2e9d10")
 
 
@@ -924,18 +925,18 @@ def main():
     salvar_json(RP / "manifest.json", {
         "format_version": 2,
         "header": {"name": "Campanha WW2 - Recursos", "description": "Modelos, texturas, uniformes e armas 3D",
-                   "uuid": rp_uuid, "version": [1, 0, 0], "min_engine_version": [1, 21, 90]},
-        "modules": [{"type": "resources", "uuid": uid("rp-mod"), "version": [1, 0, 0]}],
+                   "uuid": rp_uuid, "version": VERSAO, "min_engine_version": [1, 21, 90]},
+        "modules": [{"type": "resources", "uuid": uid("rp-mod"), "version": VERSAO}],
     })
     salvar_json(BP / "manifest.json", {
         "format_version": 2,
         "header": {"name": "Campanha WW2 - Comportamento",
                    "description": "História com 3 facções, cidades, trem, 19 missões e armas 3D",
-                   "uuid": uid("bp-header"), "version": [1, 0, 0], "min_engine_version": [1, 21, 90]},
-        "modules": [{"type": "data", "uuid": uid("bp-data"), "version": [1, 0, 0]},
-                    {"type": "script", "language": "javascript", "uuid": uid("bp-script"), "version": [1, 0, 0],
+                   "uuid": uid("bp-header"), "version": VERSAO, "min_engine_version": [1, 21, 90]},
+        "modules": [{"type": "data", "uuid": uid("bp-data"), "version": VERSAO},
+                    {"type": "script", "language": "javascript", "uuid": uid("bp-script"), "version": VERSAO,
                      "entry": "scripts/main.js"}],
-        "dependencies": [{"uuid": rp_uuid, "version": [1, 0, 0]},
+        "dependencies": [{"uuid": rp_uuid, "version": VERSAO},
                          {"module_name": "@minecraft/server", "version": "2.0.0"},
                          {"module_name": "@minecraft/server-ui", "version": "2.0.0"}],
     })

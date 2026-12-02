@@ -1,7 +1,7 @@
 // Campanha WW2 — ponto de entrada dos scripts.
 import { world, system } from "@minecraft/server";
-import { garantirDiario, abrirDiario } from "./historia.js";
-import { atualizarMissoes, aoMorrer } from "./missoes.js";
+import { garantirDiario, abrirDiario, resgatarSeCaiu } from "./historia.js";
+import { atualizarMissoes, aoMorrer, pontoSeguroMissao } from "./missoes.js";
 import { ARMAS, atirar, dispararCanhao, aoAcertar, atualizarMira } from "./armas.js";
 import { titulo, prop, seguro } from "./util.js";
 
@@ -50,6 +50,7 @@ system.runInterval(() => {
 }, 2);
 system.runInterval(() => {
   seguro(atualizarMissoes);
+  for (const p of world.getPlayers()) seguro(() => resgatarSeCaiu(p, pontoSeguroMissao(p)));
 }, 10);
 system.runInterval(() => {
   for (const p of world.getPlayers()) seguro(garantirDiario, p);

@@ -380,7 +380,7 @@ def cidade(faccao):
         "oficial_fim": [porta[0] - 4, 1, 1],
         "camera": [porta[0] - 8, 5, -6],
         "trem": [40, 1, -36],
-        "embarque": [36, 1, -31],
+        "embarque": [36, 2, -31],
     })
     return o
 
@@ -427,7 +427,7 @@ def quartel(faccao):
     o.floresta(-48, 32, 48, 40, 0.02, ("spruce", "oak"))
     o.meta.update({
         "trem": [30, 1, -30],
-        "desembarque": [30, 1, -25],
+        "desembarque": [30, 2, -25],
         "intendente": [15, 1, 7],
         "jogador_tenda": [15, 1, -2],
         "soldados": [[-30, 1, 0], [-25, 1, 14], [-12, 1, 0], [28, 1, 24], [-36, 1, -10], [5, 1, -14]],

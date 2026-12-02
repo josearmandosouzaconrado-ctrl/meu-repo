@@ -1,5 +1,8 @@
 import { world, system } from "@minecraft/server";
 
+/** Jogadores em cena de história ou esperando uma área ser construída. */
+export const emCena = new Set();
+
 export const espera = (ticks) => system.waitTicks(Math.max(1, Math.round(ticks)));
 export const segundos = (s) => espera(s * 20);
 

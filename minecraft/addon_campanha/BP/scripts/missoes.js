@@ -2,12 +2,17 @@ import { world, system, ItemStack } from "@minecraft/server";
 import { ActionFormData } from "@minecraft/server-ui";
 import { FACCOES, MISSOES } from "./dados.js";
 import {
-  dim, espera, segundos, rel, comando, titulo, barra, som, mostrar, prop, escurecer, travar, seguro, aleatorio,
+  dim, espera, segundos, rel, comando, titulo, barra, som, mostrar, prop, escurecer, travar, seguro, aleatorio, emCena,
 } from "./util.js";
 import { construir, metaDe, origemMissao } from "./construir.js";
 import { irParaQuartel, cenaFinal } from "./historia.js";
 
 const ativas = new Map(); // player.id -> estado da missão
+
+export function pontoSeguroMissao(player) {
+  const e = ativas.get(player.id);
+  return e ? rel(e.origem, e.meta.inicio) : undefined;
+}
 
 export function emMissao(player) {
   return ativas.has(player.id);
@@ -60,6 +65,15 @@ export async function iniciarMissao(player, idx, repeticao) {
   if (r.selection !== 0) return;
 
   limparEntidades();
+  emCena.add(player.id);
+  try {
+    await prepararMissao(player, idx, repeticao, f, m, D, inimigoF);
+  } finally {
+    emCena.delete(player.id);
+  }
+}
+
+async function prepararMissao(player, idx, repeticao, f, m, D, inimigoF) {
   const origem = origemMissao(f, idx);
   const meta = metaDe(m.modelo);
   escurecer(player, 0.5, 3, 1);
@@ -123,6 +137,7 @@ export async function iniciarMissao(player, idx, repeticao) {
     }
     titulo(player, "§lAo comando do tanque!", "§7Use 'Disparar o canhão' para atirar", 80);
   } else {
+    seguro(() => player.addEffect("resistance", 100, { amplifier: 4, showParticles: false }));
     player.teleport(rel(origem, meta.inicio));
     titulo(player, `§lMissão ${idx + 1}`, `§7${m.titulo}`, 70);
   }
@@ -226,7 +241,12 @@ async function sucesso(estado) {
   if (idx === MISSOES[f].length - 1 && !repeticao) {
     await cenaFinal(player, f);
   } else {
-    await irParaQuartel(player, f);
+    emCena.add(player.id);
+    try {
+      await irParaQuartel(player, f);
+    } finally {
+      emCena.delete(player.id);
+    }
     const prox = Number(prop(player, "missao") ?? 0);
     if (prox < MISSOES[f].length) player.sendMessage(`§aPróxima missão: §l${prox + 1}. ${MISSOES[f][prox].titulo}§r§a — abra o Diário de Guerra.`);
   }
@@ -261,6 +281,11 @@ export async function abandonarMissao(player) {
     estado.fim = true;
     await encerrar(estado);
   }
-  await irParaQuartel(player, prop(player, "faccao"));
+  emCena.add(player.id);
+  try {
+    await irParaQuartel(player, prop(player, "faccao"));
+  } finally {
+    emCena.delete(player.id);
+  }
   titulo(player, "§7Missão abandonada", "", 40);
 }
