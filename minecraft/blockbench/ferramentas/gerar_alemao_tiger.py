@@ -85,14 +85,18 @@ def modelo_kar98k():
 # ===========================================================================
 # Soldado alemão (1943/44)
 # ===========================================================================
-def octogono(nome, centro, raio, comp, eixo, mat, decal=None):
+PASSOS_3 = ((1.0, 0.45), (0.45, 1.0), (0.82, 0.82))
+PASSOS_5 = ((1.0, 0.3), (0.3, 1.0), (0.94, 0.55), (0.55, 0.94), (0.8, 0.8))
+
+
+def octogono(nome, centro, raio, comp, eixo, mat, decal=None, passos=PASSOS_3):
     """Cilindro em "degraus" (estilo Minecraft): 3 cubos sem rotação.
 
     centro = canto inicial no eixo do cilindro e centro nos outros dois eixos.
     """
     cx, cy, cz = centro
     cubos = []
-    for k, (a, b) in enumerate(((1.0, 0.45), (0.45, 1.0), (0.82, 0.82))):
+    for k, (a, b) in enumerate(passos):
         ra, rb = raio * a, raio * b
         if eixo == "y":
             f, t = [cx - ra, cy, cz - rb], [cx + ra, cy + comp, cz + rb]

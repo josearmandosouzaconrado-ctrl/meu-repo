@@ -457,7 +457,8 @@ def criar_atlas(cubos, dens):
     for ci, c in enumerate(cubos):
         for face in FACES:
             fw, fh = dims_face(c, face)
-            w, h = max(1, int(round(fw * dens))), max(1, int(round(fh * dens)))
+            d = getattr(c, "dens", dens)
+            w, h = max(1, int(round(fw * d))), max(1, int(round(fh * d)))
             itens.append((ci, face, w, h))
     itens.sort(key=lambda it: (-it[3], -it[2]))
     area = sum(w * h for *_, w, h in itens)
