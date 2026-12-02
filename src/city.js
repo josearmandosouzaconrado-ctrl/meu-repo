@@ -111,7 +111,8 @@ function snap(v, step) { return Math.max(step, Math.round(v / step) * step); }
 let signalState = () => 'green';
 export const signal = (ax) => signalState(ax);
 
-export function buildCity(scene) {
+export function buildCity(scene, opts = {}) {
+  const houseReqs = [];
   const rng = TX.makeRng(2026);
   const ri = (a, b) => a + Math.floor(rng() * (b - a + 1));
   const pick = (arr) => arr[Math.floor(rng() * arr.length)];
@@ -433,6 +434,14 @@ export function buildCity(scene) {
 
   // Casa estilo Miami: estuque pastel, telhado de telha (ou laje moderna), garagem, entrada, sebe, caixa de correio
   function house(lx, lz, lot, fx, fz) {
+    if (opts.houses) {   // casas do pacote low-poly-city (colocadas depois, para escolher as 100 abertas)
+      houseReqs.push({ lx, lz, lot, fx, fz });
+      if (rng() < 0.5) palms.push({ x: lx - fz * (lot / 2 - 1.2) + fx * (lot / 2 - 1.4), z: lz + fx * (lot / 2 - 1.2) + fz * (lot / 2 - 1.4), v: ri(0, 2), ry: rng() * 6.28, s: 0.75 + rng() * 0.3 });
+      return;
+    }
+    houseOld(lx, lz, lot, fx, fz);
+  }
+  function houseOld(lx, lz, lot, fx, fz) {
     const rx = -fz, rz = fx, half = lot / 2, ry = Math.atan2(fx, fz);
     const hasGarage = rng() < 0.7, gW = 3.2, gD = 6;
     const W = hasGarage ? pick([6.4, 7.2]) : pick([8, 9.6]), D = pick([7.2, 8]);
@@ -1180,6 +1189,17 @@ export function buildCity(scene) {
   highway(EXT.z1, HW.south, 'PORTO PALMEIRA', FAR_CITIES[1].name);
   for (const c of FAR_CITIES) farCity(c);
 
+  // ---------- Casas do pacote: as 100 mais perto do centro ficam abertas (com interior) ----------
+  if (opts.houses) {
+    const order = houseReqs.map((r, i) => [Math.hypot(r.lx - 40, r.lz - 40), i]).sort((a, b) => a[0] - b[0]);
+    const openSet = new Set(order.slice(0, 100).map((o) => o[1]));
+    houseReqs.forEach((r, i) => {
+      const res = opts.houses.place(r.lx, r.lz, r.fx, r.fz, r.lot, rng, colliders, openSet.has(i), CURB);
+      const it = res.item || { x: res.mesh.position.x, z: res.mesh.position.z };
+      mapData.buildings.push({ x: it.x, z: it.z, w: 9, d: 9, h: 4, open: !!res.mesh });
+    });
+  }
+
   // ---------- Vegetação (instanciada) ----------
   const barkMat = std({ map: TX.barkTexture(), roughness: 0.95 });
   const frondMat = std({ map: TX.frondTexture(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.75 });
@@ -1285,6 +1305,7 @@ export function buildCity(scene) {
   }
 
   batch.build(root);
+  if (opts.houses) opts.houses.build(root);
 
   return {
     root, colliders, circles, parkedSpots, mapData, timeFns, heightAt, isOutOfBounds, lampHeads,

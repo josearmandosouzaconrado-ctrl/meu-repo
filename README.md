@@ -37,6 +37,8 @@ Abra http://localhost:8080 e clique para jogar. Three.js está incluído em `ven
 - Rodas dos carros girando e esterçando; escavadeira com lança, braço e concha articulados; material caindo na caçamba
 - **Menu** com a arte do jogo: Jogar, Configurações (qualidade, hora, sensibilidade, inverter câmera, FPS, minimapa),
   Personagens (prévia 3D animada), Créditos (todos os arquivos usados) e Sair (fecha o app no Android). Esc / ☰ / botão PS volta ao menu.
+- **Casas do pacote low-poly-city-v2** nos bairros (36 modelos); **100 casas abertas** com porta e sala mobiliada;
+  as outras com janelas de vidro que mostram um interior (com perspectiva, luz acesa à noite) mas sem entrada
 - **Rodoviária** com 2 ônibus intermunicipais (do pacote de veículos) com rotina: embarque → rodovia → cidade afastada → volta
 - **Rodovia estilo interestadual** (3 faixas por sentido, mureta, guard-rail, pórticos com placas) até **Serra Azul** (norte, 2,6 km)
   e **Vale Dourado** (sul, 2,6 km)

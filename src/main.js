@@ -12,6 +12,7 @@ import { loadAssets } from './assets.js';
 import { Works } from './works.js';
 import { Shops } from './shops.js';
 import { Buses } from './buses.js';
+import { Houses, loadHouseModels } from './houses.js';
 import { settings, onSettings, setHeroFactory, menuPanelOpen } from './menu.js';
 import { createHuman, SKIN_TONES, SHIRTS, PANTS, HAIR } from './human.js';
 import { Input } from './input.js';
@@ -96,7 +97,9 @@ scene.add(nightDome);
 stars.renderOrder = 0;
 
 // ---------- Mundo ----------
-const world = buildCity(scene);
+const houses = new Houses(scene, await loadHouseModels(), []);
+const world = buildCity(scene, { houses });
+world.timeFns.push(...houses.timeFns0());
 const ASSETS = await loadAssets(() => {});
 setVehicleTemplates(ASSETS.vehicles);
 const vehicles = new Vehicles(scene, world, { traffic: LOW ? 14 : 30, parkedKeep: LOW ? 0.45 : 1, viewDist: LOW ? 100 : 170 });
@@ -150,7 +153,7 @@ for (let i = 0; i < (LOW ? 2 : 6); i++) {
 let plTimer = 0;
 let insideZone = null;
 function updatePointLights(dt, focus) {
-  insideZone = driven ? null : shops.zoneAt(player);
+  insideZone = driven ? null : (shops.zoneAt(player) || houses.zoneAt(player));
   if (insideZone) { pointLights.forEach((pl, i) => { const p = insideZone.lights[i % insideZone.lights.length]; pl.position.copy(p); pl.intensity = 4; pl.distance = 10; }); return; }
   pointLights.forEach((pl) => { pl.distance = 22; });
   plTimer -= dt; if (plTimer > 0) return; plTimer = 0.3;
@@ -603,7 +606,8 @@ function frame() {
   // HUD
   if (started) {
     const near = !driven && vehicles.nearest(player.x, player.z, 2.6);
-    const sp = !driven && !shops.uiOpen ? shops.prompt(player) : null;
+    const hz = !driven && houses.nearDoor(player);
+    const sp = !driven && !shops.uiOpen ? (shops.prompt(player) || (hz && !houses.zoneAt(player) ? { text: 'Casa aberta — entre pela porta' } : null)) : null;
     prompt.style.display = (near || driven || sp) && !shops.uiOpen ? 'block' : 'none';
     prompt.innerHTML = sp ? (isTouch ? sp.text.replace('Pressione <b>E</b>', 'Toque em <b>CARRO</b>') : sp.text)
       : driven ? (isTouch ? 'Toque em <b>CARRO</b> para sair' : 'Pressione <b>E</b> para sair do carro')
@@ -661,5 +665,5 @@ onSettings((st) => {
   if (want !== quality) { quality = want; dynScale = 1; setupComposer(); }
 });
 if (window.__menu.wantPlay || params.has('play')) begin();
-window.__game = { renderer, buses, input, works, shops, npcs, player, cam, vehicles, world, setPreset, get driven() { return driven; }, tryCar };
+window.__game = { houses, renderer, buses, input, works, shops, npcs, player, cam, vehicles, world, setPreset, get driven() { return driven; }, tryCar };
 frame();
