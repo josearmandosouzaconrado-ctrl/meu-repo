@@ -1,0 +1,4 @@
+[mod]
+title: Soldados
+description: 5 unidades de infantaria em pixel art: Fuzileiro, Lança-chamas, Metralhador, Atirador e Metralhadora Pesada. Construídas na Fábrica Terrestre.
+thumbnail: thumbnail.png
