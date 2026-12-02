@@ -1,2 +1,97 @@
-# meu-repo
-Repositório criado para a pasta Shado
+<p align="center"><img src="game/assets/ui/logo.png" width="610" alt="Lanterna Shinobi"></p>
+
+# Lanterna Shinobi — 灯籠隠れの里
+
+RPG de ação em **pixel art 2D para celular (Android)**, feito em **Godot 4.7** com props modelados no **Blender**.
+Você é **Ren**, um jovem genin de **Torogakure, a Vila Oculta das Lanternas**, na noite do Festival das Lanternas:
+ajude os moradores, aprenda jutsus e acenda as cinco lanternas sagradas para começar a festa.
+
+> Mundo ninja **original**, inspirado no clima de anime shinobi: vila, personagens, história, arte, música e código
+> foram todos criados para este projeto (nenhum personagem, logo ou arte de outras obras foi usado).
+
+<p align="center">
+  <img src="docs/screenshots/01_titulo.png" width="49%">
+  <img src="docs/screenshots/02_rua_principal.png" width="49%">
+  <img src="docs/screenshots/03_praca_festival.png" width="49%">
+  <img src="docs/screenshots/08_festival_final.png" width="49%">
+</p>
+
+## 📲 Baixar e instalar no celular
+
+1. Abra a página de **[Releases](https://github.com/josearmandosouzaconrado-ctrl/meu-repo/releases/latest)** no celular
+   e baixe **`LanternaShinobi.apk`**.
+2. Toque no arquivo baixado. Se o Android pedir, permita **"Instalar apps desconhecidos"** para o navegador/gerenciador de arquivos.
+3. Abra **Lanterna Shinobi** (o jogo roda em modo paisagem).
+
+Requisitos: Android 7.0+ com OpenGL ES 3.0 (praticamente qualquer celular dos últimos anos). Funciona offline, sem anúncios, sem permissões.
+
+## 🎮 Controles
+
+| Ação | Toque | Teclado | Controle |
+|---|---|---|---|
+| Andar | joystick (lado esquerdo da tela) | WASD / setas | analógico esquerdo |
+| Falar / interagir / avançar diálogo | botão **A** (vermelho) | Z / Espaço / Enter | A |
+| Usar jutsu | botão azul | X / J | B |
+| Trocar jutsu | botão pequeno ⇄ | C / Tab | Y |
+| Pausa (missões, pergaminhos, música) | botão ⏸ | Esc / P | Start |
+
+## 🏮 O jogo
+
+- **Missão principal**: fale com o Ancião Soun na praça, ajude três moradores e acenda as cinco lanternas sagradas.
+  - 🍜 Leve o lámen do Daichi até o Sensei Tetsuo.
+  - 🎯 Treine com o Sensei: acerte os três alvos com **shuriken**.
+  - 🐱 Encontre o Mochi, filhote fujão da Dona Mikan (a gata dona da Pousada Gato Lunar).
+- **Jutsus**: *Shuriken*, *Passo Sombrio* (dash com fumaça) e *Katon: Chama da Lanterna* (bola de fogo que ilumina a noite).
+- **Final**: festival com lanternas subindo ao céu, fogos de artifício e todos os moradores reunidos na torre *yagura*.
+- **Extras**: 5 pergaminhos perdidos com a história da vila, 14 moradores com diálogos, salvamento automático.
+
+<p align="center">
+  <img src="docs/screenshots/04_dialogo.png" width="49%">
+  <img src="docs/screenshots/05_campo_de_treino.png" width="49%">
+  <img src="docs/screenshots/06_santuario.png" width="49%">
+  <img src="docs/screenshots/07_lanternas_sagradas.png" width="49%">
+</p>
+
+## 🎨 Como foi feito
+
+Tudo é gerado por código e pode ser refeito a qualquer momento:
+
+| Parte | Ferramenta | Onde |
+|---|---|---|
+| Personagens (13 + gatos), 4 direções × 3 quadros, estilo chibi 17×40 px | Python (Pillow/numpy) | `tools/art/characters.py` |
+| Prédios (lámen, ryokan, casa de chá, armaria, academia, pagode, santuário, banho público…) | Python | `tools/art/env.py` |
+| Árvores, adereços, efeitos, interface e logo | Python | `tools/art/props.py`, `tools/art/ui.py` |
+| Props 3D → pixel art (tigela de lámen gigante, tōrō de pedra, barril, taiko, lanterna do festival, ícones) | **Blender (bpy)** + Cycles, quantização toon | `tools/blender/render_props.py` (`.blend` em `tools/blender/blend/`) |
+| Mapa da vila (1600×1280), chão, colisões e luzes | Python | `tools/art/world.py` |
+| Cenas Godot (`village.tscn` com ~800 nós) | Python → `.tscn` | `tools/gen_scenes.py` |
+| Trilha sonora (escalas japonesas *In* e *Yo*: koto, shakuhachi, fue, shamisen, taiko) e efeitos | Síntese em numpy/scipy | `tools/audio/compose.py` |
+| Jogo (missões, diálogos, jutsus, touch, iluminação noturna, final) | **Godot 4.7** (GDScript, renderer Compatibility) | `game/` |
+
+<p align="center">
+  <img src="docs/screenshots/personagens.png" width="90%"><br>
+  <img src="docs/screenshots/ren_spritesheet.png" width="24%">
+  <img src="docs/screenshots/blender_props.png" width="70%"><br>
+  <img src="docs/screenshots/mapa_vila.png" width="70%">
+</p>
+
+### Compilar você mesmo
+
+```bash
+# assets + cenas + APK (precisa de Godot 4.7.2, templates Android, JDK 17 e Android SDK configurados)
+export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=/caminho/release.keystore
+export GODOT_ANDROID_KEYSTORE_RELEASE_USER=alias
+export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=senha
+RENDER_BLENDER=1 REBUILD_AUDIO=1 tools/build_apk.sh
+```
+
+Ou abra a pasta `game/` no editor do Godot 4.7 e use **Projeto → Exportar → Android**.
+
+**No GitHub**: o workflow [`.github/workflows/android.yml`](.github/workflows/android.yml) compila o APK automaticamente a cada
+mudança em `game/` (aba *Actions* → artefato `LanternaShinobi-apk`). Para assinar sempre com a mesma chave (e poder atualizar o
+app sem desinstalar), cadastre os secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_USER` e `ANDROID_KEYSTORE_PASSWORD`.
+
+## 📜 Créditos e licenças
+
+- Jogo, arte, música e código: criados para este projeto.
+- Fontes: [DotGothic16](https://fonts.google.com/specimen/DotGothic16) (Fontworks) e [Pixelify Sans](https://fonts.google.com/specimen/Pixelify+Sans) (logo) — SIL Open Font License (`game/assets/fonts/OFL-DotGothic16.txt`).
+- Motor: [Godot Engine](https://godotengine.org) (MIT). Props 3D: [Blender](https://www.blender.org) via `bpy`.

@@ -99,6 +99,58 @@ func _run() -> void:
 		await _shot("09_dialog")
 		await _close_dialogs()
 		await _shot("10_after_elder")
+	elif scenario == "touch":
+		var pl := _player()
+		await _teleport(Vector2(800, 620))
+		var start := pl.global_position
+		var t := InputEventScreenTouch.new()
+		t.index = 0
+		t.pressed = true
+		t.position = Vector2(80, 290)
+		Input.parse_input_event(t)
+		await _wait(0.1)
+		var d := InputEventScreenDrag.new()
+		d.index = 0
+		d.position = Vector2(115, 290)
+		d.relative = Vector2(35, 0)
+		Input.parse_input_event(d)
+		await _wait(0.8)
+		await _shot("touch_move")
+		print("joy: ", Game.joy_vector, " moved: ", pl.global_position - start, " facing: ", pl.facing)
+		t = InputEventScreenTouch.new()
+		t.index = 0
+		t.pressed = false
+		t.position = Vector2(115, 290)
+		Input.parse_input_event(t)
+		await _wait(0.2)
+		print("after release joy: ", Game.joy_vector)
+		# walk next to the elder and press A with a second finger
+		for n in get_tree().get_nodes_in_group("npc"):
+			if n.npc_id == "elder":
+				await _teleport(n.global_position + Vector2(0, 16), "up")
+		var vp := get_viewport().get_visible_rect().size
+		var k := Vector2(DisplayServer.window_get_size()) / vp
+		var a := InputEventScreenTouch.new()
+		a.index = 1
+		a.pressed = true
+		a.position = Vector2(vp.x - 62 + 23, vp.y - 66 + 23) * k
+		Input.parse_input_event(a)
+		await _wait(0.15)
+		a = a.duplicate()
+		a.pressed = false
+		Input.parse_input_event(a)
+		await _wait(0.6)
+		var box := get_tree().get_first_node_in_group("dialog_box")
+		print("dialog open after A: ", box.is_open(), " in_dialog: ", Game.in_dialog)
+		await _shot("touch_dialog")
+		# tap on the dialog panel to advance
+		var tap := InputEventScreenTouch.new()
+		tap.index = 2
+		tap.pressed = true
+		tap.position = Vector2(vp.x / 2, vp.y - 40) * k
+		Input.parse_input_event(tap)
+		await _wait(0.1)
+		print("TOUCH OK")
 	elif scenario == "quest":
 		# full quest walkthrough through the real game logic
 		await _talk("elder")
