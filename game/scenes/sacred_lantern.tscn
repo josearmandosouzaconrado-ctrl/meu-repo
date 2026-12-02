@@ -1,0 +1,54 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/sacred_lantern.gd" id="1_sacredlanter"]
+[ext_resource type="Texture2D" path="res://assets/fx/light.png" id="2_lightpng"]
+[ext_resource type="Texture2D" path="res://assets/fx/spark.png" id="3_sparkpng"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_1"]
+size = Vector2(18.0, 6.0)
+
+[sub_resource type="Gradient" id="Gradient_2"]
+offsets = PackedFloat32Array(0, 0.4, 1)
+colors = PackedColorArray(1, 0.95, 0.6, 1, 1, 0.55, 0.15, 0.9, 0.8, 0.15, 0.05, 0)
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_3"]
+blend_mode = 1
+
+[node name="SacredLantern" type="StaticBody2D"]
+collision_layer = 32
+collision_mask = 0
+script = ExtResource("1_sacredlanter")
+
+[node name="Sprite" type="Sprite2D" parent="."]
+centered = false
+position = Vector2(-13.0, -44.0)
+
+[node name="Col" type="CollisionShape2D" parent="."]
+position = Vector2(0.0, -3.0)
+shape = SubResource("RectangleShape2D_1")
+
+[node name="Light" type="PointLight2D" parent="."]
+position = Vector2(0.0, -28.0)
+texture = ExtResource("2_lightpng")
+texture_scale = 0.7
+energy = 1.25
+color = Color(1.0, 0.66, 0.36, 1.0)
+enabled = false
+
+[node name="Flame" type="CPUParticles2D" parent="."]
+position = Vector2(0.0, -27.0)
+amount = 10
+lifetime = 0.55
+emitting = false
+texture = ExtResource("3_sparkpng")
+emission_shape = 3
+emission_rect_extents = Vector2(2.0, 1.0)
+direction = Vector2(0.0, -1.0)
+spread = 15.0
+gravity = Vector2(0.0, -25.0)
+initial_velocity_min = 4.0
+initial_velocity_max = 10.0
+scale_amount_min = 0.5
+scale_amount_max = 1.0
+color_ramp = SubResource("Gradient_2")
+material = SubResource("CanvasItemMaterial_3")

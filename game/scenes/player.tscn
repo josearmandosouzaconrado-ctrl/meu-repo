@@ -1,0 +1,47 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/player.gd" id="1_playergd"]
+[ext_resource type="Texture2D" path="res://assets/fx/shadow.png" id="2_shadowpng"]
+[ext_resource type="Texture2D" path="res://assets/chars/ren.png" id="3_renpng"]
+[ext_resource type="Texture2D" path="res://assets/fx/marker_talk.png" id="4_markertalkpn"]
+[ext_resource type="Texture2D" path="res://assets/fx/light.png" id="5_lightpng"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_1"]
+radius = 5.0
+
+[node name="Player" type="CharacterBody2D"]
+collision_layer = 2
+collision_mask = 37
+motion_mode = 1
+script = ExtResource("1_playergd")
+
+[node name="Shadow" type="Sprite2D" parent="."]
+texture = ExtResource("2_shadowpng")
+position = Vector2(0.0, -1.0)
+
+[node name="Sprite" type="Sprite2D" parent="."]
+texture = ExtResource("3_renpng")
+hframes = 3
+vframes = 4
+frame = 1
+offset = Vector2(0.0, -21.0)
+
+[node name="Col" type="CollisionShape2D" parent="."]
+position = Vector2(0.0, -2.0)
+shape = SubResource("CircleShape2D_1")
+
+[node name="Camera" type="Camera2D" parent="."]
+position = Vector2(0.0, -16.0)
+position_smoothing_enabled = true
+position_smoothing_speed = 7.0
+
+[node name="Hint" type="Sprite2D" parent="."]
+texture = ExtResource("4_markertalkpn")
+z_index = 50
+
+[node name="Aura" type="PointLight2D" parent="."]
+position = Vector2(0.0, -14.0)
+texture = ExtResource("5_lightpng")
+texture_scale = 0.5
+energy = 0.4
+color = Color(0.72, 0.8, 1.0, 1.0)

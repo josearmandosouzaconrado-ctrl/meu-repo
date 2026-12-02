@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/title.gd" id="1_titlegd"]
+[ext_resource type="PackedScene" path="res://scenes/village.tscn" id="2_villagetscn"]
+[ext_resource type="Script" path="res://scripts/dialog_box.gd" id="3_dialogboxgd"]
+
+[node name="Title" type="Node2D"]
+script = ExtResource("1_titlegd")
+
+[node name="Village" parent="." instance=ExtResource("2_villagetscn")]
+
+[node name="Camera" type="Camera2D" parent="."]
+position = Vector2(470.0, 470.0)
+
+[node name="Dialog" type="CanvasLayer" parent="."]
+script = ExtResource("3_dialogboxgd")

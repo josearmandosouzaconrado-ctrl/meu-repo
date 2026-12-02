@@ -1,0 +1,13 @@
+# Godot
+game/.godot/
+game/android/
+*.import.tmp
+# builds (the APK is published as a GitHub Release asset)
+build/
+# python / tooling caches
+__pycache__/
+*.pyc
+tools/art/_preview/
+# keystores never go in the repo
+*.keystore
+*.jks

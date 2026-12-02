@@ -1,0 +1,25 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_maingd"]
+[ext_resource type="PackedScene" path="res://scenes/village.tscn" id="2_villagetscn"]
+[ext_resource type="Script" path="res://scripts/hud.gd" id="3_hudgd"]
+[ext_resource type="Script" path="res://scripts/touch_controls.gd" id="4_touchcontrol"]
+[ext_resource type="Script" path="res://scripts/dialog_box.gd" id="5_dialogboxgd"]
+[ext_resource type="Script" path="res://scripts/pause_menu.gd" id="6_pausemenugd"]
+
+[node name="Main" type="Node2D"]
+script = ExtResource("1_maingd")
+
+[node name="Village" parent="." instance=ExtResource("2_villagetscn")]
+
+[node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("3_hudgd")
+
+[node name="Touch" type="CanvasLayer" parent="."]
+script = ExtResource("4_touchcontrol")
+
+[node name="Dialog" type="CanvasLayer" parent="."]
+script = ExtResource("5_dialogboxgd")
+
+[node name="Pause" type="CanvasLayer" parent="."]
+script = ExtResource("6_pausemenugd")

@@ -1,0 +1,3871 @@
+{
+ "map": [
+  1600,
+  1280
+ ],
+ "chunk": 256,
+ "buildings": [
+  {
+   "id": "house_0",
+   "kind": "house",
+   "tex": "res://assets/buildings/house1.png",
+   "x": 96,
+   "y": 556,
+   "w": 96,
+   "h": 96,
+   "solid": [
+    52,
+    522,
+    88,
+    34
+   ],
+   "lights": [
+    [
+     66,
+     70,
+     "door"
+    ],
+    [
+     24,
+     59,
+     "window"
+    ]
+   ],
+   "door": [
+    66,
+    96
+   ],
+   "decor": []
+  },
+  {
+   "id": "ramen_1",
+   "kind": "ramen",
+   "tex": "res://assets/buildings/ramen.png",
+   "x": 290,
+   "y": 556,
+   "w": 128,
+   "h": 118,
+   "solid": [
+    230,
+    516,
+    120,
+    40
+   ],
+   "lights": [
+    [
+     71,
+     62,
+     "sign"
+    ],
+    [
+     12,
+     92,
+     "lantern"
+    ],
+    [
+     116,
+     92,
+     "lantern"
+    ],
+    [
+     64,
+     96,
+     "window"
+    ]
+   ],
+   "door": [
+    64,
+    118
+   ],
+   "decor": [
+    {
+     "tex": "res://assets/props/ramen_bowl_sign.png",
+     "x": -36,
+     "y": -134
+    }
+   ]
+  },
+  {
+   "id": "ryokan_2",
+   "kind": "ryokan",
+   "tex": "res://assets/buildings/ryokan.png",
+   "x": 470,
+   "y": 556,
+   "w": 176,
+   "h": 168,
+   "solid": [
+    386,
+    496,
+    168,
+    60
+   ],
+   "lights": [
+    [
+     30,
+     63,
+     "window"
+    ],
+    [
+     68,
+     63,
+     "window"
+    ],
+    [
+     148,
+     63,
+     "window"
+    ],
+    [
+     108,
+     65,
+     "sign"
+    ],
+    [
+     89,
+     136,
+     "door"
+    ],
+    [
+     24,
+     129,
+     "window"
+    ],
+    [
+     154,
+     129,
+     "window"
+    ],
+    [
+     66,
+     114,
+     "lantern"
+    ],
+    [
+     112,
+     114,
+     "lantern"
+    ]
+   ],
+   "door": [
+    89,
+    168
+   ],
+   "decor": []
+  },
+  {
+   "id": "tea_3",
+   "kind": "tea",
+   "tex": "res://assets/buildings/tea.png",
+   "x": 1054,
+   "y": 556,
+   "w": 112,
+   "h": 104,
+   "solid": [
+    1002,
+    520,
+    104,
+    36
+   ],
+   "lights": [
+    [
+     55,
+     70,
+     "door"
+    ],
+    [
+     22,
+     62,
+     "window"
+    ],
+    [
+     96,
+     82,
+     "lantern"
+    ]
+   ],
+   "door": [
+    55,
+    104
+   ],
+   "decor": []
+  },
+  {
+   "id": "weapons_4",
+   "kind": "weapons",
+   "tex": "res://assets/buildings/weapons.png",
+   "x": 1166,
+   "y": 556,
+   "w": 112,
+   "h": 104,
+   "solid": [
+    1114,
+    520,
+    104,
+    36
+   ],
+   "lights": [
+    [
+     39,
+     69,
+     "window"
+    ],
+    [
+     86,
+     76,
+     "door"
+    ]
+   ],
+   "door": [
+    86,
+    104
+   ],
+   "decor": []
+  },
+  {
+   "id": "house_5",
+   "kind": "house",
+   "tex": "res://assets/buildings/house2.png",
+   "x": 1326,
+   "y": 556,
+   "w": 96,
+   "h": 96,
+   "solid": [
+    1282,
+    522,
+    88,
+    34
+   ],
+   "lights": [
+    [
+     26,
+     70,
+     "door"
+    ],
+    [
+     66,
+     59,
+     "window"
+    ]
+   ],
+   "door": [
+    26,
+    96
+   ],
+   "decor": []
+  },
+  {
+   "id": "house_6",
+   "kind": "house",
+   "tex": "res://assets/buildings/house3.png",
+   "x": 1452,
+   "y": 556,
+   "w": 112,
+   "h": 96,
+   "solid": [
+    1400,
+    522,
+    104,
+    34
+   ],
+   "lights": [
+    [
+     74,
+     70,
+     "door"
+    ],
+    [
+     24,
+     59,
+     "window"
+    ]
+   ],
+   "door": [
+    74,
+    96
+   ],
+   "decor": []
+  },
+  {
+   "id": "pagoda_7",
+   "kind": "pagoda",
+   "tex": "res://assets/buildings/pagoda.png",
+   "x": 800,
+   "y": 300,
+   "w": 144,
+   "h": 220,
+   "solid": [
+    732,
+    230,
+    136,
+    70
+   ],
+   "lights": [
+    [
+     72,
+     51,
+     "window"
+    ],
+    [
+     42,
+     106,
+     "window"
+    ],
+    [
+     102,
+     106,
+     "window"
+    ],
+    [
+     72,
+     108,
+     "sign"
+    ],
+    [
+     72,
+     188,
+     "door"
+    ],
+    [
+     26,
+     179,
+     "window"
+    ],
+    [
+     120,
+     179,
+     "window"
+    ]
+   ],
+   "door": [
+    72,
+    220
+   ],
+   "decor": []
+  },
+  {
+   "id": "academy_8",
+   "kind": "academy",
+   "tex": "res://assets/buildings/academy.png",
+   "x": 1250,
+   "y": 318,
+   "w": 192,
+   "h": 156,
+   "solid": [
+    1158,
+    258,
+    184,
+    60
+   ],
+   "lights": [
+    [
+     32,
+     63,
+     "window"
+    ],
+    [
+     76,
+     63,
+     "window"
+    ],
+    [
+     160,
+     63,
+     "window"
+    ],
+    [
+     95,
+     126,
+     "door"
+    ],
+    [
+     27,
+     123,
+     "window"
+    ],
+    [
+     163,
+     123,
+     "window"
+    ]
+   ],
+   "door": [
+    95,
+    156
+   ],
+   "decor": []
+  },
+  {
+   "id": "shrine_9",
+   "kind": "shrine",
+   "tex": "res://assets/buildings/shrine.png",
+   "x": 182,
+   "y": 262,
+   "w": 104,
+   "h": 92,
+   "solid": [
+    134,
+    228,
+    96,
+    34
+   ],
+   "lights": [
+    [
+     52,
+     66,
+     "door"
+    ]
+   ],
+   "door": [
+    52,
+    92
+   ],
+   "decor": []
+  },
+  {
+   "id": "torii_10",
+   "kind": "torii",
+   "tex": "res://assets/buildings/torii.png",
+   "x": 182,
+   "y": 372,
+   "w": 88,
+   "h": 76,
+   "solid": null,
+   "lights": [],
+   "door": null,
+   "decor": []
+  },
+  {
+   "id": "bath_11",
+   "kind": "bath",
+   "tex": "res://assets/buildings/bath.png",
+   "x": 1000,
+   "y": 996,
+   "w": 128,
+   "h": 108,
+   "solid": [
+    940,
+    960,
+    120,
+    36
+   ],
+   "lights": [
+    [
+     64,
+     76,
+     "door"
+    ],
+    [
+     26,
+     65,
+     "window"
+    ],
+    [
+     102,
+     65,
+     "window"
+    ]
+   ],
+   "door": [
+    64,
+    108
+   ],
+   "decor": []
+  },
+  {
+   "id": "house_12",
+   "kind": "house",
+   "tex": "res://assets/buildings/house4.png",
+   "x": 300,
+   "y": 996,
+   "w": 96,
+   "h": 96,
+   "solid": [
+    256,
+    962,
+    88,
+    34
+   ],
+   "lights": [
+    [
+     66,
+     70,
+     "door"
+    ],
+    [
+     24,
+     59,
+     "window"
+    ]
+   ],
+   "door": [
+    66,
+    96
+   ],
+   "decor": []
+  },
+  {
+   "id": "house_13",
+   "kind": "house",
+   "tex": "res://assets/buildings/house5.png",
+   "x": 430,
+   "y": 996,
+   "w": 112,
+   "h": 96,
+   "solid": [
+    378,
+    962,
+    104,
+    34
+   ],
+   "lights": [
+    [
+     26,
+     70,
+     "door"
+    ],
+    [
+     74,
+     59,
+     "window"
+    ]
+   ],
+   "door": [
+    26,
+    96
+   ],
+   "decor": []
+  },
+  {
+   "id": "house_14",
+   "kind": "house",
+   "tex": "res://assets/buildings/house6.png",
+   "x": 600,
+   "y": 996,
+   "w": 96,
+   "h": 96,
+   "solid": [
+    556,
+    962,
+    88,
+    34
+   ],
+   "lights": [
+    [
+     26,
+     70,
+     "door"
+    ],
+    [
+     66,
+     59,
+     "window"
+    ]
+   ],
+   "door": [
+    26,
+    96
+   ],
+   "decor": []
+  },
+  {
+   "id": "store_15",
+   "kind": "store",
+   "tex": "res://assets/buildings/store7.png",
+   "x": 1180,
+   "y": 996,
+   "w": 96,
+   "h": 100,
+   "solid": [
+    1136,
+    962,
+    88,
+    34
+   ],
+   "lights": [],
+   "door": null,
+   "decor": []
+  },
+  {
+   "id": "house_16",
+   "kind": "house",
+   "tex": "res://assets/buildings/house8.png",
+   "x": 1330,
+   "y": 996,
+   "w": 96,
+   "h": 96,
+   "solid": [
+    1286,
+    962,
+    88,
+    34
+   ],
+   "lights": [
+    [
+     66,
+     70,
+     "door"
+    ],
+    [
+     24,
+     59,
+     "window"
+    ]
+   ],
+   "door": [
+    66,
+    96
+   ],
+   "decor": []
+  },
+  {
+   "id": "gate_17",
+   "kind": "gate",
+   "tex": "res://assets/buildings/gate.png",
+   "x": 800,
+   "y": 1240,
+   "w": 128,
+   "h": 92,
+   "solid": null,
+   "lights": [
+    [
+     20,
+     50,
+     "lantern"
+    ],
+    [
+     108,
+     50,
+     "lantern"
+    ]
+   ],
+   "door": null,
+   "decor": []
+  },
+  {
+   "id": "yatai_18",
+   "kind": "yatai",
+   "tex": "res://assets/buildings/yatai_takoyaki.png",
+   "x": 628,
+   "y": 466,
+   "w": 60,
+   "h": 64,
+   "solid": [
+    602,
+    452,
+    52,
+    14
+   ],
+   "lights": [
+    [
+     55,
+     33,
+     "lantern"
+    ],
+    [
+     30,
+     40,
+     "window"
+    ]
+   ],
+   "door": null,
+   "decor": []
+  },
+  {
+   "id": "yatai_19",
+   "kind": "yatai",
+   "tex": "res://assets/buildings/yatai_kingyo.png",
+   "x": 972,
+   "y": 466,
+   "w": 60,
+   "h": 64,
+   "solid": [
+    946,
+    452,
+    52,
+    14
+   ],
+   "lights": [
+    [
+     55,
+     33,
+     "lantern"
+    ],
+    [
+     30,
+     40,
+     "window"
+    ]
+   ],
+   "door": null,
+   "decor": []
+  },
+  {
+   "id": "yatai_20",
+   "kind": "yatai",
+   "tex": "res://assets/buildings/yatai_yakisoba.png",
+   "x": 690,
+   "y": 330,
+   "w": 60,
+   "h": 64,
+   "solid": [
+    664,
+    316,
+    52,
+    14
+   ],
+   "lights": [
+    [
+     55,
+     33,
+     "lantern"
+    ],
+    [
+     30,
+     40,
+     "window"
+    ]
+   ],
+   "door": null,
+   "decor": []
+  },
+  {
+   "id": "yatai_21",
+   "kind": "yatai",
+   "tex": "res://assets/buildings/yatai_omen.png",
+   "x": 910,
+   "y": 330,
+   "w": 60,
+   "h": 64,
+   "solid": [
+    884,
+    316,
+    52,
+    14
+   ],
+   "lights": [
+    [
+     55,
+     33,
+     "lantern"
+    ],
+    [
+     30,
+     40,
+     "window"
+    ]
+   ],
+   "door": null,
+   "decor": []
+  },
+  {
+   "id": "stall_22",
+   "kind": "stall",
+   "tex": "res://assets/buildings/stall1.png",
+   "x": 400,
+   "y": 694,
+   "w": 64,
+   "h": 64,
+   "solid": [
+    372,
+    674,
+    56,
+    20
+   ],
+   "lights": [
+    [
+     32,
+     30,
+     "lantern"
+    ]
+   ],
+   "door": null,
+   "decor": []
+  },
+  {
+   "id": "stall_23",
+   "kind": "stall",
+   "tex": "res://assets/buildings/stall2.png",
+   "x": 476,
+   "y": 694,
+   "w": 64,
+   "h": 64,
+   "solid": [
+    448,
+    674,
+    56,
+    20
+   ],
+   "lights": [
+    [
+     32,
+     30,
+     "lantern"
+    ]
+   ],
+   "door": null,
+   "decor": []
+  },
+  {
+   "id": "stall_24",
+   "kind": "stall",
+   "tex": "res://assets/buildings/stall3.png",
+   "x": 1060,
+   "y": 694,
+   "w": 64,
+   "h": 64,
+   "solid": [
+    1032,
+    674,
+    56,
+    20
+   ],
+   "lights": [
+    [
+     32,
+     30,
+     "lantern"
+    ]
+   ],
+   "door": null,
+   "decor": []
+  },
+  {
+   "id": "stall_25",
+   "kind": "stall",
+   "tex": "res://assets/buildings/stall4.png",
+   "x": 1136,
+   "y": 694,
+   "w": 64,
+   "h": 64,
+   "solid": [
+    1108,
+    674,
+    56,
+    20
+   ],
+   "lights": [
+    [
+     32,
+     30,
+     "lantern"
+    ]
+   ],
+   "door": null,
+   "decor": []
+  }
+ ],
+ "props": [
+  {
+   "id": "yagura_0",
+   "kind": "yagura",
+   "x": 800,
+   "y": 470,
+   "tex": "res://assets/props/yagura.png",
+   "solid": [
+    754,
+    458,
+    92,
+    12
+   ]
+  },
+  {
+   "id": "sacred_lantern_1",
+   "kind": "sacred_lantern",
+   "x": 660,
+   "y": 384,
+   "tex": "res://assets/props/toro_on.png",
+   "tex_off": "res://assets/props/toro_off.png",
+   "solid": [
+    651,
+    378,
+    18,
+    6
+   ]
+  },
+  {
+   "id": "sacred_lantern_2",
+   "kind": "sacred_lantern",
+   "x": 940,
+   "y": 384,
+   "tex": "res://assets/props/toro_on.png",
+   "tex_off": "res://assets/props/toro_off.png",
+   "solid": [
+    931,
+    378,
+    18,
+    6
+   ]
+  },
+  {
+   "id": "sacred_lantern_3",
+   "kind": "sacred_lantern",
+   "x": 660,
+   "y": 536,
+   "tex": "res://assets/props/toro_on.png",
+   "tex_off": "res://assets/props/toro_off.png",
+   "solid": [
+    651,
+    530,
+    18,
+    6
+   ]
+  },
+  {
+   "id": "sacred_lantern_4",
+   "kind": "sacred_lantern",
+   "x": 940,
+   "y": 536,
+   "tex": "res://assets/props/toro_on.png",
+   "tex_off": "res://assets/props/toro_off.png",
+   "solid": [
+    931,
+    530,
+    18,
+    6
+   ]
+  },
+  {
+   "id": "big_lantern_5",
+   "kind": "big_lantern",
+   "x": 800,
+   "y": 404,
+   "tex": "res://assets/props/big_lantern_on.png",
+   "tex_off": "res://assets/props/big_lantern_off.png",
+   "solid": null
+  },
+  {
+   "id": "taiko_6",
+   "kind": "taiko",
+   "x": 864,
+   "y": 548,
+   "tex": "res://assets/props/taiko.png",
+   "solid": [
+    850,
+    540,
+    28,
+    8
+   ]
+  },
+  {
+   "id": "lamp_post_7",
+   "kind": "lamp_post",
+   "x": 70,
+   "y": 652,
+   "tex": "res://assets/props/lamp_post.png",
+   "solid": [
+    67,
+    648,
+    6,
+    4
+   ]
+  },
+  {
+   "id": "lamp_post_8",
+   "kind": "lamp_post",
+   "x": 210,
+   "y": 652,
+   "tex": "res://assets/props/lamp_post.png",
+   "solid": [
+    207,
+    648,
+    6,
+    4
+   ]
+  },
+  {
+   "id": "lamp_post_9",
+   "kind": "lamp_post",
+   "x": 330,
+   "y": 652,
+   "tex": "res://assets/props/lamp_post.png",
+   "solid": [
+    327,
+    648,
+    6,
+    4
+   ]
+  },
+  {
+   "id": "lamp_post_10",
+   "kind": "lamp_post",
+   "x": 560,
+   "y": 652,
+   "tex": "res://assets/props/lamp_post.png",
+   "solid": [
+    557,
+    648,
+    6,
+    4
+   ]
+  },
+  {
+   "id": "lamp_post_11",
+   "kind": "lamp_post",
+   "x": 700,
+   "y": 652,
+   "tex": "res://assets/props/lamp_post.png",
+   "solid": [
+    697,
+    648,
+    6,
+    4
+   ]
+  },
+  {
+   "id": "lamp_post_12",
+   "kind": "lamp_post",
+   "x": 900,
+   "y": 652,
+   "tex": "res://assets/props/lamp_post.png",
+   "solid": [
+    897,
+    648,
+    6,
+    4
+   ]
+  },
+  {
+   "id": "lamp_post_13",
+   "kind": "lamp_post",
+   "x": 1000,
+   "y": 652,
+   "tex": "res://assets/props/lamp_post.png",
+   "solid": [
+    997,
+    648,
+    6,
+    4
+   ]
+  },
+  {
+   "id": "lamp_post_14",
+   "kind": "lamp_post",
+   "x": 1210,
+   "y": 652,
+   "tex": "res://assets/props/lamp_post.png",
+   "solid": [
+    1207,
+    648,
+    6,
+    4
+   ]
+  },
+  {
+   "id": "lamp_post_15",
+   "kind": "lamp_post",
+   "x": 1290,
+   "y": 652,
+   "tex": "res://assets/props/lamp_post.png",
+   "solid": [
+    1287,
+    648,
+    6,
+    4
+   ]
+  },
+  {
+   "id": "lamp_post_16",
+   "kind": "lamp_post",
+   "x": 1530,
+   "y": 652,
+   "tex": "res://assets/props/lamp_post.png",
+   "solid": [
+    1527,
+    648,
+    6,
+    4
+   ]
+  },
+  {
+   "id": "lamp_post_17",
+   "kind": "lamp_post",
+   "x": 750,
+   "y": 820,
+   "tex": "res://assets/props/lamp_post.png",
+   "solid": [
+    747,
+    816,
+    6,
+    4
+   ]
+  },
+  {
+   "id": "lamp_post_18",
+   "kind": "lamp_post",
+   "x": 850,
+   "y": 820,
+   "flip": true,
+   "tex": "res://assets/props/lamp_post.png",
+   "solid": [
+    847,
+    816,
+    6,
+    4
+   ]
+  },
+  {
+   "id": "lamp_post_19",
+   "kind": "lamp_post",
+   "x": 750,
+   "y": 940,
+   "tex": "res://assets/props/lamp_post.png",
+   "solid": [
+    747,
+    936,
+    6,
+    4
+   ]
+  },
+  {
+   "id": "lamp_post_20",
+   "kind": "lamp_post",
+   "x": 850,
+   "y": 940,
+   "flip": true,
+   "tex": "res://assets/props/lamp_post.png",
+   "solid": [
+    847,
+    936,
+    6,
+    4
+   ]
+  },
+  {
+   "id": "lamp_post_21",
+   "kind": "lamp_post",
+   "x": 750,
+   "y": 1110,
+   "tex": "res://assets/props/lamp_post.png",
+   "solid": [
+    747,
+    1106,
+    6,
+    4
+   ]
+  },
+  {
+   "id": "lamp_post_22",
+   "kind": "lamp_post",
+   "x": 850,
+   "y": 1110,
+   "flip": true,
+   "tex": "res://assets/props/lamp_post.png",
+   "solid": [
+    847,
+    1106,
+    6,
+    4
+   ]
+  },
+  {
+   "id": "lamp_post_23",
+   "kind": "lamp_post",
+   "x": 750,
+   "y": 1190,
+   "tex": "res://assets/props/lamp_post.png",
+   "solid": [
+    747,
+    1186,
+    6,
+    4
+   ]
+  },
+  {
+   "id": "lamp_post_24",
+   "kind": "lamp_post",
+   "x": 850,
+   "y": 1190,
+   "flip": true,
+   "tex": "res://assets/props/lamp_post.png",
+   "solid": [
+    847,
+    1186,
+    6,
+    4
+   ]
+  },
+  {
+   "id": "lamp_post_25",
+   "kind": "lamp_post",
+   "x": 240,
+   "y": 1076,
+   "tex": "res://assets/props/lamp_post.png",
+   "solid": [
+    237,
+    1072,
+    6,
+    4
+   ]
+  },
+  {
+   "id": "lamp_post_26",
+   "kind": "lamp_post",
+   "x": 520,
+   "y": 1076,
+   "tex": "res://assets/props/lamp_post.png",
+   "solid": [
+    517,
+    1072,
+    6,
+    4
+   ]
+  },
+  {
+   "id": "lamp_post_27",
+   "kind": "lamp_post",
+   "x": 1100,
+   "y": 1076,
+   "tex": "res://assets/props/lamp_post.png",
+   "solid": [
+    1097,
+    1072,
+    6,
+    4
+   ]
+  },
+  {
+   "id": "lamp_post_28",
+   "kind": "lamp_post",
+   "x": 1400,
+   "y": 1076,
+   "tex": "res://assets/props/lamp_post.png",
+   "solid": [
+    1397,
+    1072,
+    6,
+    4
+   ]
+  },
+  {
+   "id": "sakura_29",
+   "kind": "sakura",
+   "x": 60,
+   "y": 690,
+   "tex": "res://assets/props/sakura2.png",
+   "solid": [
+    55,
+    684,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "sakura_30",
+   "kind": "sakura",
+   "x": 180,
+   "y": 690,
+   "tex": "res://assets/props/sakura0.png",
+   "solid": [
+    175,
+    684,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "sakura_31",
+   "kind": "sakura",
+   "x": 560,
+   "y": 690,
+   "tex": "res://assets/props/sakura1.png",
+   "solid": [
+    555,
+    684,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "sakura_32",
+   "kind": "sakura",
+   "x": 660,
+   "y": 690,
+   "tex": "res://assets/props/sakura2.png",
+   "solid": [
+    655,
+    684,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "sakura_33",
+   "kind": "sakura",
+   "x": 940,
+   "y": 690,
+   "tex": "res://assets/props/sakura0.png",
+   "solid": [
+    935,
+    684,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "sakura_34",
+   "kind": "sakura",
+   "x": 1360,
+   "y": 690,
+   "tex": "res://assets/props/sakura1.png",
+   "solid": [
+    1355,
+    684,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "sakura_35",
+   "kind": "sakura",
+   "x": 1490,
+   "y": 690,
+   "tex": "res://assets/props/sakura2.png",
+   "solid": [
+    1485,
+    684,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "bench_36",
+   "kind": "bench",
+   "x": 300,
+   "y": 672,
+   "tex": "res://assets/props/bench.png",
+   "solid": [
+    286,
+    666,
+    28,
+    6
+   ]
+  },
+  {
+   "id": "bench_37",
+   "kind": "bench",
+   "x": 1300,
+   "y": 672,
+   "tex": "res://assets/props/bench.png",
+   "solid": [
+    1286,
+    666,
+    28,
+    6
+   ]
+  },
+  {
+   "id": "red_bench_38",
+   "kind": "red_bench",
+   "x": 1000,
+   "y": 590,
+   "tex": "res://assets/props/red_bench.png",
+   "solid": [
+    983,
+    584,
+    34,
+    6
+   ]
+  },
+  {
+   "id": "parasol_39",
+   "kind": "parasol",
+   "x": 1000,
+   "y": 584,
+   "tex": "res://assets/props/parasol.png",
+   "solid": null,
+   "z_above": true
+  },
+  {
+   "id": "stool_40",
+   "kind": "stool",
+   "x": 250,
+   "y": 572,
+   "tex": "res://assets/props/stool.png",
+   "solid": [
+    246,
+    568,
+    8,
+    4
+   ]
+  },
+  {
+   "id": "stool_41",
+   "kind": "stool",
+   "x": 266,
+   "y": 572,
+   "tex": "res://assets/props/stool.png",
+   "solid": [
+    262,
+    568,
+    8,
+    4
+   ]
+  },
+  {
+   "id": "stool_42",
+   "kind": "stool",
+   "x": 314,
+   "y": 572,
+   "tex": "res://assets/props/stool.png",
+   "solid": [
+    310,
+    568,
+    8,
+    4
+   ]
+  },
+  {
+   "id": "stool_43",
+   "kind": "stool",
+   "x": 330,
+   "y": 572,
+   "tex": "res://assets/props/stool.png",
+   "solid": [
+    326,
+    568,
+    8,
+    4
+   ]
+  },
+  {
+   "id": "taru_44",
+   "kind": "taru",
+   "x": 224,
+   "y": 566,
+   "tex": "res://assets/props/taru.png",
+   "solid": [
+    216,
+    560,
+    16,
+    6
+   ]
+  },
+  {
+   "id": "taru_45",
+   "kind": "taru",
+   "x": 238,
+   "y": 570,
+   "tex": "res://assets/props/taru.png",
+   "solid": [
+    230,
+    564,
+    16,
+    6
+   ]
+  },
+  {
+   "id": "menu_board_46",
+   "kind": "menu_board",
+   "x": 360,
+   "y": 576,
+   "tex": "res://assets/props/menu_board.png",
+   "solid": [
+    353,
+    572,
+    14,
+    4
+   ]
+  },
+  {
+   "id": "pot_flower_47",
+   "kind": "pot_flower",
+   "x": 420,
+   "y": 566,
+   "tex": "res://assets/props/pot_fl_p.png",
+   "solid": [
+    414,
+    561,
+    12,
+    5
+   ]
+  },
+  {
+   "id": "pot_flower_48",
+   "kind": "pot_flower",
+   "x": 520,
+   "y": 566,
+   "tex": "res://assets/props/pot_fl_p.png",
+   "solid": [
+    514,
+    561,
+    12,
+    5
+   ]
+  },
+  {
+   "id": "pot_pine_49",
+   "kind": "pot_pine",
+   "x": 386,
+   "y": 564,
+   "tex": "res://assets/props/pot_pine.png",
+   "solid": [
+    380,
+    559,
+    12,
+    5
+   ]
+  },
+  {
+   "id": "pot_flower_50",
+   "kind": "pot_flower",
+   "x": 1110,
+   "y": 566,
+   "tex": "res://assets/props/pot_fl_r.png",
+   "solid": [
+    1104,
+    561,
+    12,
+    5
+   ]
+  },
+  {
+   "id": "crate_51",
+   "kind": "crate",
+   "x": 1210,
+   "y": 568,
+   "tex": "res://assets/props/crate.png",
+   "solid": [
+    1203,
+    562,
+    14,
+    6
+   ]
+  },
+  {
+   "id": "crate_52",
+   "kind": "crate",
+   "x": 1222,
+   "y": 566,
+   "tex": "res://assets/props/crate.png",
+   "solid": [
+    1215,
+    560,
+    14,
+    6
+   ]
+  },
+  {
+   "id": "taru_53",
+   "kind": "taru",
+   "x": 1230,
+   "y": 572,
+   "tex": "res://assets/props/taru.png",
+   "solid": [
+    1222,
+    566,
+    16,
+    6
+   ]
+  },
+  {
+   "id": "pine_54",
+   "kind": "pine",
+   "x": 110,
+   "y": 200,
+   "tex": "res://assets/props/pine0.png",
+   "solid": [
+    105,
+    194,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "pine_55",
+   "kind": "pine",
+   "x": 270,
+   "y": 170,
+   "tex": "res://assets/props/pine1.png",
+   "solid": [
+    265,
+    164,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "toro_deco_56",
+   "kind": "toro_deco",
+   "x": 150,
+   "y": 345,
+   "tex": "res://assets/props/toro_on.png",
+   "solid": [
+    142,
+    339,
+    16,
+    6
+   ]
+  },
+  {
+   "id": "toro_deco_57",
+   "kind": "toro_deco",
+   "x": 214,
+   "y": 345,
+   "tex": "res://assets/props/toro_on.png",
+   "solid": [
+    206,
+    339,
+    16,
+    6
+   ]
+  },
+  {
+   "id": "well_58",
+   "kind": "well",
+   "x": 110,
+   "y": 300,
+   "tex": "res://assets/props/well.png",
+   "solid": [
+    96,
+    290,
+    28,
+    10
+   ]
+  },
+  {
+   "id": "bush_59",
+   "kind": "bush",
+   "x": 250,
+   "y": 222,
+   "tex": "res://assets/props/bush2_f0a0b8.png",
+   "solid": [
+    241,
+    216,
+    18,
+    6
+   ]
+  },
+  {
+   "id": "bush_60",
+   "kind": "bush",
+   "x": 266,
+   "y": 232,
+   "tex": "res://assets/props/bush0_None.png",
+   "solid": [
+    257,
+    226,
+    18,
+    6
+   ]
+  },
+  {
+   "id": "bush_61",
+   "kind": "bush",
+   "x": 236,
+   "y": 236,
+   "tex": "res://assets/props/bush1_None.png",
+   "solid": [
+    227,
+    230,
+    18,
+    6
+   ]
+  },
+  {
+   "id": "bamboo_fence_62",
+   "kind": "bamboo_fence",
+   "x": 96,
+   "y": 316,
+   "w": 48,
+   "tex": "res://assets/props/bamboo_fence48.png",
+   "solid": [
+    72,
+    310,
+    48,
+    6
+   ]
+  },
+  {
+   "id": "bamboo_fence_63",
+   "kind": "bamboo_fence",
+   "x": 224,
+   "y": 316,
+   "w": 48,
+   "tex": "res://assets/props/bamboo_fence48.png",
+   "solid": [
+    200,
+    310,
+    48,
+    6
+   ]
+  },
+  {
+   "id": "round_64",
+   "kind": "round",
+   "x": 640,
+   "y": 250,
+   "tex": "res://assets/props/round0.png",
+   "solid": [
+    635,
+    244,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "round_65",
+   "kind": "round",
+   "x": 700,
+   "y": 220,
+   "tex": "res://assets/props/round1.png",
+   "solid": [
+    695,
+    214,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "pine_66",
+   "kind": "pine",
+   "x": 900,
+   "y": 230,
+   "tex": "res://assets/props/pine0.png",
+   "solid": [
+    895,
+    224,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "pine_67",
+   "kind": "pine",
+   "x": 960,
+   "y": 260,
+   "tex": "res://assets/props/pine1.png",
+   "solid": [
+    955,
+    254,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "round_68",
+   "kind": "round",
+   "x": 620,
+   "y": 300,
+   "tex": "res://assets/props/round0.png",
+   "solid": [
+    615,
+    294,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "round_69",
+   "kind": "round",
+   "x": 980,
+   "y": 300,
+   "tex": "res://assets/props/round1.png",
+   "solid": [
+    975,
+    294,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "maple_70",
+   "kind": "maple",
+   "x": 560,
+   "y": 300,
+   "tex": "res://assets/props/maple0.png",
+   "solid": [
+    555,
+    294,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "maple_71",
+   "kind": "maple",
+   "x": 1040,
+   "y": 300,
+   "tex": "res://assets/props/maple1.png",
+   "solid": [
+    1035,
+    294,
+    10,
+    6
+   ]
+  },
+  {
+   "id": 1,
+   "kind": "target",
+   "x": 1400,
+   "y": 372,
+   "tex": "res://assets/props/target.png",
+   "tex_hit": "res://assets/props/target_hit.png",
+   "solid": [
+    1395,
+    367,
+    10,
+    5
+   ]
+  },
+  {
+   "id": 2,
+   "kind": "target",
+   "x": 1470,
+   "y": 352,
+   "tex": "res://assets/props/target.png",
+   "tex_hit": "res://assets/props/target_hit.png",
+   "solid": [
+    1465,
+    347,
+    10,
+    5
+   ]
+  },
+  {
+   "id": 3,
+   "kind": "target",
+   "x": 1530,
+   "y": 404,
+   "tex": "res://assets/props/target.png",
+   "tex_hit": "res://assets/props/target_hit.png",
+   "solid": [
+    1525,
+    399,
+    10,
+    5
+   ]
+  },
+  {
+   "id": "dummy_75",
+   "kind": "dummy",
+   "x": 1380,
+   "y": 440,
+   "tex": "res://assets/props/dummy.png",
+   "solid": [
+    1375,
+    435,
+    10,
+    5
+   ]
+  },
+  {
+   "id": "logs_76",
+   "kind": "logs",
+   "x": 1520,
+   "y": 456,
+   "tex": "res://assets/props/logs.png",
+   "solid": [
+    1502,
+    448,
+    36,
+    8
+   ]
+  },
+  {
+   "id": "bench_77",
+   "kind": "bench",
+   "x": 1440,
+   "y": 462,
+   "tex": "res://assets/props/bench.png",
+   "solid": [
+    1426,
+    456,
+    28,
+    6
+   ]
+  },
+  {
+   "id": "maple_78",
+   "kind": "maple",
+   "x": 1120,
+   "y": 300,
+   "tex": "res://assets/props/maple0.png",
+   "solid": [
+    1115,
+    294,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "round_79",
+   "kind": "round",
+   "x": 1080,
+   "y": 200,
+   "tex": "res://assets/props/round3.png",
+   "solid": [
+    1075,
+    194,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "bamboo_80",
+   "kind": "bamboo",
+   "x": 70,
+   "y": 820,
+   "tex": "res://assets/props/bamboo2.png",
+   "solid": [
+    56,
+    814,
+    28,
+    6
+   ]
+  },
+  {
+   "id": "bamboo_81",
+   "kind": "bamboo",
+   "x": 110,
+   "y": 860,
+   "tex": "res://assets/props/bamboo0.png",
+   "solid": [
+    96,
+    854,
+    28,
+    6
+   ]
+  },
+  {
+   "id": "bamboo_82",
+   "kind": "bamboo",
+   "x": 60,
+   "y": 920,
+   "tex": "res://assets/props/bamboo1.png",
+   "solid": [
+    46,
+    914,
+    28,
+    6
+   ]
+  },
+  {
+   "id": "bamboo_83",
+   "kind": "bamboo",
+   "x": 120,
+   "y": 980,
+   "tex": "res://assets/props/bamboo2.png",
+   "solid": [
+    106,
+    974,
+    28,
+    6
+   ]
+  },
+  {
+   "id": "bamboo_84",
+   "kind": "bamboo",
+   "x": 80,
+   "y": 1050,
+   "tex": "res://assets/props/bamboo0.png",
+   "solid": [
+    66,
+    1044,
+    28,
+    6
+   ]
+  },
+  {
+   "id": "bamboo_85",
+   "kind": "bamboo",
+   "x": 130,
+   "y": 1120,
+   "tex": "res://assets/props/bamboo1.png",
+   "solid": [
+    116,
+    1114,
+    28,
+    6
+   ]
+  },
+  {
+   "id": "maple_86",
+   "kind": "maple",
+   "x": 220,
+   "y": 840,
+   "tex": "res://assets/props/maple0.png",
+   "solid": [
+    215,
+    834,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "maple_87",
+   "kind": "maple",
+   "x": 520,
+   "y": 860,
+   "tex": "res://assets/props/maple1.png",
+   "solid": [
+    515,
+    854,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "maple_88",
+   "kind": "maple",
+   "x": 700,
+   "y": 870,
+   "tex": "res://assets/props/maple0.png",
+   "solid": [
+    695,
+    864,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "maple_89",
+   "kind": "maple",
+   "x": 900,
+   "y": 860,
+   "tex": "res://assets/props/maple1.png",
+   "solid": [
+    895,
+    854,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "maple_90",
+   "kind": "maple",
+   "x": 1100,
+   "y": 850,
+   "tex": "res://assets/props/maple0.png",
+   "solid": [
+    1095,
+    844,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "maple_91",
+   "kind": "maple",
+   "x": 1450,
+   "y": 860,
+   "tex": "res://assets/props/maple1.png",
+   "solid": [
+    1445,
+    854,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "maple_92",
+   "kind": "maple",
+   "x": 1530,
+   "y": 940,
+   "tex": "res://assets/props/maple0.png",
+   "solid": [
+    1525,
+    934,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "sakura_93",
+   "kind": "sakura",
+   "x": 260,
+   "y": 1150,
+   "tex": "res://assets/props/sakura0.png",
+   "solid": [
+    255,
+    1144,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "sakura_94",
+   "kind": "sakura",
+   "x": 420,
+   "y": 1160,
+   "tex": "res://assets/props/sakura1.png",
+   "solid": [
+    415,
+    1154,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "sakura_95",
+   "kind": "sakura",
+   "x": 1150,
+   "y": 1160,
+   "tex": "res://assets/props/sakura2.png",
+   "solid": [
+    1145,
+    1154,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "sakura_96",
+   "kind": "sakura",
+   "x": 1350,
+   "y": 1150,
+   "tex": "res://assets/props/sakura0.png",
+   "solid": [
+    1345,
+    1144,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "sakura_97",
+   "kind": "sakura",
+   "x": 1500,
+   "y": 1100,
+   "tex": "res://assets/props/sakura1.png",
+   "solid": [
+    1495,
+    1094,
+    10,
+    6
+   ]
+  },
+  {
+   "id": "bush_98",
+   "kind": "bush",
+   "x": 600,
+   "y": 1130,
+   "tex": "res://assets/props/bush2_b884d8.png",
+   "solid": [
+    591,
+    1124,
+    18,
+    6
+   ]
+  },
+  {
+   "id": "bush_99",
+   "kind": "bush",
+   "x": 680,
+   "y": 1180,
+   "tex": "res://assets/props/bush0_None.png",
+   "solid": [
+    671,
+    1174,
+    18,
+    6
+   ]
+  },
+  {
+   "id": "bush_100",
+   "kind": "bush",
+   "x": 940,
+   "y": 1180,
+   "tex": "res://assets/props/bush1_b884d8.png",
+   "solid": [
+    931,
+    1174,
+    18,
+    6
+   ]
+  },
+  {
+   "id": "bush_101",
+   "kind": "bush",
+   "x": 1020,
+   "y": 1120,
+   "tex": "res://assets/props/bush2_f0a0b8.png",
+   "solid": [
+    1011,
+    1114,
+    18,
+    6
+   ]
+  },
+  {
+   "id": "rock_102",
+   "kind": "rock",
+   "x": 640,
+   "y": 1160,
+   "tex": "res://assets/props/rock.png",
+   "solid": [
+    632,
+    1154,
+    16,
+    6
+   ]
+  },
+  {
+   "id": "rock_103",
+   "kind": "rock",
+   "x": 990,
+   "y": 1150,
+   "tex": "res://assets/props/rock.png",
+   "solid": [
+    982,
+    1144,
+    16,
+    6
+   ]
+  },
+  {
+   "id": "pot_pine_104",
+   "kind": "pot_pine",
+   "x": 1060,
+   "y": 1014,
+   "tex": "res://assets/props/pot_pine.png",
+   "solid": [
+    1054,
+    1009,
+    12,
+    5
+   ]
+  },
+  {
+   "id": "pot_flower_105",
+   "kind": "pot_flower",
+   "x": 940,
+   "y": 1010,
+   "tex": "res://assets/props/pot_fl_y.png",
+   "solid": [
+    934,
+    1005,
+    12,
+    5
+   ]
+  },
+  {
+   "id": "fence_107",
+   "kind": "fence",
+   "x": 1352,
+   "y": 312,
+   "w": 96,
+   "tex": "res://assets/props/fence96.png",
+   "solid": [
+    1352,
+    306,
+    96,
+    6
+   ],
+   "left_anchor": true
+  },
+  {
+   "id": "fence_108",
+   "kind": "fence",
+   "x": 1456,
+   "y": 312,
+   "w": 96,
+   "tex": "res://assets/props/fence96.png",
+   "solid": [
+    1456,
+    306,
+    96,
+    6
+   ],
+   "left_anchor": true
+  },
+  {
+   "id": "flowers_109",
+   "kind": "flowers",
+   "x": 560,
+   "y": 640,
+   "tex": "res://assets/props/flowers1.png",
+   "solid": null,
+   "flat": true
+  },
+  {
+   "id": "flowers_110",
+   "kind": "flowers",
+   "x": 1040,
+   "y": 650,
+   "tex": "res://assets/props/flowers2.png",
+   "solid": null,
+   "flat": true
+  },
+  {
+   "id": "flowers_111",
+   "kind": "flowers",
+   "x": 180,
+   "y": 450,
+   "tex": "res://assets/props/flowers0.png",
+   "solid": null,
+   "flat": true
+  },
+  {
+   "id": "flowers_112",
+   "kind": "flowers",
+   "x": 1180,
+   "y": 470,
+   "tex": "res://assets/props/flowers1.png",
+   "solid": null,
+   "flat": true
+  },
+  {
+   "id": "flowers_113",
+   "kind": "flowers",
+   "x": 640,
+   "y": 1210,
+   "tex": "res://assets/props/flowers2.png",
+   "solid": null,
+   "flat": true
+  },
+  {
+   "id": "flowers_114",
+   "kind": "flowers",
+   "x": 960,
+   "y": 1210,
+   "tex": "res://assets/props/flowers0.png",
+   "solid": null,
+   "flat": true
+  },
+  {
+   "id": "flowers_115",
+   "kind": "flowers",
+   "x": 380,
+   "y": 1100,
+   "tex": "res://assets/props/flowers1.png",
+   "solid": null,
+   "flat": true
+  },
+  {
+   "id": "round_dark_116",
+   "kind": "round_dark",
+   "x": -10,
+   "y": 72,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_117",
+   "kind": "round_dark",
+   "x": 10,
+   "y": 1276,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_118",
+   "kind": "round_dark",
+   "x": 34,
+   "y": 74,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_119",
+   "kind": "round_dark",
+   "x": 54,
+   "y": 1280,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_120",
+   "kind": "round_dark",
+   "x": 78,
+   "y": 76,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_121",
+   "kind": "round_dark",
+   "x": 98,
+   "y": 1284,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_122",
+   "kind": "round_dark",
+   "x": 122,
+   "y": 78,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_123",
+   "kind": "round_dark",
+   "x": 142,
+   "y": 1288,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_124",
+   "kind": "round_dark",
+   "x": 166,
+   "y": 80,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_125",
+   "kind": "round_dark",
+   "x": 186,
+   "y": 1276,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_126",
+   "kind": "round_dark",
+   "x": 210,
+   "y": 82,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_127",
+   "kind": "round_dark",
+   "x": 230,
+   "y": 1280,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_128",
+   "kind": "round_dark",
+   "x": 254,
+   "y": 84,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_129",
+   "kind": "round_dark",
+   "x": 274,
+   "y": 1284,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_130",
+   "kind": "round_dark",
+   "x": 298,
+   "y": 86,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_131",
+   "kind": "round_dark",
+   "x": 318,
+   "y": 1288,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_132",
+   "kind": "round_dark",
+   "x": 342,
+   "y": 70,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_133",
+   "kind": "round_dark",
+   "x": 362,
+   "y": 1276,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_134",
+   "kind": "round_dark",
+   "x": 386,
+   "y": 72,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_135",
+   "kind": "round_dark",
+   "x": 406,
+   "y": 1280,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_136",
+   "kind": "round_dark",
+   "x": 430,
+   "y": 74,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_137",
+   "kind": "round_dark",
+   "x": 450,
+   "y": 1284,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_138",
+   "kind": "round_dark",
+   "x": 474,
+   "y": 76,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_139",
+   "kind": "round_dark",
+   "x": 494,
+   "y": 1288,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_140",
+   "kind": "round_dark",
+   "x": 518,
+   "y": 78,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_141",
+   "kind": "round_dark",
+   "x": 538,
+   "y": 1276,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_142",
+   "kind": "round_dark",
+   "x": 562,
+   "y": 80,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_143",
+   "kind": "round_dark",
+   "x": 582,
+   "y": 1280,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_144",
+   "kind": "round_dark",
+   "x": 606,
+   "y": 82,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_145",
+   "kind": "round_dark",
+   "x": 626,
+   "y": 1284,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_146",
+   "kind": "round_dark",
+   "x": 650,
+   "y": 84,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_147",
+   "kind": "round_dark",
+   "x": 670,
+   "y": 1288,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_148",
+   "kind": "round_dark",
+   "x": 694,
+   "y": 86,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_149",
+   "kind": "round_dark",
+   "x": 714,
+   "y": 1276,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_150",
+   "kind": "round_dark",
+   "x": 738,
+   "y": 70,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_151",
+   "kind": "round_dark",
+   "x": 758,
+   "y": 1280,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_152",
+   "kind": "round_dark",
+   "x": 782,
+   "y": 72,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_153",
+   "kind": "round_dark",
+   "x": 802,
+   "y": 1284,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_154",
+   "kind": "round_dark",
+   "x": 826,
+   "y": 74,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_155",
+   "kind": "round_dark",
+   "x": 846,
+   "y": 1288,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_156",
+   "kind": "round_dark",
+   "x": 870,
+   "y": 76,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_157",
+   "kind": "round_dark",
+   "x": 890,
+   "y": 1276,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_158",
+   "kind": "round_dark",
+   "x": 914,
+   "y": 78,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_159",
+   "kind": "round_dark",
+   "x": 934,
+   "y": 1280,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_160",
+   "kind": "round_dark",
+   "x": 958,
+   "y": 80,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_161",
+   "kind": "round_dark",
+   "x": 978,
+   "y": 1284,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_162",
+   "kind": "round_dark",
+   "x": 1002,
+   "y": 82,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_163",
+   "kind": "round_dark",
+   "x": 1022,
+   "y": 1288,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_164",
+   "kind": "round_dark",
+   "x": 1046,
+   "y": 84,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_165",
+   "kind": "round_dark",
+   "x": 1066,
+   "y": 1276,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_166",
+   "kind": "round_dark",
+   "x": 1090,
+   "y": 86,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_167",
+   "kind": "round_dark",
+   "x": 1110,
+   "y": 1280,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_168",
+   "kind": "round_dark",
+   "x": 1134,
+   "y": 70,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_169",
+   "kind": "round_dark",
+   "x": 1154,
+   "y": 1284,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_170",
+   "kind": "round_dark",
+   "x": 1178,
+   "y": 72,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_171",
+   "kind": "round_dark",
+   "x": 1198,
+   "y": 1288,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_172",
+   "kind": "round_dark",
+   "x": 1222,
+   "y": 74,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_173",
+   "kind": "round_dark",
+   "x": 1242,
+   "y": 1276,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_174",
+   "kind": "round_dark",
+   "x": 1266,
+   "y": 76,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_175",
+   "kind": "round_dark",
+   "x": 1286,
+   "y": 1280,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_176",
+   "kind": "round_dark",
+   "x": 1310,
+   "y": 78,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_177",
+   "kind": "round_dark",
+   "x": 1330,
+   "y": 1284,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_178",
+   "kind": "round_dark",
+   "x": 1354,
+   "y": 80,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_179",
+   "kind": "round_dark",
+   "x": 1374,
+   "y": 1288,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_180",
+   "kind": "round_dark",
+   "x": 1398,
+   "y": 82,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_181",
+   "kind": "round_dark",
+   "x": 1418,
+   "y": 1276,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_182",
+   "kind": "round_dark",
+   "x": 1442,
+   "y": 84,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_183",
+   "kind": "round_dark",
+   "x": 1462,
+   "y": 1280,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_184",
+   "kind": "round_dark",
+   "x": 1486,
+   "y": 86,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_185",
+   "kind": "round_dark",
+   "x": 1506,
+   "y": 1284,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_186",
+   "kind": "round_dark",
+   "x": 1530,
+   "y": 70,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_187",
+   "kind": "round_dark",
+   "x": 1550,
+   "y": 1288,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_188",
+   "kind": "round_dark",
+   "x": 1574,
+   "y": 72,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_189",
+   "kind": "round_dark",
+   "x": 1594,
+   "y": 1276,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_190",
+   "kind": "round_dark",
+   "x": 1618,
+   "y": 74,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_191",
+   "kind": "round_dark",
+   "x": 1638,
+   "y": 1280,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_192",
+   "kind": "round_dark",
+   "x": 10,
+   "y": 100,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_193",
+   "kind": "round_dark",
+   "x": 1580,
+   "y": 100,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_194",
+   "kind": "round_dark",
+   "x": 16,
+   "y": 146,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_195",
+   "kind": "round_dark",
+   "x": 1578,
+   "y": 146,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_196",
+   "kind": "round_dark",
+   "x": 10,
+   "y": 192,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_197",
+   "kind": "round_dark",
+   "x": 1588,
+   "y": 192,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_198",
+   "kind": "round_dark",
+   "x": 16,
+   "y": 238,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_199",
+   "kind": "round_dark",
+   "x": 1586,
+   "y": 238,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_200",
+   "kind": "round_dark",
+   "x": 10,
+   "y": 284,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_201",
+   "kind": "round_dark",
+   "x": 1584,
+   "y": 284,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_202",
+   "kind": "round_dark",
+   "x": 16,
+   "y": 330,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_203",
+   "kind": "round_dark",
+   "x": 1582,
+   "y": 330,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_204",
+   "kind": "round_dark",
+   "x": 10,
+   "y": 376,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_205",
+   "kind": "round_dark",
+   "x": 1580,
+   "y": 376,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_206",
+   "kind": "round_dark",
+   "x": 16,
+   "y": 422,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_207",
+   "kind": "round_dark",
+   "x": 1578,
+   "y": 422,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_208",
+   "kind": "round_dark",
+   "x": 10,
+   "y": 468,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_209",
+   "kind": "round_dark",
+   "x": 1588,
+   "y": 468,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_210",
+   "kind": "round_dark",
+   "x": 16,
+   "y": 514,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_211",
+   "kind": "round_dark",
+   "x": 1586,
+   "y": 514,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_212",
+   "kind": "round_dark",
+   "x": 10,
+   "y": 560,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_213",
+   "kind": "round_dark",
+   "x": 1584,
+   "y": 560,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_214",
+   "kind": "round_dark",
+   "x": 16,
+   "y": 606,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_215",
+   "kind": "round_dark",
+   "x": 1582,
+   "y": 606,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_216",
+   "kind": "round_dark",
+   "x": 10,
+   "y": 652,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_217",
+   "kind": "round_dark",
+   "x": 1580,
+   "y": 652,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_218",
+   "kind": "round_dark",
+   "x": 16,
+   "y": 698,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_219",
+   "kind": "round_dark",
+   "x": 1578,
+   "y": 698,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_220",
+   "kind": "round_dark",
+   "x": 10,
+   "y": 744,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_221",
+   "kind": "round_dark",
+   "x": 1588,
+   "y": 744,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_222",
+   "kind": "round_dark",
+   "x": 16,
+   "y": 790,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_223",
+   "kind": "round_dark",
+   "x": 1586,
+   "y": 790,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_224",
+   "kind": "round_dark",
+   "x": 10,
+   "y": 836,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_225",
+   "kind": "round_dark",
+   "x": 1584,
+   "y": 836,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_226",
+   "kind": "round_dark",
+   "x": 16,
+   "y": 882,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_227",
+   "kind": "round_dark",
+   "x": 1582,
+   "y": 882,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_228",
+   "kind": "round_dark",
+   "x": 10,
+   "y": 928,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_229",
+   "kind": "round_dark",
+   "x": 1580,
+   "y": 928,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_230",
+   "kind": "round_dark",
+   "x": 16,
+   "y": 974,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_231",
+   "kind": "round_dark",
+   "x": 1578,
+   "y": 974,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_232",
+   "kind": "round_dark",
+   "x": 10,
+   "y": 1020,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_233",
+   "kind": "round_dark",
+   "x": 1588,
+   "y": 1020,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_234",
+   "kind": "round_dark",
+   "x": 16,
+   "y": 1066,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_235",
+   "kind": "round_dark",
+   "x": 1586,
+   "y": 1066,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_236",
+   "kind": "round_dark",
+   "x": 10,
+   "y": 1112,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_237",
+   "kind": "round_dark",
+   "x": 1584,
+   "y": 1112,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_238",
+   "kind": "round_dark",
+   "x": 16,
+   "y": 1158,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_239",
+   "kind": "round_dark",
+   "x": 1582,
+   "y": 1158,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_240",
+   "kind": "round_dark",
+   "x": 10,
+   "y": 1204,
+   "tex": "res://assets/props/round_dark0.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_241",
+   "kind": "round_dark",
+   "x": 1580,
+   "y": 1204,
+   "tex": "res://assets/props/round_dark1.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_242",
+   "kind": "round_dark",
+   "x": 16,
+   "y": 1250,
+   "tex": "res://assets/props/round_dark2.png",
+   "solid": null
+  },
+  {
+   "id": "round_dark_243",
+   "kind": "round_dark",
+   "x": 1578,
+   "y": 1250,
+   "tex": "res://assets/props/round_dark3.png",
+   "solid": null
+  },
+  {
+   "id": "rail_main_758",
+   "kind": "rail",
+   "x": 762,
+   "y": 768,
+   "tex": "res://assets/props/bridge_rail.png",
+   "solid": [
+    758,
+    692,
+    8,
+    76
+   ]
+  },
+  {
+   "id": "rail_main_834",
+   "kind": "rail",
+   "x": 838,
+   "y": 768,
+   "tex": "res://assets/props/bridge_rail.png",
+   "solid": [
+    834,
+    692,
+    8,
+    76
+   ]
+  },
+  {
+   "id": "rail_west_294",
+   "kind": "rail",
+   "x": 298,
+   "y": 768,
+   "tex": "res://assets/props/bridge_rail.png",
+   "solid": [
+    294,
+    692,
+    8,
+    76
+   ]
+  },
+  {
+   "id": "rail_west_334",
+   "kind": "rail",
+   "x": 338,
+   "y": 768,
+   "tex": "res://assets/props/bridge_rail.png",
+   "solid": [
+    334,
+    692,
+    8,
+    76
+   ]
+  },
+  {
+   "id": "rail_east_1238",
+   "kind": "rail",
+   "x": 1242,
+   "y": 768,
+   "tex": "res://assets/props/bridge_rail.png",
+   "solid": [
+    1238,
+    692,
+    8,
+    76
+   ]
+  },
+  {
+   "id": "rail_east_1278",
+   "kind": "rail",
+   "x": 1282,
+   "y": 768,
+   "tex": "res://assets/props/bridge_rail.png",
+   "solid": [
+    1278,
+    692,
+    8,
+    76
+   ]
+  }
+ ],
+ "npcs": [
+  {
+   "id": "elder",
+   "sprite": "res://assets/chars/elder.png",
+   "x": 846,
+   "y": 330,
+   "facing": "down",
+   "wander": 0
+  },
+  {
+   "id": "chef",
+   "sprite": "res://assets/chars/chef.png",
+   "x": 336,
+   "y": 584,
+   "facing": "down",
+   "wander": 0
+  },
+  {
+   "id": "yui",
+   "sprite": "res://assets/chars/yui.png",
+   "x": 252,
+   "y": 592,
+   "facing": "down",
+   "wander": 24
+  },
+  {
+   "id": "mikan",
+   "sprite": "res://assets/chars/mikan.png",
+   "x": 470,
+   "y": 582,
+   "facing": "down",
+   "wander": 0
+  },
+  {
+   "id": "sensei",
+   "sprite": "res://assets/chars/sensei.png",
+   "x": 1440,
+   "y": 420,
+   "facing": "left",
+   "wander": 0
+  },
+  {
+   "id": "fuji",
+   "sprite": "res://assets/chars/fuji.png",
+   "x": 1166,
+   "y": 584,
+   "facing": "down",
+   "wander": 0
+  },
+  {
+   "id": "kenta",
+   "sprite": "res://assets/chars/kenta.png",
+   "x": 700,
+   "y": 500,
+   "facing": "down",
+   "wander": 40
+  },
+  {
+   "id": "aiko",
+   "sprite": "res://assets/chars/aiko.png",
+   "x": 900,
+   "y": 664,
+   "facing": "down",
+   "wander": 30
+  },
+  {
+   "id": "guard1",
+   "sprite": "res://assets/chars/guard.png",
+   "x": 748,
+   "y": 1204,
+   "facing": "down",
+   "wander": 0
+  },
+  {
+   "id": "guard2",
+   "sprite": "res://assets/chars/guard.png",
+   "x": 852,
+   "y": 1204,
+   "facing": "down",
+   "wander": 0
+  },
+  {
+   "id": "villager_m",
+   "sprite": "res://assets/chars/villager_m.png",
+   "x": 438,
+   "y": 716,
+   "facing": "up",
+   "wander": 20
+  },
+  {
+   "id": "villager_f",
+   "sprite": "res://assets/chars/villager_f.png",
+   "x": 520,
+   "y": 1030,
+   "facing": "down",
+   "wander": 40
+  },
+  {
+   "id": "monk",
+   "sprite": "res://assets/chars/monk.png",
+   "x": 214,
+   "y": 290,
+   "facing": "down",
+   "wander": 0
+  },
+  {
+   "id": "hikari",
+   "sprite": "res://assets/chars/hikari.png",
+   "x": 1192,
+   "y": 352,
+   "facing": "down",
+   "wander": 20
+  }
+ ],
+ "walls": [
+  [
+   0,
+   0,
+   1600,
+   92
+  ],
+  [
+   0,
+   1248,
+   1600,
+   40
+  ],
+  [
+   0,
+   0,
+   40,
+   1280
+  ],
+  [
+   1560,
+   0,
+   40,
+   1280
+  ],
+  [
+   0,
+   702,
+   296,
+   58
+  ],
+  [
+   340,
+   702,
+   420,
+   58
+  ],
+  [
+   840,
+   702,
+   400,
+   58
+  ],
+  [
+   1284,
+   702,
+   316,
+   58
+  ],
+  [
+   154,
+   366,
+   8,
+   6
+  ],
+  [
+   202,
+   366,
+   8,
+   6
+  ],
+  [
+   746,
+   1232,
+   14,
+   8
+  ],
+  [
+   842,
+   1232,
+   14,
+   8
+  ],
+  [
+   760,
+   1238,
+   80,
+   2
+  ]
+ ],
+ "scrolls": [
+  [
+   100,
+   920
+  ],
+  [
+   1536,
+   250
+  ],
+  [
+   330,
+   668
+  ],
+  [
+   1010,
+   1180
+  ],
+  [
+   88,
+   330
+  ]
+ ],
+ "kitten": [
+  262,
+  214
+ ],
+ "player": [
+  800,
+  620
+ ],
+ "bridges": [
+  [
+   760,
+   840,
+   "main"
+  ],
+  [
+   296,
+   340,
+   "west"
+  ],
+  [
+   1240,
+   1284,
+   "east"
+  ]
+ ],
+ "canal": [
+  700,
+  760
+ ],
+ "plaza": [
+  600,
+  300,
+  400,
+  260
+ ],
+ "training": [
+  1352,
+  316,
+  200,
+  140
+ ],
+ "ground": [
+  {
+   "tex": "res://assets/ground/g_0_0.png",
+   "x": 0,
+   "y": 0
+  },
+  {
+   "tex": "res://assets/ground/g_1_0.png",
+   "x": 256,
+   "y": 0
+  },
+  {
+   "tex": "res://assets/ground/g_2_0.png",
+   "x": 512,
+   "y": 0
+  },
+  {
+   "tex": "res://assets/ground/g_3_0.png",
+   "x": 768,
+   "y": 0
+  },
+  {
+   "tex": "res://assets/ground/g_4_0.png",
+   "x": 1024,
+   "y": 0
+  },
+  {
+   "tex": "res://assets/ground/g_5_0.png",
+   "x": 1280,
+   "y": 0
+  },
+  {
+   "tex": "res://assets/ground/g_6_0.png",
+   "x": 1536,
+   "y": 0
+  },
+  {
+   "tex": "res://assets/ground/g_0_1.png",
+   "x": 0,
+   "y": 256
+  },
+  {
+   "tex": "res://assets/ground/g_1_1.png",
+   "x": 256,
+   "y": 256
+  },
+  {
+   "tex": "res://assets/ground/g_2_1.png",
+   "x": 512,
+   "y": 256
+  },
+  {
+   "tex": "res://assets/ground/g_3_1.png",
+   "x": 768,
+   "y": 256
+  },
+  {
+   "tex": "res://assets/ground/g_4_1.png",
+   "x": 1024,
+   "y": 256
+  },
+  {
+   "tex": "res://assets/ground/g_5_1.png",
+   "x": 1280,
+   "y": 256
+  },
+  {
+   "tex": "res://assets/ground/g_6_1.png",
+   "x": 1536,
+   "y": 256
+  },
+  {
+   "tex": "res://assets/ground/g_0_2.png",
+   "x": 0,
+   "y": 512
+  },
+  {
+   "tex": "res://assets/ground/g_1_2.png",
+   "x": 256,
+   "y": 512
+  },
+  {
+   "tex": "res://assets/ground/g_2_2.png",
+   "x": 512,
+   "y": 512
+  },
+  {
+   "tex": "res://assets/ground/g_3_2.png",
+   "x": 768,
+   "y": 512
+  },
+  {
+   "tex": "res://assets/ground/g_4_2.png",
+   "x": 1024,
+   "y": 512
+  },
+  {
+   "tex": "res://assets/ground/g_5_2.png",
+   "x": 1280,
+   "y": 512
+  },
+  {
+   "tex": "res://assets/ground/g_6_2.png",
+   "x": 1536,
+   "y": 512
+  },
+  {
+   "tex": "res://assets/ground/g_0_3.png",
+   "x": 0,
+   "y": 768
+  },
+  {
+   "tex": "res://assets/ground/g_1_3.png",
+   "x": 256,
+   "y": 768
+  },
+  {
+   "tex": "res://assets/ground/g_2_3.png",
+   "x": 512,
+   "y": 768
+  },
+  {
+   "tex": "res://assets/ground/g_3_3.png",
+   "x": 768,
+   "y": 768
+  },
+  {
+   "tex": "res://assets/ground/g_4_3.png",
+   "x": 1024,
+   "y": 768
+  },
+  {
+   "tex": "res://assets/ground/g_5_3.png",
+   "x": 1280,
+   "y": 768
+  },
+  {
+   "tex": "res://assets/ground/g_6_3.png",
+   "x": 1536,
+   "y": 768
+  },
+  {
+   "tex": "res://assets/ground/g_0_4.png",
+   "x": 0,
+   "y": 1024
+  },
+  {
+   "tex": "res://assets/ground/g_1_4.png",
+   "x": 256,
+   "y": 1024
+  },
+  {
+   "tex": "res://assets/ground/g_2_4.png",
+   "x": 512,
+   "y": 1024
+  },
+  {
+   "tex": "res://assets/ground/g_3_4.png",
+   "x": 768,
+   "y": 1024
+  },
+  {
+   "tex": "res://assets/ground/g_4_4.png",
+   "x": 1024,
+   "y": 1024
+  },
+  {
+   "tex": "res://assets/ground/g_5_4.png",
+   "x": 1280,
+   "y": 1024
+  },
+  {
+   "tex": "res://assets/ground/g_6_4.png",
+   "x": 1536,
+   "y": 1024
+  }
+ ]
+}
