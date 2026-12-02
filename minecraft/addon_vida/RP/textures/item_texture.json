@@ -1,0 +1,21 @@
+{
+  "resource_pack_name": "vida_na_cidade",
+  "texture_name": "atlas.items",
+  "texture_data": {
+    "vida_celular": {
+      "textures": "textures/items/vida_celular"
+    },
+    "vida_presente": {
+      "textures": "textures/items/vida_presente"
+    },
+    "vida_flores": {
+      "textures": "textures/items/vida_flores"
+    },
+    "vida_anel": {
+      "textures": "textures/items/vida_anel"
+    },
+    "vida_diploma": {
+      "textures": "textures/items/vida_diploma"
+    }
+  }
+}

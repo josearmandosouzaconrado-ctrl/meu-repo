@@ -1,0 +1,98 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "vida:pessoa",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "v0": "textures/vida/pessoa0",
+        "v1": "textures/vida/pessoa1",
+        "v2": "textures/vida/pessoa2",
+        "v3": "textures/vida/pessoa3",
+        "v4": "textures/vida/pessoa4",
+        "v5": "textures/vida/pessoa5",
+        "v6": "textures/vida/pessoa6",
+        "v7": "textures/vida/pessoa7",
+        "v8": "textures/vida/pessoa8",
+        "v9": "textures/vida/pessoa9",
+        "v10": "textures/vida/pessoa10",
+        "v11": "textures/vida/pessoa11",
+        "v12": "textures/vida/pessoa12",
+        "v13": "textures/vida/pessoa13",
+        "v14": "textures/vida/pessoa14",
+        "v15": "textures/vida/pessoa15",
+        "v16": "textures/vida/pessoa16",
+        "v17": "textures/vida/pessoa17",
+        "v18": "textures/vida/pessoa18",
+        "v19": "textures/vida/pessoa19",
+        "v20": "textures/vida/pessoa20",
+        "v21": "textures/vida/pessoa21",
+        "v22": "textures/vida/pessoa22",
+        "v23": "textures/vida/pessoa23"
+      },
+      "geometry": {
+        "v0": "geometry.vida.pessoa0",
+        "v1": "geometry.vida.pessoa1",
+        "v2": "geometry.vida.pessoa2",
+        "v3": "geometry.vida.pessoa3",
+        "v4": "geometry.vida.pessoa4",
+        "v5": "geometry.vida.pessoa5",
+        "v6": "geometry.vida.pessoa6",
+        "v7": "geometry.vida.pessoa7",
+        "v8": "geometry.vida.pessoa8",
+        "v9": "geometry.vida.pessoa9",
+        "v10": "geometry.vida.pessoa10",
+        "v11": "geometry.vida.pessoa11",
+        "v12": "geometry.vida.pessoa12",
+        "v13": "geometry.vida.pessoa13",
+        "v14": "geometry.vida.pessoa14",
+        "v15": "geometry.vida.pessoa15",
+        "v16": "geometry.vida.pessoa16",
+        "v17": "geometry.vida.pessoa17",
+        "v18": "geometry.vida.pessoa18",
+        "v19": "geometry.vida.pessoa19",
+        "v20": "geometry.vida.pessoa20",
+        "v21": "geometry.vida.pessoa21",
+        "v22": "geometry.vida.pessoa22",
+        "v23": "geometry.vida.pessoa23"
+      },
+      "render_controllers": [
+        "controller.render.vida_pessoa"
+      ],
+      "spawn_egg": {
+        "base_color": "#e0b080",
+        "overlay_color": "#3060c0"
+      },
+      "animations": {
+        "olhar": "animation.humanoid.look_at_target.default",
+        "andar": "animation.humanoid.move",
+        "montado_pernas": "animation.humanoid.riding.legs",
+        "montado_bracos": "animation.humanoid.riding.arms",
+        "dancar": "animation.vida.dancar",
+        "sentar": "animation.vida.sentar"
+      },
+      "scripts": {
+        "animate": [
+          "olhar",
+          {
+            "andar": "!q.is_riding && !q.property('vida:dancando') && !q.property('vida:sentado')"
+          },
+          {
+            "montado_pernas": "q.is_riding"
+          },
+          {
+            "dancar": "q.property('vida:dancando')"
+          },
+          {
+            "sentar": "q.property('vida:sentado')"
+          }
+        ],
+        "pre_animation": [
+          "variable.tcos0 = (Math.cos(query.modified_distance_moved * 38.17) * query.modified_move_speed / 1.0) * 57.3;"
+        ]
+      }
+    }
+  }
+}

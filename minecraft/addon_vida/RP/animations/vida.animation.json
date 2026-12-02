@@ -1,0 +1,97 @@
+{
+  "format_version": "1.10.0",
+  "animations": {
+    "animation.vida.dancar": {
+      "loop": true,
+      "bones": {
+        "body": {
+          "rotation": [
+            0,
+            "math.sin(q.anim_time * 360) * 15",
+            "math.sin(q.anim_time * 180) * 8"
+          ],
+          "position": [
+            0,
+            "math.abs(math.sin(q.anim_time * 360)) * 1.5",
+            0
+          ]
+        },
+        "rightArm": {
+          "rotation": [
+            "-150 + math.sin(q.anim_time * 720) * 25",
+            0,
+            15
+          ]
+        },
+        "leftArm": {
+          "rotation": [
+            "-150 + math.cos(q.anim_time * 720) * 25",
+            0,
+            -15
+          ]
+        },
+        "rightLeg": {
+          "rotation": [
+            "math.sin(q.anim_time * 360) * 25",
+            0,
+            0
+          ]
+        },
+        "leftLeg": {
+          "rotation": [
+            "-math.sin(q.anim_time * 360) * 25",
+            0,
+            0
+          ]
+        },
+        "head": {
+          "rotation": [
+            "math.sin(q.anim_time * 720) * 10",
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "animation.vida.sentar": {
+      "loop": true,
+      "bones": {
+        "body": {
+          "position": [
+            0,
+            -6,
+            0
+          ]
+        },
+        "rightLeg": {
+          "rotation": [
+            -80,
+            8,
+            0
+          ]
+        },
+        "leftLeg": {
+          "rotation": [
+            -80,
+            -8,
+            0
+          ]
+        },
+        "rightArm": {
+          "rotation": [
+            -30,
+            0,
+            0
+          ]
+        },
+        "leftArm": {
+          "rotation": [
+            -30,
+            0,
+            0
+          ]
+        }
+      }
+    }
+  }
+}

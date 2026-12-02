@@ -1,0 +1,23 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:item": {
+    "description": {
+      "identifier": "vida:celular",
+      "menu_category": {
+        "category": "items"
+      }
+    },
+    "components": {
+      "minecraft:icon": "vida_celular",
+      "minecraft:display_name": {
+        "value": "Celular"
+      },
+      "minecraft:max_stack_size": 1,
+      "minecraft:glint": false,
+      "minecraft:use_modifiers": {
+        "use_duration": 0.5,
+        "movement_modifier": 1.0
+      }
+    }
+  }
+}
