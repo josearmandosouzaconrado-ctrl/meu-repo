@@ -44,6 +44,7 @@ export function farRect(c) {
 }
 // Rodoviária (quarteirão i = 1, j = -4)
 export const BUS_BLOCK = { i: 1, j: -4 };
+export const POLICE_BLOCK = { i: -1, j: 3 };   // delegacia (construída em police.js)
 export function bridgeY(x) {
   if (x < BRIDGE.upEnd) return Math.max(0, (x - BRIDGE.x0) / (BRIDGE.upEnd - BRIDGE.x0)) * BRIDGE.top;
   if (x > BRIDGE.downStart) return BRIDGE.top + (ISLAND.y - BRIDGE.top) * Math.min(1, (x - BRIDGE.downStart) / (BRIDGE.x1 - BRIDGE.downStart));
@@ -499,7 +500,7 @@ export function buildCity(scene, opts = {}) {
     const x0 = roadLine(i) + R / 2, x1 = roadLine(i + 1) - R / 2, z0 = roadLine(j) + R / 2, z1 = roadLine(j + 1) - R / 2;
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, B = x1 - x0, inner = B - SW * 2, ih = inner / 2;
     const core = i >= 0 && i < N && j >= 0 && j < N;
-    const type = (i === BUS_BLOCK.i && j === BUS_BLOCK.j) ? 'bus' : (i === SITE_A.i && j === SITE_A.j) ? 'site' : !core ? (i === 4 ? 'beach' : 'sub') : (i === 2 && j === 2) ? 'park' : (i === 0 && j === 4) ? 'parking' : (i === 4) ? 'beach'
+    const type = (i === BUS_BLOCK.i && j === BUS_BLOCK.j) ? 'bus' : (i === POLICE_BLOCK.i && j === POLICE_BLOCK.j) ? 'police' : (i === SITE_A.i && j === SITE_A.j) ? 'site' : !core ? (i === 4 ? 'beach' : 'sub') : (i === 2 && j === 2) ? 'park' : (i === 0 && j === 4) ? 'parking' : (i === 4) ? 'beach'
       : (Math.max(Math.abs(i - 2), Math.abs(j - 2)) <= 1) ? 'downtown' : 'res';
     mapData.blocks.push({ x0, x1, z0, z1, type });
     batch.add(M.sidewalk, boxGeo(B, CURB, B, ['py'], { su: 6, sv: 6 }), cx, CURB / 2, cz);
@@ -531,6 +532,8 @@ export function buildCity(scene, opts = {}) {
 
     if (type === 'bus') {
       busTerminal(x0, x1, z0, z1);
+    } else if (type === 'police') {
+      mapData.police = { x0, x1, z0, z1 };
     } else if (type === 'sub') {
       suburb(cx, cz, ih, i >= 2 || (j >= 7 && i >= 0) ? 'rica' : i <= -3 || j <= -3 ? 'popular' : 'media');
     } else if (type === 'site') {

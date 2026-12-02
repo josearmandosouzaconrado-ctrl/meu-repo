@@ -115,9 +115,9 @@ function openCredits() {
     <p>Three.js r170 — licença MIT (three.js authors).</p>
     <p>Fontes Anton e Inter — Google Fonts, licença SIL Open Font License.</p>
     <h3>Ferramentas usadas na conversão</h3>
-    <p>glTF-Transform e meshoptimizer (MIT), OpenUSD <code>usd-core</code> (Pixar, Apache 2.0 modificada), Pillow, Playwright (testes), Gradle + Android SDK no GitHub Actions (APK).</p>
+    <p><b>Blender</b> (módulo <code>bpy</code> 5.0, Blender Foundation, GPL) — árvores e arbusto modelados por script (<code>tools/blender_trees.py</code>). glTF-Transform e meshoptimizer (MIT), OpenUSD <code>usd-core</code> (Pixar, Apache 2.0 modificada), Pillow, Playwright (testes), Gradle + Android SDK no GitHub Actions (APK).</p>
     <h3>Marcas</h3>
-    <p>VOLTA, ONDA, JAGUARA, URBANO 22, LAGO, TOPO, COROA BURGER e GALERIA PORTO são marcas fictícias criadas para o jogo.</p>
+    <p>VOLTA, ONDA, JAGUARA, URBANO 22, LAGO, TOPO, COROA BURGER e GALERIA PORTO são marcas fictícias criadas para o jogo. A Polícia de Porto Palmeira (PPM) e o quiosque ÁGUA DE COCO também são fictícios.</p>
     <h3>Desenvolvimento</h3>
     <p>Programação e conteúdo procedural: Claude (Anthropic), a pedido do criador do projeto.</p></div>`);
 }

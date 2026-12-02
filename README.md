@@ -43,6 +43,14 @@ Abra http://localhost:8080 e clique para jogar. Three.js está incluído em `ven
   Miami Beach: volumes brancos, laje com beiral profundo e balanço, vidro do piso ao teto, garagem para 3 carros, deck e piscina).
   Janelas com vidro de verdade e mobília dentro; **100 casas abertas** (25 de cada tipo perto do centro) com porta livre,
   paredes sólidas e luz interna; as outras não dão para entrar
+- **Polícia**: delegacia (1º Distrito, a oeste do centro) com recepção e 3 celas com portão de grade; policiais a pé fardados
+  (boné e distintivo) que sentem **fome e sede** e vão comer na Coroa Burger ou tomar água de coco no quiosque do calçadão;
+  viaturas brancas com giroflex no trânsito; **bandidos** que assaltam pedestres e fogem; o policial persegue, algema, chama a
+  viatura (que fura o sinal com a sirene), põe o preso no banco de trás, leva à delegacia e tranca na cela; **revistas** em
+  pedestres (se achar arma, drogas ou objeto roubado, prende). Ícones no minimapa (policiais, viaturas, ladrão, delegacia "D")
+- **Rostos** nos personagens (olhos, íris, sobrancelhas, nariz e boca pintados no shader), **dedos** que dobram (mão relaxada,
+  fecha ao segurar) e objetos presos na palma (prancheta virada para os olhos, lanche, copo, carteira)
+- **Árvores feitas no Blender** (`tools/blender_trees.py` com `bpy`): 3 espécies + arbusto, galhos com casca e copas de folhas
 - **Rodoviária** com 2 ônibus intermunicipais (do pacote de veículos) com rotina: embarque → rodovia → cidade afastada → volta
 - **Rodovia estilo interestadual** (3 faixas por sentido, mureta, guard-rail, pórticos com placas) até **Serra Azul** (norte, 2,6 km)
   e **Vale Dourado** (sul, 2,6 km)

@@ -12,6 +12,7 @@ import { loadAssets, loadTrees } from './assets.js';
 import { Works } from './works.js';
 import { Shops } from './shops.js';
 import { Buses } from './buses.js';
+import { Police } from './police.js';
 import { settings, onSettings, setHeroFactory, menuPanelOpen } from './menu.js';
 import { createHuman, SKIN_TONES, SHIRTS, PANTS, HAIR } from './human.js';
 import { Input } from './input.js';
@@ -151,7 +152,7 @@ for (let i = 0; i < (LOW ? 2 : 6); i++) {
 let plTimer = 0;
 let insideZone = null;
 function updatePointLights(dt, focus) {
-  insideZone = driven ? null : (shops.zoneAt(player) || houses.zoneAt(player));
+  insideZone = driven ? null : (shops.zoneAt(player) || houses.zoneAt(player) || (police && police.zoneAt(player)));
   if (insideZone) { pointLights.forEach((pl, i) => { const p = insideZone.lights[i % insideZone.lights.length]; pl.position.copy(p); pl.intensity = i < insideZone.lights.length ? (insideZone.li || 4) : 0; pl.distance = 10; }); return; }
   pointLights.forEach((pl) => { pl.distance = 22; });
   plTimer -= dt; if (plTimer > 0) return; plTimer = 0.3;
@@ -308,9 +309,13 @@ const npcs = [];
     npcs.push({ m, pts, lens, per, s: r() * per, speed: 1.1 + r() * 0.5, x: 0, z: 0, h: 0, cur: 0 });
   }
 }
+// Polícia, bandidos, viaturas e delegacia
+const police = new Police(scene, world, vehicles, ASSETS, npcs, { low: LOW, toast: (m) => shops.toast(m) });
+
 function updateNPCs(dt) {
   const near = driven ? { x: driven.x, z: driven.z } : player;
   for (const n of npcs) {
+    if (n.busy) continue;   // controlado pela polícia/bandido (assalto, revista, prisão)
     const per = n.per;
     let seg = 0, rem = n.s % per;
     while (seg < 3 && rem > n.lens[seg]) { rem -= n.lens[seg]; seg++; }
@@ -433,6 +438,12 @@ function drawMinimap() {
   for (const c of vehicles.cars) {
     if (c === driven || !c.traffic) continue;
     mg.beginPath(); mg.arc((c.x - px) * s, (c.z - pz) * s, 4, 0, Math.PI * 2); mg.fill();
+  }
+  for (const m of police.mapMarkers()) {
+    mg.fillStyle = m.col; mg.strokeStyle = '#ffffff'; mg.lineWidth = 2;
+    const X = (m.x - px) * s, Y = (m.z - pz) * s;
+    if (m.station) { mg.fillRect(X - 7, Y - 7, 14, 14); mg.strokeRect(X - 7, Y - 7, 14, 14); mg.fillStyle = '#fff'; mg.font = 'bold 11px Inter, sans-serif'; mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.fillText('D', X, Y + 1); }
+    else { mg.beginPath(); mg.arc(X, Y, m.car ? 4.5 : 3.2, 0, Math.PI * 2); mg.fill(); mg.stroke(); }
   }
   for (const m of works.mapMarkers().concat(buses.mapMarkers())) {
     mg.fillStyle = m.bus ? '#35b7ff' : m.exc ? '#ffd21a' : '#ff8a1a'; mg.strokeStyle = '#1a1a1a'; mg.lineWidth = 2;
@@ -587,7 +598,7 @@ function frame() {
       input.consume('Space');
     } else if (!shops.uiOpen) updatePlayer(dt);
   }
-  vehicles.update(dt, driven ? { x: driven.x, z: driven.z } : player, driven, camera.position);
+  vehicles.update(dt * (window.__ts || 1), driven ? { x: driven.x, z: driven.z } : player, driven, camera.position);
   updatePointLights(dt, camTarget);
   sky.position.copy(camera.position); nightDome.position.copy(camera.position); stars.position.copy(camera.position);
   distanceCull(dt);
@@ -595,6 +606,7 @@ function frame() {
   buses.update(dt, { driven, player: driven ? null : player, cam: camera.position });
   shops.update(dt);
   updateNPCs(dt);
+  police.update(dt * (window.__ts || 1), { player: driven ? null : player, driven, cam: camera.position });
   world.update(dt, t);
   applyTime(dt);
   if (insideZone) pointLights.forEach((pl, i) => { pl.intensity = i < insideZone.lights.length ? (insideZone.li || 4) : 0; });
@@ -663,5 +675,5 @@ onSettings((st) => {
   if (want !== quality) { quality = want; dynScale = 1; setupComposer(); }
 });
 if (window.__menu.wantPlay || params.has('play')) begin();
-window.__game = { hero, houses, renderer, buses, input, works, shops, npcs, player, cam, vehicles, world, setPreset, get driven() { return driven; }, tryCar };
+window.__game = { police, hero, houses, renderer, buses, input, works, shops, npcs, player, cam, vehicles, world, setPreset, get driven() { return driven; }, tryCar };
 frame();

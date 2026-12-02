@@ -103,7 +103,18 @@ export function makePath(segments, stops = []) {
   return { pts, cum, stops: st, len: cum[cum.length - 1], i: 0, s: 0 };
 }
 
-function routeGrid(fromNode, fromDir, toNode, toDir) {
+// Rota até um cruzamento chegando por qualquer lado e saindo na direção exitDir (usada pelas viaturas)
+export function routeTo(fromNode, fromDir, toNode, exitDir) {
+  let best = null;
+  for (const d of DIRS) {
+    if (d[0] === -exitDir[0] && d[1] === -exitDir[1]) continue;
+    const st = bfs(fromNode, fromDir, toNode, d);
+    if (st && (!best || st.length < best.length)) best = st;
+  }
+  return best ? laneRoute(best, exitDir) : null;
+}
+
+export function routeGrid(fromNode, fromDir, toNode, toDir) {
   const states = bfs(fromNode, fromDir, toNode, toDir);
   return laneRoute(states, toDir);
 }
@@ -218,15 +229,17 @@ export function followPath(tr, dt, vehicles, player, vmax = 9.5, turnSpeed = 5) 
   let turn = hFar - car.heading; turn = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
   if (turn > 0.35) v = Math.min(v, turnSpeed);
   v = Math.min(v, Math.sqrt(2 * 2.2 * Math.max(0, rem - 0.3)));
-  for (const st of path.stops) {
+  const emer = !!tr.siren;   // viatura com sirene: não para no sinal e, se travar, passa pelos carros
+  if (emer) tr.ghost = Math.max(0, (tr.ghost || 0) - dt);
+  if (!emer) for (const st of path.stops) {
     const ahead = st.s - path.s;
     if (ahead > -1 && ahead < 32) { const sg = signal(st.axis); if (sg === 'red' || (sg === 'yellow' && ahead > 7)) v = Math.min(v, Math.max(0, (ahead - car.T.L / 2 - 1) * 1.1)); }
   }
   const fx = Math.sin(car.heading), fz = Math.cos(car.heading);
   const check = (x, z, rad, gap) => { const vx = x - car.x, vz = z - car.z, a = vx * fx + vz * fz, lat = Math.abs(-vx * fz + vz * fx); if (a > 0 && a < gap + 9 && lat < rad) v = Math.min(v, Math.max(0, (a - gap) * 1.2)); };
-  for (const o of vehicles.cars) if (o !== car) check(o.x, o.z, 2.1, (car.T.L + o.T.L) / 2 + 1.5);
+  if (!(emer && tr.ghost > 0)) for (const o of vehicles.cars) if (o !== car) check(o.x, o.z, 2.1, (car.T.L + o.T.L) / 2 + 1.5);
   if (player) check(player.x, player.z, 1.8, car.T.L / 2 + 2.5);
-  if (car.speed < 0.2 && v < 0.2 && rem > 2) { tr.wait += dt; if (tr.wait > 6) { v = 2; } } else tr.wait = 0;
+  if (car.speed < 0.2 && v < 0.2 && rem > 2) { tr.wait += dt; if (tr.wait > (emer ? 1.5 : 6)) { v = 2; if (emer) tr.ghost = 4; } } else tr.wait = 0;
   car.speed += Math.sign(v - car.speed) * Math.min(Math.abs(v - car.speed), (v < car.speed ? 6 : 2.2) * dt);
   // direção (perseguição pura)
   const want = Math.atan2(tgt.x - car.x, tgt.z - car.z);

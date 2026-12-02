@@ -232,10 +232,10 @@ function bustGeometry(R, cutFromFeet) {
 }
 const BUST_CUT = 0.9;   // metros a partir dos pés (modelo com 1,9 m)
 export const BUST_HEIGHT = 1.904 - BUST_CUT;
-export function createDriver({ hero = false, scale = 0.85 } = {}) {
+export function createDriver({ hero = false, scale = 0.85, look = null } = {}) {
   const R = hero ? RAW : RAW_NPC;
   const g = new THREE.Group();
-  const m = new THREE.Mesh(bustGeometry(R, BUST_CUT), paintMaterial2(randomLook()));
+  const m = new THREE.Mesh(bustGeometry(R, BUST_CUT), paintMaterial2({ ...randomLook(), ...(look || {}) }));
   m.material.userData.u.uY0.value = R.box.min.y; m.material.userData.u.uK.value = R.height / 1.903;
   m.position.y = -(R.box.min.y + BUST_CUT);
   m.castShadow = false; m.receiveShadow = true;

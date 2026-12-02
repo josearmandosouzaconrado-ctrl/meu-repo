@@ -84,9 +84,9 @@ export class Vehicles {
   }
 
   // mostra/esconde alguém sentado ao volante
-  setDriver(car, on, hero = false) {
-    if (car.driver && (!on || car.driver.userData.hero !== hero)) { car.driver.removeFromParent(); car.driver = null; }
-    if (on && !car.driver) { car.driver = createDriver({ hero, scale: car.seat.userData.scale }); car.driver.userData.hero = hero; car.seat.add(car.driver); }
+  setDriver(car, on, hero = false, look = null) {
+    if (car.driver && (!on || car.driver.userData.hero !== hero || (look && car.driver.userData.look !== look))) { car.driver.removeFromParent(); car.driver = null; }
+    if (on && !car.driver) { car.driver = createDriver({ hero, scale: car.seat.userData.scale, look }); car.driver.userData.hero = hero; car.driver.userData.look = look; car.seat.add(car.driver); }
   }
 
   spawn(type, x, z, heading) {
@@ -99,7 +99,7 @@ export class Vehicles {
     return car;
   }
 
-  spawnTraffic() {
+  spawnTraffic(model = null) {
     for (let tries = 0; tries < 20; tries++) {
       const core = Math.random() < 0.6;
       const ix = core ? (Math.random() * 6) | 0 : GI0 + ((Math.random() * (GI1 - GI0 + 2)) | 0);
@@ -111,7 +111,7 @@ export class Vehicles {
       tr.s = Math.random() * tr.seg.len;
       const p = this.sample(tr.seg, tr.s);
       if (this.cars.some((c) => Math.hypot(c.x - p.x, c.z - p.z) < 9)) continue;
-      const car = this.spawn(randModel(), p.x, p.z, p.h);
+      const car = this.spawn(model || randModel(), p.x, p.z, p.h);
       car.traffic = tr; car.speed = tr.cruise;
       this.setDriver(car, true);
       return car;
