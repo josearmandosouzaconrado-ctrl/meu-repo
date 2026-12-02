@@ -1,14 +1,46 @@
-# Modelos Blockbench: Exército Britânico (2ª Guerra Mundial)
+# Modelos Blockbench: 2ª Guerra Mundial
 
 | Arquivo | O que é |
 |---|---|
 | `rifle_lee_enfield.bbmodel` | Rifle **Lee-Enfield No.4 Mk I**, o fuzil padrão britânico de 1941 a 1945 |
 | `soldado_britanico.bbmodel` | **Soldado britânico de 1944** segurando o rifle em posição de "ordem armas" |
+| `fuzil_kar98k.bbmodel` | Fuzil alemão **Mauser Karabiner 98k** |
+| `soldado_alemao.bbmodel` | **Soldado alemão de 1943/44** com o Kar98k |
+| `tanque_tiger.bbmodel` | Tanque pesado **Tiger I** (155 cubos; torre e canhão móveis) |
 | `*.png` | Texturas (já vêm embutidas nos `.bbmodel`, estes são cópias) |
 | `previas/` | Imagens de como os modelos ficam |
 
-![Soldado](previas/soldado_3_vistas.png)
+![Soldado britânico](previas/soldado_3_vistas.png)
 ![Rifle](previas/rifle_lado.png)
+![Soldado alemão](previas/alemao_3_vistas.png)
+![Tiger I](previas/tiger_frente.png)
+![Tiger I de lado e de trás](previas/tiger_lado_tras.png)
+
+## Detalhes dos modelos alemães
+
+**Soldado alemão:**
+- capacete **Stahlhelm** com abas e protetor de nuca;
+- túnica **feldgrau** com 4 bolsos, botões, divisas no colarinho e dragonas com vivo branco de infantaria;
+- suspensórios em Y, cinto e cartucheiras de couro preto;
+- nas costas: bornal, cantil, marmita e estojo da máscara de gás;
+- pá e baioneta no quadril e botas de cano alto.
+
+**Fuzil Kar98k:**
+- coronha inteiriça com queda;
+- capuz da mira, ponteira com ressalto de baioneta e vareta de limpeza;
+- ferrolho com a haste dobrada para baixo;
+- bandoleira de couro no lado esquerdo.
+
+**Tiger I:**
+- camuflagem de três cores (amarelo-escuro, verde-oliva e marrom-avermelhado) com lama na parte de baixo;
+- revestimento **Zimmerit**, cruz nas laterais do casco e número **213** na torre;
+- rodas intercaladas, roda motriz dentada e esteiras largas;
+- canhão 8,8 cm com freio de boca duplo, metralhadora MG34 na frente, visor do motorista e farol;
+- deck do motor com grades, escapamentos com protetor e ferramentas;
+- cúpula do comandante, caixa traseira e lança-fumaças.
+
+No Tiger, o grupo **`torre`** gira em torno do anel da torre e o grupo **`canhao`** sobe e desce.
+Gire esses grupos no Blockbench para fazer poses ou animações.
 
 ## Detalhes
 
@@ -42,6 +74,6 @@ animações de jogador e de zumbi funcionam no soldado.
 
 ## Editar
 
-Tudo é gerado por `ferramentas/gerar_modelos.py` (requer Python, numpy e pillow).
+Tudo é gerado por `ferramentas/gerar_modelos.py` (britânicos) e `ferramentas/gerar_alemao_tiger.py` (alemães) (requer Python, numpy e pillow).
 Mude medidas, cores (`PALETA`) ou detalhes e rode `python3 ferramentas/gerar_modelos.py`.
 Também dá para editar direto no Blockbench, normalmente.

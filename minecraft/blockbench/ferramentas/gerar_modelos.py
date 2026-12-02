@@ -113,14 +113,14 @@ def girar_yz(pt, pivot, graus):
                      pivot[2] + y * math.sin(a) + z * math.cos(a)])
 
 
-def tira_entre(nome, a, b, largura, espessura, mat):
+def tira_entre(nome, a, b, largura, espessura, mat, cx=0.0):
     """Cubo fino ligando os pontos a=(y,z) e b=(y,z), girado em X."""
     comp = float(np.linalg.norm(b - a))
     c = (a + b) / 2
     ang = math.degrees(math.atan2(-(b[0] - a[0]), b[1] - a[1]))
-    frm = [-espessura / 2, c[0] - largura / 2, c[1] - comp / 2]
-    to = [espessura / 2, c[0] + largura / 2, c[1] + comp / 2]
-    return Cube(nome, frm, to, mat, rot=("x", round(ang, 2)), pivot=[0.0, c[0], c[1]])
+    frm = [cx - espessura / 2, c[0] - largura / 2, c[1] - comp / 2]
+    to = [cx + espessura / 2, c[0] + largura / 2, c[1] + comp / 2]
+    return Cube(nome, frm, to, mat, rot=("x", round(ang, 2)), pivot=[cx, c[0], c[1]])
 
 
 def transformar(c, escala=1.0, em_pe=False, desloc=(0, 0, 0)):
@@ -287,12 +287,19 @@ def dims_face(c, face):
             "west": (dz, dy), "up": (dx, dz), "down": (dx, dz)}[face]
 
 
+MATERIAIS_EXTRA = {}   # mat -> função(c, face, w, h, rng) que devolve a imagem base
+DECALQUES_EXTRA = {}   # decal -> função(img, c, face, w, h, ret, rng)
+
+
 def pintar(c, face, w, h):
-    base = np.array(PALETA[c.mat], dtype=float)
     rng = rng_para(c.name, face)
-    img = np.tile(base, (h, w, 1))
-    img += rng.normal(0, 5, (h, w, 1))  # ruído geral
     mat = c.mat
+    if mat in MATERIAIS_EXTRA:
+        img = MATERIAIS_EXTRA[mat](c, face, w, h, rng).astype(float)
+    else:
+        base = np.array(PALETA[c.mat], dtype=float)
+        img = np.tile(base, (h, w, 1))
+        img += rng.normal(0, 5, (h, w, 1))  # ruído geral
 
     if mat == "madeira":
         longo_horiz = w >= h
@@ -434,6 +441,9 @@ def pintar(c, face, w, h):
     elif d == "bota" and face == "up":
         img[:] = np.array(PALETA["bota"]) + 10
 
+    if d in DECALQUES_EXTRA:
+        DECALQUES_EXTRA[d](img, c, face, w, h, ret, rng)
+
     # sombreado suave nas bordas de cada face
     if w > 3 and h > 3:
         img[[0, -1], :] *= 0.92
@@ -479,7 +489,7 @@ def uid():
     return str(uuid.uuid4())
 
 
-def exportar_bbmodel(raiz, nome, arquivo, dens):
+def exportar_bbmodel(raiz, nome, arquivo, dens, caixa_visivel=(3, 3.5, 1.25)):
     cubos = [c for b in raiz.walk() for c in b.cubes]
     tex, pos = criar_atlas(cubos, dens)
     H, W = tex.shape[:2]
@@ -521,7 +531,7 @@ def exportar_bbmodel(raiz, nome, arquivo, dens):
         "meta": {"format_version": "4.10", "model_format": "bedrock", "box_uv": False},
         "name": nome,
         "model_identifier": nome,
-        "visible_box": [3, 3.5, 1.25],
+        "visible_box": list(caixa_visivel),
         "variable_placeholders": "",
         "variable_placeholder_buttons": [],
         "timeline_setups": [],
@@ -634,3 +644,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+    import gerar_alemao_tiger  # noqa: E402  (modelos alemães usam este arquivo como base)
+    gerar_alemao_tiger.main()
