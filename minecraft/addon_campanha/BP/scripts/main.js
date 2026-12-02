@@ -1,6 +1,6 @@
 // Campanha WW2 — ponto de entrada dos scripts.
 import { world, system } from "@minecraft/server";
-import { garantirDiario, abrirDiario, resgatarSeCaiu } from "./historia.js";
+import { garantirDiario, abrirDiario, resgatarSeCaiu, verificarCeu } from "./historia.js";
 import { atualizarMissoes, aoMorrer, pontoSeguroMissao } from "./missoes.js";
 import { ARMAS, atirar, dispararCanhao, aoAcertar, atualizarMira } from "./armas.js";
 import { titulo, prop, seguro } from "./util.js";
@@ -10,6 +10,7 @@ world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
   system.runTimeout(() => {
     if (!player.isValid) return;
     garantirDiario(player);
+    seguro(() => verificarCeu(player));
     if (initialSpawn && (prop(player, "etapa") ?? "nova") === "nova") {
       titulo(player, "§lCampanha WW2", "§7Use o Diário de Guerra para começar", 100);
       player.sendMessage("§6[Campanha WW2]§r Use o §lDiário de Guerra§r (toque e segure / botão direito) para começar a história.");

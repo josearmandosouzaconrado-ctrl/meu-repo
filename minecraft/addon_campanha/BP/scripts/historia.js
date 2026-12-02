@@ -6,7 +6,7 @@ import {
   cameraLivre, cameraNormal, escurecer, travar, seguro, particula, distancia, emCena,
 } from "./util.js";
 import {
-  construir, metaDe, origemCidade, origemQuartel, chaoY, detectarChao,
+  construir, metaDe, origemCidade, origemQuartel, chaoY, detectarChao, corrigirCeu, demolir,
 } from "./construir.js";
 import { iniciarMissao, abandonarMissao, emMissao } from "./missoes.js";
 
@@ -86,6 +86,25 @@ async function comCena(player, fn) {
   }
 }
 
+/** Mundos da versão 1.0.0/1.0.1 podem ter o acampamento no céu: no mundo plano, move tudo para o chão. */
+export async function verificarCeu(player) {
+  if (ocupado.has(player.id)) return;
+  if (!corrigirCeu(player)) return;
+  const f = prop(player, "faccao");
+  if (!f) return;
+  const q = origemQuartel(f);
+  const c = origemCidade(f);
+  demolir(`quartel_${f}`, { x: q.x, y: 160, z: q.z });
+  demolir(`cidade_${f}`, { x: c.x, y: 160, z: c.z });
+  player.sendMessage("§aO acampamento foi movido para o chão do mundo plano.");
+  const etapa = prop(player, "etapa");
+  if (etapa === "chegada") await comCena(player, () => chegadaQuartel(player, f));
+  else if (etapa === "quartel" || etapa === "missao" || etapa === "fim") {
+    if (etapa === "missao") prop(player, "etapa", "quartel");
+    await comCena(player, () => irParaQuartel(player, f));
+  }
+}
+
 function armaIcone(f) {
   return { eua: "ww2_m1_garand", uk: "ww2_lee_enfield", de: "ww2_kar98k" }[f];
 }
@@ -130,7 +149,7 @@ async function escolherFaccao(player) {
   prop(player, "missao", 0);
   comando("gamerule keepinventory true");
   if (!propMundo("mundo_plano")) {
-    player.sendMessage("§7Dica: num mundo do tipo PLANO, as cidades e campos ficam no chão. Neste mundo elas vão aparecer como ilhas no céu.");
+    player.sendMessage("§7Dica: a campanha funciona melhor num mundo do tipo PLANO. Neste mundo, as construções usam a altura do chão onde você está agora.");
   }
   await cenaCidade(player, f);
 }

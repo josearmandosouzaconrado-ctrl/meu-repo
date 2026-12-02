@@ -1,4 +1,4 @@
-import { system } from "@minecraft/server";
+import { system, world } from "@minecraft/server";
 import { BLOCOS, OBRAS } from "./construcoes.js";
 import { dim, espera, comando, barra, propMundo, seguro } from "./util.js";
 
@@ -6,23 +6,81 @@ import { dim, espera, comando, barra, propMundo, seguro } from "./util.js";
 const BASE = { x: 30000, z: 30000 };
 const DESLOC_FACCAO = { eua: 0, uk: 5000, de: 10000 };
 
-/** Altura do chão das construções: no mundo PLANO usa o chão de verdade; senão, uma ilha no céu. */
+const PLANTAS = new Set([
+  "minecraft:short_grass", "minecraft:tall_grass", "minecraft:fern", "minecraft:large_fern", "minecraft:poppy",
+  "minecraft:dandelion", "minecraft:snow_layer", "minecraft:deadbush", "minecraft:oak_leaves", "minecraft:birch_leaves",
+  "minecraft:spruce_leaves",
+]);
+
+/** Altura do chão onde as construções ficam (y da camada de grama). */
 export function chaoY() {
-  return Number(propMundo("chao_y") ?? 160);
+  return Number(propMundo("chao_y") ?? -61);
 }
 
+function blocoChao(x, y0, z, limite) {
+  for (let y = y0; y >= limite; y--) {
+    const b = seguro(() => dim().getBlock({ x, y, z }));
+    if (b && !b.isAir && !b.isLiquid && !PLANTAS.has(b.typeId)) return b;
+  }
+  return undefined;
+}
+
+function esquecerObras() {
+  for (const id of world.getDynamicPropertyIds()) {
+    if (id.startsWith("ww2:obra_")) world.setDynamicProperty(id, undefined);
+  }
+}
+
+function mundoPlanoEm(x, z) {
+  const grama = seguro(() => dim().getBlock({ x, y: -61, z }));
+  const fundo = seguro(() => dim().getBlock({ x, y: -64, z }));
+  return grama?.typeId === "minecraft:grass_block" && fundo?.typeId === "minecraft:bedrock";
+}
+
+/**
+ * Mede a altura do chão embaixo do jogador (no mundo plano: y = -61) e usa essa altura
+ * para a cidade, o quartel e os campos de batalha.
+ */
 export function detectarChao(player) {
-  if (propMundo("chao_y") !== undefined) return;
-  let plano = false;
-  const p = player.location;
-  seguro(() => {
-    const grama = dim().getBlock({ x: Math.floor(p.x), y: -61, z: Math.floor(p.z) });
-    const terra = dim().getBlock({ x: Math.floor(p.x), y: -62, z: Math.floor(p.z) });
-    const fundo = dim().getBlock({ x: Math.floor(p.x), y: -64, z: Math.floor(p.z) });
-    plano = grama?.typeId === "minecraft:grass_block" && terra?.typeId === "minecraft:dirt" && fundo?.typeId === "minecraft:bedrock";
-  });
-  propMundo("chao_y", plano ? -61 : 160);
-  propMundo("mundo_plano", plano);
+  const x = Math.floor(player.location.x);
+  const z = Math.floor(player.location.z);
+  let novo;
+  if (mundoPlanoEm(x, z)) {
+    novo = -61;
+  } else {
+    const b = blocoChao(x, Math.floor(player.location.y) - 1, z, Math.floor(player.location.y) - 40);
+    novo = b ? b.location.y : -61;
+  }
+  if (Number(propMundo("chao_y")) !== novo) {
+    propMundo("chao_y", novo);
+    esquecerObras();
+  }
+  propMundo("mundo_plano", novo === -61);
+}
+
+/**
+ * Mundos da versão antiga guardaram as construções no céu (y = 160).
+ * Se o mundo for plano, passa tudo para o chão. Devolve true se mudou.
+ */
+export function corrigirCeu(player) {
+  if (Number(propMundo("chao_y")) !== 160) return false;
+  const x = Math.floor(player.location.x);
+  const z = Math.floor(player.location.z);
+  if (!mundoPlanoEm(x, z)) return false;
+  propMundo("chao_y", -61);
+  propMundo("mundo_plano", true);
+  esquecerObras();
+  return true;
+}
+
+/** Apaga uma construção que ficou no céu (na altura antiga). */
+export function demolir(nome, origem) {
+  const [x1, z1, x2, z2] = OBRAS[nome].meta.area;
+  for (let y = -4; y <= 30; y += 4) {
+    for (let x = x1 - 1; x <= x2 + 1; x += 48) {
+      comando(`fill ${origem.x + x} ${origem.y + y} ${origem.z + z1 - 1} ${origem.x + Math.min(x + 47, x2 + 1)} ${origem.y + y + 3} ${origem.z + z2 + 1} air`);
+    }
+  }
 }
 
 export function origemCidade(f) {

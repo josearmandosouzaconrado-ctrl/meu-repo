@@ -263,4 +263,4 @@ export const AJUDA =
   "• Tanque: nas missões de tanque você já começa dentro dele. Use o joystick para dirigir e o item 'Disparar o canhão' para atirar.\n" +
   "• Paraquedas: abre sozinho durante a queda.\n" +
   "• Se você cair em combate, a missão recomeça pelo Diário.\n\n" +
-  "Dica: crie o mundo no tipo PLANO (flat) para as construções ficarem no chão.";
+  "Dica: a campanha funciona melhor num mundo do tipo PLANO (flat).";

@@ -33,7 +33,7 @@ import construcoes as K                    # noqa: E402
 RP, BP = RAIZ / "RP", RAIZ / "BP"
 FACCOES = ("eua", "uk", "de")
 NOME_FACCAO = {"eua": "Americano", "uk": "Britânico", "de": "Alemão"}
-VERSAO = [1, 0, 1]
+VERSAO = [1, 0, 2]
 NS = uuid.UUID("6f7a1c2e-0b7e-4d51-9a3c-2f4b8f2e9d10")
 
 

@@ -9,8 +9,8 @@ o quartel e enfrenta **19 missões**.
 1. Baixe o arquivo **`Campanha_WW2.mcaddon`**.
 2. No celular, toque no arquivo e escolha abrir com o **Minecraft**. Ele importa os dois pacotes sozinho.
 3. Crie um mundo novo:
-   - **Tipo de mundo: PLANO (Flat)** — recomendado. Assim as cidades e os campos de batalha ficam no chão.
-     Em mundos normais eles aparecem como ilhas no céu.
+   - **Tipo de mundo: PLANO (Flat)** — recomendado. As cidades e os campos de batalha ficam direto no chão.
+     Em mundos normais, eles usam a altura do chão onde você estava ao escolher a facção.
    - **Complementos:** ative *Campanha WW2 - Comportamento* (o de recursos é ativado junto).
    - Versão do Minecraft: **1.21.90 ou mais nova**.
 4. Entre no mundo. Você recebe o **Diário de Guerra**, que fica preso no inventário e não cai quando você morre.
@@ -20,6 +20,10 @@ o quartel e enfrenta **19 missões**.
 1. Toque no novo `Campanha_WW2.mcaddon` para importar (a versão nova substitui a antiga).
 2. O jeito mais garantido é **criar um mundo novo** com o complemento ativado.
    Para usar o mesmo mundo: Editar mundo → Complementos → desative e ative de novo a *Campanha WW2*.
+
+### Novidades da versão 1.0.2
+- As construções (cidade, acampamento e campos de batalha) agora ficam **sempre no chão**: no mundo plano, exatamente na grama.
+- Se o seu mundo já estava com o acampamento no céu, ao entrar no mundo ele é **apagado do céu e reconstruído no chão** automaticamente, e você é levado até lá.
 
 ### Novidades da versão 1.0.1
 - Depois que o trem parte da estação, a tela escurece e você aparece **direto no acampamento** (sem a viagem longa, que podia cair).
