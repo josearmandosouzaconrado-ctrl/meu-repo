@@ -21,3 +21,4 @@
 # Cena gerada automaticamente pelo script de build
 /Assets/Scenes/
 /Assets/Scenes.meta
+__pycache__/

@@ -1,0 +1,190 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "ww2:tiger",
+      "is_spawnable": true,
+      "is_summonable": true
+    },
+    "component_groups": {
+      "ww2:jogador": {
+        "minecraft:type_family": {
+          "family": [
+            "ww2_tanque",
+            "ww2_aliado",
+            "mob"
+          ]
+        },
+        "minecraft:health": {
+          "value": 400,
+          "max": 400
+        },
+        "minecraft:movement": {
+          "value": 0.16
+        },
+        "minecraft:rideable": {
+          "seat_count": 1,
+          "family_types": [
+            "player"
+          ],
+          "interact_text": "Entrar no tanque",
+          "seats": [
+            {
+              "position": [
+                0.6875,
+                3.15,
+                -0.25
+              ]
+            }
+          ]
+        },
+        "minecraft:input_ground_controlled": {}
+      },
+      "ww2:inimigo": {
+        "minecraft:type_family": {
+          "family": [
+            "ww2_tanque",
+            "ww2_inimigo",
+            "mob",
+            "monster"
+          ]
+        },
+        "minecraft:behavior.nearest_attackable_target": {
+          "priority": 2,
+          "must_see": true,
+          "reselect_targets": true,
+          "within_radius": 56,
+          "scan_interval": 10,
+          "entity_types": [
+            {
+              "filters": {
+                "any_of": [
+                  {
+                    "test": "is_family",
+                    "subject": "other",
+                    "value": "player"
+                  },
+                  {
+                    "test": "is_family",
+                    "subject": "other",
+                    "value": "ww2_aliado"
+                  }
+                ]
+              },
+              "max_dist": 56
+            }
+          ]
+        },
+        "minecraft:behavior.ranged_attack": {
+          "priority": 3,
+          "attack_interval_min": 4.0,
+          "attack_interval_max": 7.0,
+          "attack_radius": 48,
+          "speed_multiplier": 0.8
+        },
+        "minecraft:shooter": {
+          "def": "ww2:projetil_canhao_inimigo"
+        },
+        "minecraft:behavior.random_stroll": {
+          "priority": 7,
+          "speed_multiplier": 0.6
+        }
+      },
+      "ww2:sumir": {
+        "minecraft:instant_despawn": {}
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "ww2_tanque",
+          "mob"
+        ]
+      },
+      "minecraft:collision_box": {
+        "width": 3.4,
+        "height": 2.6
+      },
+      "minecraft:health": {
+        "value": 230,
+        "max": 230
+      },
+      "minecraft:physics": {},
+      "minecraft:pushable": {
+        "is_pushable": false,
+        "is_pushable_by_piston": false
+      },
+      "minecraft:knockback_resistance": {
+        "value": 1.0
+      },
+      "minecraft:persistent": {},
+      "minecraft:movement": {
+        "value": 0.12
+      },
+      "minecraft:movement.basic": {},
+      "minecraft:navigation.walk": {
+        "avoid_water": true
+      },
+      "minecraft:jump.static": {},
+      "minecraft:breathable": {
+        "breathes_water": true,
+        "breathes_air": true,
+        "total_supply": 15,
+        "suffocate_time": 0
+      },
+      "minecraft:damage_sensor": {
+        "triggers": [
+          {
+            "cause": "projectile",
+            "deals_damage": "no"
+          },
+          {
+            "cause": "fall",
+            "deals_damage": "no"
+          },
+          {
+            "cause": "suffocation",
+            "deals_damage": "no"
+          },
+          {
+            "cause": "entity_attack",
+            "deals_damage": "no"
+          }
+        ]
+      }
+    },
+    "events": {
+      "ww2:jogador": {
+        "remove": {
+          "component_groups": [
+            "ww2:inimigo"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "ww2:jogador"
+          ]
+        }
+      },
+      "ww2:inimigo": {
+        "remove": {
+          "component_groups": [
+            "ww2:jogador"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "ww2:inimigo"
+          ]
+        }
+      },
+      "ww2:sumir": {
+        "add": {
+          "component_groups": [
+            "ww2:sumir"
+          ]
+        }
+      }
+    }
+  }
+}

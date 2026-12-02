@@ -1,0 +1,30 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:item": {
+    "description": {
+      "identifier": "ww2:botas_uk",
+      "menu_category": {
+        "category": "equipment"
+      }
+    },
+    "components": {
+      "minecraft:icon": "ww2_botas_uk",
+      "minecraft:display_name": {
+        "value": "Botas e polainas"
+      },
+      "minecraft:max_stack_size": 1,
+      "minecraft:wearable": {
+        "slot": "slot.armor.feet",
+        "protection": 1
+      },
+      "minecraft:durability": {
+        "max_durability": 600
+      },
+      "minecraft:tags": {
+        "tags": [
+          "ww2:uniforme"
+        ]
+      }
+    }
+  }
+}

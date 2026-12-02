@@ -1,0 +1,32 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:item": {
+    "description": {
+      "identifier": "ww2:kar98k",
+      "menu_category": {
+        "category": "equipment"
+      }
+    },
+    "components": {
+      "minecraft:icon": "ww2_kar98k",
+      "minecraft:display_name": {
+        "value": "Karabiner 98k"
+      },
+      "minecraft:max_stack_size": 1,
+      "minecraft:hand_equipped": true,
+      "minecraft:use_modifiers": {
+        "use_duration": 3600,
+        "movement_modifier": 0.6
+      },
+      "minecraft:cooldown": {
+        "category": "ww2_arma_k98",
+        "duration": 1.2
+      },
+      "minecraft:tags": {
+        "tags": [
+          "ww2:arma"
+        ]
+      }
+    }
+  }
+}

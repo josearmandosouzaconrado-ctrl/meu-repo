@@ -1,0 +1,24 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "ww2:granada_lancada",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/ww2/granada_lancada"
+      },
+      "geometry": {
+        "default": "geometry.ww2.granada_lancada"
+      },
+      "render_controllers": [
+        "controller.render.default"
+      ],
+      "spawn_egg": {
+        "base_color": "#4a5a30",
+        "overlay_color": "#20281a"
+      }
+    }
+  }
+}

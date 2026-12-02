@@ -1,0 +1,313 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "ww2:soldado",
+      "is_spawnable": true,
+      "is_summonable": true
+    },
+    "component_groups": {
+      "ww2:eua": {
+        "minecraft:variant": {
+          "value": 0
+        }
+      },
+      "ww2:uk": {
+        "minecraft:variant": {
+          "value": 1
+        }
+      },
+      "ww2:de": {
+        "minecraft:variant": {
+          "value": 2
+        }
+      },
+      "ww2:inimigo": {
+        "minecraft:type_family": {
+          "family": [
+            "ww2_soldado",
+            "ww2_inimigo",
+            "mob",
+            "monster"
+          ]
+        },
+        "minecraft:behavior.nearest_attackable_target": {
+          "priority": 2,
+          "must_see": true,
+          "reselect_targets": true,
+          "within_radius": 40,
+          "scan_interval": 10,
+          "entity_types": [
+            {
+              "filters": {
+                "any_of": [
+                  {
+                    "test": "is_family",
+                    "subject": "other",
+                    "value": "player"
+                  },
+                  {
+                    "test": "is_family",
+                    "subject": "other",
+                    "value": "ww2_aliado"
+                  }
+                ]
+              },
+              "max_dist": 40
+            }
+          ]
+        },
+        "minecraft:behavior.ranged_attack": {
+          "priority": 3,
+          "attack_interval_min": 1.4,
+          "attack_interval_max": 3.0,
+          "attack_radius": 28,
+          "speed_multiplier": 1.0
+        },
+        "minecraft:shooter": {
+          "def": "ww2:bala_soldado"
+        },
+        "minecraft:behavior.random_stroll": {
+          "priority": 7,
+          "speed_multiplier": 0.8
+        }
+      },
+      "ww2:aliado": {
+        "minecraft:type_family": {
+          "family": [
+            "ww2_soldado",
+            "ww2_aliado",
+            "mob"
+          ]
+        },
+        "minecraft:behavior.nearest_attackable_target": {
+          "priority": 2,
+          "must_see": true,
+          "reselect_targets": true,
+          "within_radius": 40,
+          "scan_interval": 10,
+          "entity_types": [
+            {
+              "filters": {
+                "any_of": [
+                  {
+                    "test": "is_family",
+                    "subject": "other",
+                    "value": "ww2_inimigo"
+                  }
+                ]
+              },
+              "max_dist": 40
+            }
+          ]
+        },
+        "minecraft:behavior.ranged_attack": {
+          "priority": 3,
+          "attack_interval_min": 1.4,
+          "attack_interval_max": 3.0,
+          "attack_radius": 28,
+          "speed_multiplier": 1.0
+        },
+        "minecraft:shooter": {
+          "def": "ww2:bala_soldado"
+        },
+        "minecraft:behavior.random_stroll": {
+          "priority": 7,
+          "speed_multiplier": 0.8
+        }
+      },
+      "ww2:treino": {
+        "minecraft:type_family": {
+          "family": [
+            "ww2_soldado",
+            "ww2_inimigo",
+            "mob"
+          ]
+        },
+        "minecraft:movement": {
+          "value": 0.0
+        }
+      },
+      "ww2:parado": {
+        "minecraft:type_family": {
+          "family": [
+            "ww2_soldado",
+            "ww2_civil",
+            "mob"
+          ]
+        },
+        "minecraft:movement": {
+          "value": 0.0
+        },
+        "minecraft:damage_sensor": {
+          "triggers": {
+            "cause": "all",
+            "deals_damage": "no"
+          }
+        }
+      },
+      "ww2:sumir": {
+        "minecraft:instant_despawn": {}
+      }
+    },
+    "components": {
+      "minecraft:collision_box": {
+        "width": 0.6,
+        "height": 1.9
+      },
+      "minecraft:physics": {},
+      "minecraft:pushable": {
+        "is_pushable": true,
+        "is_pushable_by_piston": true
+      },
+      "minecraft:persistent": {},
+      "minecraft:nameable": {},
+      "minecraft:breathable": {
+        "total_supply": 15,
+        "suffocate_time": 0
+      },
+      "minecraft:movement.basic": {},
+      "minecraft:navigation.walk": {
+        "can_path_over_water": true,
+        "avoid_water": true,
+        "avoid_damage_blocks": true
+      },
+      "minecraft:jump.static": {},
+      "minecraft:can_climb": {},
+      "minecraft:behavior.float": {
+        "priority": 0
+      },
+      "minecraft:behavior.look_at_player": {
+        "priority": 8,
+        "look_distance": 10,
+        "probability": 0.6
+      },
+      "minecraft:behavior.random_look_around": {
+        "priority": 9
+      },
+      "minecraft:type_family": {
+        "family": [
+          "ww2_soldado",
+          "mob"
+        ]
+      },
+      "minecraft:health": {
+        "value": 16,
+        "max": 16
+      },
+      "minecraft:movement": {
+        "value": 0.25
+      },
+      "minecraft:variant": {
+        "value": 0
+      },
+      "minecraft:behavior.hurt_by_target": {
+        "priority": 1
+      }
+    },
+    "events": {
+      "ww2:eua": {
+        "remove": {
+          "component_groups": [
+            "ww2:uk",
+            "ww2:de"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "ww2:eua"
+          ]
+        }
+      },
+      "ww2:uk": {
+        "remove": {
+          "component_groups": [
+            "ww2:eua",
+            "ww2:de"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "ww2:uk"
+          ]
+        }
+      },
+      "ww2:de": {
+        "remove": {
+          "component_groups": [
+            "ww2:eua",
+            "ww2:uk"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "ww2:de"
+          ]
+        }
+      },
+      "ww2:inimigo": {
+        "remove": {
+          "component_groups": [
+            "ww2:aliado",
+            "ww2:treino",
+            "ww2:parado"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "ww2:inimigo"
+          ]
+        }
+      },
+      "ww2:aliado": {
+        "remove": {
+          "component_groups": [
+            "ww2:inimigo",
+            "ww2:treino",
+            "ww2:parado"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "ww2:aliado"
+          ]
+        }
+      },
+      "ww2:treino": {
+        "remove": {
+          "component_groups": [
+            "ww2:inimigo",
+            "ww2:aliado",
+            "ww2:parado"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "ww2:treino"
+          ]
+        }
+      },
+      "ww2:parado": {
+        "remove": {
+          "component_groups": [
+            "ww2:inimigo",
+            "ww2:aliado",
+            "ww2:treino"
+          ]
+        },
+        "add": {
+          "component_groups": [
+            "ww2:parado"
+          ]
+        }
+      },
+      "ww2:sumir": {
+        "add": {
+          "component_groups": [
+            "ww2:sumir"
+          ]
+        }
+      }
+    }
+  }
+}

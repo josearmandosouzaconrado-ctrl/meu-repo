@@ -1,0 +1,156 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "ww2:trem",
+      "is_spawnable": true,
+      "is_summonable": true
+    },
+    "component_groups": {
+      "ww2:sumir": {
+        "minecraft:instant_despawn": {}
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "ww2_veiculo",
+          "inanimate"
+        ]
+      },
+      "minecraft:collision_box": {
+        "width": 2.0,
+        "height": 2.0
+      },
+      "minecraft:health": {
+        "value": 1000,
+        "max": 1000
+      },
+      "minecraft:physics": {},
+      "minecraft:pushable": {
+        "is_pushable": false,
+        "is_pushable_by_piston": false
+      },
+      "minecraft:knockback_resistance": {
+        "value": 1.0
+      },
+      "minecraft:persistent": {},
+      "minecraft:rideable": {
+        "seat_count": 10,
+        "family_types": [
+          "player",
+          "ww2_soldado"
+        ],
+        "interact_text": "Embarcar",
+        "pull_in_entities": false,
+        "seats": [
+          {
+            "position": [
+              -0.656,
+              1.05,
+              -1.625
+            ],
+            "rotate_rider_by": 90,
+            "lock_rider_rotation": 120
+          },
+          {
+            "position": [
+              0.656,
+              1.05,
+              -1.625
+            ],
+            "rotate_rider_by": -90,
+            "lock_rider_rotation": 120
+          },
+          {
+            "position": [
+              -0.656,
+              1.05,
+              -2.562
+            ],
+            "rotate_rider_by": 90,
+            "lock_rider_rotation": 120
+          },
+          {
+            "position": [
+              0.656,
+              1.05,
+              -2.562
+            ],
+            "rotate_rider_by": -90,
+            "lock_rider_rotation": 120
+          },
+          {
+            "position": [
+              -0.656,
+              1.05,
+              -3.5
+            ],
+            "rotate_rider_by": 90,
+            "lock_rider_rotation": 120
+          },
+          {
+            "position": [
+              0.656,
+              1.05,
+              -3.5
+            ],
+            "rotate_rider_by": -90,
+            "lock_rider_rotation": 120
+          },
+          {
+            "position": [
+              -0.656,
+              1.05,
+              -4.438
+            ],
+            "rotate_rider_by": 90,
+            "lock_rider_rotation": 120
+          },
+          {
+            "position": [
+              0.656,
+              1.05,
+              -4.438
+            ],
+            "rotate_rider_by": -90,
+            "lock_rider_rotation": 120
+          },
+          {
+            "position": [
+              -0.656,
+              1.05,
+              -5.375
+            ],
+            "rotate_rider_by": 90,
+            "lock_rider_rotation": 120
+          },
+          {
+            "position": [
+              0.656,
+              1.05,
+              -5.375
+            ],
+            "rotate_rider_by": -90,
+            "lock_rider_rotation": 120
+          }
+        ]
+      },
+      "minecraft:damage_sensor": {
+        "triggers": {
+          "cause": "all",
+          "deals_damage": "no"
+        }
+      }
+    },
+    "events": {
+      "ww2:sumir": {
+        "add": {
+          "component_groups": [
+            "ww2:sumir"
+          ]
+        }
+      }
+    }
+  }
+}

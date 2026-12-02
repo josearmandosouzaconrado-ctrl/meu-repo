@@ -1,0 +1,24 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "ww2:sherman",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/ww2/sherman"
+      },
+      "geometry": {
+        "default": "geometry.ww2.sherman"
+      },
+      "render_controllers": [
+        "controller.render.default"
+      ],
+      "spawn_egg": {
+        "base_color": "#545638",
+        "overlay_color": "#2a2a1c"
+      }
+    }
+  }
+}

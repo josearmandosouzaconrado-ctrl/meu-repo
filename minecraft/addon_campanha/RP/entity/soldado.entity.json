@@ -1,0 +1,48 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "ww2:soldado",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "eua": "textures/ww2/soldado_eua",
+        "uk": "textures/ww2/soldado_uk",
+        "de": "textures/ww2/soldado_de"
+      },
+      "geometry": {
+        "eua": "geometry.ww2.soldado_eua",
+        "uk": "geometry.ww2.soldado_uk",
+        "de": "geometry.ww2.soldado_de"
+      },
+      "render_controllers": [
+        "controller.render.ww2_variante"
+      ],
+      "spawn_egg": {
+        "base_color": "#4a5a30",
+        "overlay_color": "#20281a"
+      },
+      "animations": {
+        "olhar": "animation.humanoid.look_at_target.default",
+        "andar": "animation.humanoid.move",
+        "montado_pernas": "animation.humanoid.riding.legs",
+        "montado_bracos": "animation.humanoid.riding.arms"
+      },
+      "scripts": {
+        "animate": [
+          "olhar",
+          {
+            "andar": "!q.is_riding"
+          },
+          {
+            "montado_pernas": "q.is_riding"
+          }
+        ],
+        "pre_animation": [
+          "variable.tcos0 = (Math.cos(query.modified_distance_moved * 38.17) * query.modified_move_speed / 1.0) * 57.3;"
+        ]
+      }
+    }
+  }
+}

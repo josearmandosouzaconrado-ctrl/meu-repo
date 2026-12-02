@@ -1,0 +1,22 @@
+{
+  "format_version": "1.10.0",
+  "animations": {
+    "animation.ww2.arma.empunhar": {
+      "loop": true,
+      "bones": {
+        "rightitem": {
+          "position": [
+            "c.is_first_person ? (q.is_sneaking ? 7.5 : 12.0) : 0.5",
+            "c.is_first_person ? (q.is_sneaking ? 8.5 : 7.0) : -0.5",
+            "c.is_first_person ? (q.is_sneaking ? 4.0 : 2.0) : -1.5"
+          ],
+          "rotation": [
+            "c.is_first_person ? -9.0 : 0.0",
+            "c.is_first_person ? (q.is_sneaking ? 70.0 : 60.0) : -3.0",
+            "c.is_first_person ? (q.is_sneaking ? -38.0 : -47.0) : 3.25"
+          ]
+        }
+      }
+    }
+  }
+}

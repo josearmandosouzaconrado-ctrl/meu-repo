@@ -1,0 +1,60 @@
+{
+  "resource_pack_name": "campanha_ww2",
+  "texture_name": "atlas.items",
+  "texture_data": {
+    "ww2_m1_garand": {
+      "textures": "textures/items/ww2_m1_garand"
+    },
+    "ww2_lee_enfield": {
+      "textures": "textures/items/ww2_lee_enfield"
+    },
+    "ww2_kar98k": {
+      "textures": "textures/items/ww2_kar98k"
+    },
+    "ww2_capacete_eua": {
+      "textures": "textures/items/ww2_capacete_eua"
+    },
+    "ww2_uniforme_eua": {
+      "textures": "textures/items/ww2_uniforme_eua"
+    },
+    "ww2_calca_eua": {
+      "textures": "textures/items/ww2_calca_eua"
+    },
+    "ww2_botas_eua": {
+      "textures": "textures/items/ww2_botas_eua"
+    },
+    "ww2_capacete_uk": {
+      "textures": "textures/items/ww2_capacete_uk"
+    },
+    "ww2_uniforme_uk": {
+      "textures": "textures/items/ww2_uniforme_uk"
+    },
+    "ww2_calca_uk": {
+      "textures": "textures/items/ww2_calca_uk"
+    },
+    "ww2_botas_uk": {
+      "textures": "textures/items/ww2_botas_uk"
+    },
+    "ww2_capacete_de": {
+      "textures": "textures/items/ww2_capacete_de"
+    },
+    "ww2_uniforme_de": {
+      "textures": "textures/items/ww2_uniforme_de"
+    },
+    "ww2_calca_de": {
+      "textures": "textures/items/ww2_calca_de"
+    },
+    "ww2_botas_de": {
+      "textures": "textures/items/ww2_botas_de"
+    },
+    "ww2_diario": {
+      "textures": "textures/items/ww2_diario"
+    },
+    "ww2_granada": {
+      "textures": "textures/items/ww2_granada"
+    },
+    "ww2_gatilho_canhao": {
+      "textures": "textures/items/ww2_gatilho_canhao"
+    }
+  }
+}

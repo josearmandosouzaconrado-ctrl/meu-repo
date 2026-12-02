@@ -1,0 +1,105 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.ww2.projetil_canhao",
+        "texture_width": 64,
+        "texture_height": 64,
+        "visible_bounds_width": 1,
+        "visible_bounds_height": 1,
+        "visible_bounds_offset": [
+          0,
+          0,
+          0
+        ]
+      },
+      "bones": [
+        {
+          "name": "projetil_canhao",
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -0.9,
+                -0.9,
+                -2.4
+              ],
+              "size": [
+                1.8,
+                1.8,
+                4.8
+              ],
+              "uv": {
+                "north": {
+                  "uv": [
+                    52,
+                    0
+                  ],
+                  "uv_size": [
+                    7,
+                    7
+                  ]
+                },
+                "east": {
+                  "uv": [
+                    14,
+                    0
+                  ],
+                  "uv_size": [
+                    19,
+                    7
+                  ]
+                },
+                "south": {
+                  "uv": [
+                    0,
+                    19
+                  ],
+                  "uv_size": [
+                    7,
+                    7
+                  ]
+                },
+                "west": {
+                  "uv": [
+                    33,
+                    0
+                  ],
+                  "uv_size": [
+                    19,
+                    7
+                  ]
+                },
+                "up": {
+                  "uv": [
+                    7,
+                    19
+                  ],
+                  "uv_size": [
+                    -7,
+                    -19
+                  ]
+                },
+                "down": {
+                  "uv": [
+                    14,
+                    19
+                  ],
+                  "uv_size": [
+                    -7,
+                    -19
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

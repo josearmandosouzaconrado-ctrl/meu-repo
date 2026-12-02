@@ -1,0 +1,24 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "ww2:projetil_canhao_inimigo",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/ww2/projetil_canhao_inimigo"
+      },
+      "geometry": {
+        "default": "geometry.ww2.projetil_canhao_inimigo"
+      },
+      "render_controllers": [
+        "controller.render.default"
+      ],
+      "spawn_egg": {
+        "base_color": "#4a5a30",
+        "overlay_color": "#20281a"
+      }
+    }
+  }
+}

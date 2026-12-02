@@ -1,0 +1,266 @@
+// Textos da história e as 19 missões de cada facção.
+
+export const FACCOES = {
+  eua: {
+    nome: "Estados Unidos",
+    adjetivo: "americano",
+    ano: "Dezembro de 1941",
+    cidade: "Maple Falls, Ohio",
+    descricao:
+      "Uma cidadezinha do interior dos Estados Unidos: casas de madeira com varanda, cercas brancas, igreja com torre pontuda e a velha caixa-d'água.\n\nVocê luta no Norte da África, na Itália, na Normandia e nas Ardenas, até o coração da Alemanha.",
+    oficial: "Sargento Hayes",
+    tanque: "ww2:sherman",
+    tanqueInimigo: "ww2:tiger",
+    arma: "ww2:m1_garand",
+    inimigoPadrao: "de",
+    convocacao: [
+      "Bom dia, senhora. Procuro o recruta %s.",
+      "Depois do ataque a Pearl Harbor, o país precisa de cada homem.",
+      "Você foi convocado para o Exército dos Estados Unidos.",
+      "O trem para o campo de treinamento parte hoje, ao meio-dia.",
+    ],
+    carta:
+      "SERVIÇO SELETIVO DOS ESTADOS UNIDOS\nORDEM DE APRESENTAÇÃO\n\nSaudações,\n\nVocê foi selecionado para treinamento e serviço no Exército dos Estados Unidos.\n\nApresente-se hoje na estação de trem de Maple Falls para embarque ao campo de treinamento.\n\n— Junta de Recrutamento nº 7",
+    despedida: [
+      ["Mãe", "Meu filho... eu tricotei este cachecol para você. Prometa que vai escrever toda semana."],
+      ["Pai", "Seu avô lutou na Grande Guerra. Ele voltou. Você também vai voltar, entendeu?"],
+      ["Irmã", "Não vai embora... quem vai me levar no cinema aos sábados?"],
+      ["Mãe", "Vá com Deus. Vamos deixar a luz da varanda acesa até você voltar."],
+    ],
+    recrutas: ["Miller", "Kowalski", "Rossi", "Jackson", "O'Brien", "Novak", "Garcia"],
+    conversaTrem: [
+      ["Kowalski", "Minha namorada disse que vai me esperar. Você acha que é verdade?"],
+      ["Rossi", "Dizem que a comida do exército é pior que a da minha sogra."],
+      ["Jackson", "Eu nunca tinha saído do meu condado. Agora vou atravessar o oceano."],
+      ["Miller", "Olha pela janela... vai ser a última vez que vemos casa por um bom tempo."],
+    ],
+  },
+  uk: {
+    nome: "Reino Unido",
+    adjetivo: "britânico",
+    ano: "Setembro de 1939",
+    cidade: "Little Ashford, Kent",
+    descricao:
+      "Uma vila inglesa: casas geminadas de tijolo vermelho, telhados de ardósia, igreja de pedra com torre de ameias, o pub da esquina e a cabine telefônica vermelha.\n\nVocê luta em Dunquerque, no deserto de El Alamein, na Normandia e em Arnhem.",
+    oficial: "Sargento Whitfield",
+    tanque: "ww2:sherman",
+    tanqueInimigo: "ww2:tiger",
+    arma: "ww2:lee_enfield",
+    inimigoPadrao: "de",
+    convocacao: [
+      "Boa tarde. O senhor %s mora aqui?",
+      "A Grã-Bretanha declarou guerra à Alemanha.",
+      "Você foi chamado para servir no Exército de Sua Majestade.",
+      "Apresente-se na estação. O trem parte em uma hora.",
+    ],
+    carta:
+      "LEI DO SERVIÇO NACIONAL (FORÇAS ARMADAS), 1939\nAVISO DE ALISTAMENTO\n\nPrezado senhor,\n\nDe acordo com a Lei do Serviço Nacional, o senhor deve se apresentar para serviço no Exército.\n\nEmbarque hoje na estação de Little Ashford.\n\n— Ministério do Trabalho e do Serviço Nacional",
+    despedida: [
+      ["Mãe", "Coloquei chá, biscoitos e meias secas na sua mochila. Cuide-se, querido."],
+      ["Pai", "Mantenha a calma e siga em frente, filho. Estamos orgulhosos de você."],
+      ["Irmã", "Promete que vai trazer uma lembrança da França? Promete?"],
+      ["Mãe", "Vamos rezar por você todo domingo. Volte para nós."],
+    ],
+    recrutas: ["Thompson", "Davies", "Murphy", "Clarke", "Hughes", "Evans", "Baker"],
+    conversaTrem: [
+      ["Davies", "Ouvi dizer que vão nos mandar para a França. Já esteve lá?"],
+      ["Murphy", "Trouxe um baralho. Alguém topa um jogo até chegarmos?"],
+      ["Clarke", "Minha mãe chorou a manhã toda. Eu fingi que não estava com medo."],
+      ["Thompson", "Pelo menos estamos juntos nessa, rapazes."],
+    ],
+  },
+  de: {
+    nome: "Alemanha",
+    adjetivo: "alemão",
+    ano: "Setembro de 1939",
+    cidade: "Lindenbach, Baviera",
+    descricao:
+      "Uma vila alemã: casas enxaimel com vigas de madeira escura, telhados vermelhos bem inclinados, a praça com o chafariz e a torre verde da igreja.\n\nVocê vive a guerra do lado alemão, da França em 1940 até o fim amargo de 1945, e volta para reconstruir sua vida.",
+    oficial: "Feldwebel Becker",
+    tanque: "ww2:tiger",
+    tanqueInimigo: "ww2:sherman",
+    arma: "ww2:kar98k",
+    inimigoPadrao: "uk",
+    convocacao: [
+      "Bom dia. Procuro %s.",
+      "A guerra começou e todos os homens da sua idade estão sendo chamados.",
+      "Você foi convocado para o exército.",
+      "Apresente-se na estação. O trem parte ainda hoje.",
+    ],
+    carta:
+      "ORDEM DE CONVOCAÇÃO\n\nVocê deve se apresentar para o serviço militar.\n\nEmbarque hoje na estação de Lindenbach com destino ao quartel de treinamento.\n\nTraga documentos e roupas para três dias.\n\n— Escritório de Recrutamento Distrital",
+    despedida: [
+      ["Mãe", "Fiz pão para a viagem... Por favor, não se esqueça de nós."],
+      ["Pai", "Eu estive na última guerra. Não seja herói, filho. Apenas volte vivo."],
+      ["Irmã", "Quando você voltar, vamos ao lago de novo, igual no verão?"],
+      ["Mãe", "Toda noite vou acender uma vela na janela para você."],
+    ],
+    recrutas: ["Weber", "Fischer", "Hoffmann", "Schulz", "Wagner", "Krause", "Vogel"],
+    conversaTrem: [
+      ["Fischer", "Meu irmão mais velho já está no front. Nem sei onde."],
+      ["Hoffmann", "Eu era padeiro. Agora vou carregar um fuzil."],
+      ["Schulz", "Dizem que vai acabar até o Natal. Sempre dizem isso."],
+      ["Weber", "Olhem as montanhas... quero lembrar delas exatamente assim."],
+    ],
+  },
+};
+
+// modelos de missão: treino, floresta, floresta_neve, sebes, praia, vila, vila_neve, vila_deserto,
+// campo, campo_deserto, campo_neve, ponte, trincheira, trincheira_deserto, lancamento
+// objetivo: eliminar | sobreviver | chegar | tanques | treino
+// inicio: solo | paraquedas | barco | tanque
+function M(titulo, local, modelo, objetivo, inicio, extra) {
+  return { titulo, local, modelo, objetivo, inicio, ondas: 2, porOnda: 5, tanques: 0, tempo: 0, noite: false, ...extra };
+}
+
+export const MISSOES = {
+  eua: [
+    M("Campo de Tiro", "Fort Benning, Geórgia — 1942", "treino", "treino", "solo",
+      { briefing: "Bem-vindo ao Exército, recruta! Acerte todos os alvos do campo de tiro. Agache para mirar com mais precisão.", ondas: 1, porOnda: 8, carta: "Querida mãe, o treinamento é duro, mas já acerto qualquer alvo. O sargento diz que tenho boa mira." }),
+    M("Passo de Kasserine", "Tunísia — Fevereiro de 1943", "campo_deserto", "sobreviver", "solo",
+      { briefing: "O inimigo atacou de surpresa no deserto. Segure a posição até os reforços chegarem.", tempo: 150, ondas: 4, porOnda: 4, carta: "Querida mãe, aprendemos uma lição dura no deserto. Mas ainda estamos de pé." }),
+    M("Tanques em El Guettar", "Tunísia — Março de 1943", "campo_deserto", "tanques", "tanque",
+      { briefing: "Assuma o comando de um Sherman. Destrua os tanques inimigos que avançam pelo vale. Use o item 'Disparar o canhão' para atirar.", tanques: 3, ondas: 1, porOnda: 3, carta: "Querido pai, hoje pilotei um tanque Sherman. Você não acreditaria no barulho." }),
+    M("Salto Noturno na Sicília", "Sicília — Julho de 1943", "lancamento", "eliminar", "paraquedas",
+      { briefing: "Você vai saltar de paraquedas à noite. Ao pousar, reúna-se aos outros e elimine a guarnição da bateria de artilharia.", noite: true, ondas: 2, porOnda: 5, carta: "Querida irmã, pulei de um avião! Lá do alto, as luzes da ilha pareciam vagalumes." }),
+    M("Praias de Salerno", "Itália — Setembro de 1943", "praia", "chegar", "barco",
+      { briefing: "Desembarque anfíbio! Quando a rampa abrir, corra pela praia e chegue ao alto das casamatas.", ondas: 2, porOnda: 6, carta: "Querida mãe, a água do mar estava gelada e o caminho até a praia pareceu não ter fim." }),
+    M("Ruínas de San Pietro", "Itália — Dezembro de 1943", "vila", "eliminar", "solo",
+      { briefing: "A vila na montanha virou ruína. Avance de casa em casa e expulse os defensores.", ondas: 3, porOnda: 5, carta: "Querido pai, as vilas daqui são de pedra, como em um livro antigo. Pena que estão em ruínas." }),
+    M("Cabeça de Praia de Anzio", "Itália — Fevereiro de 1944", "trincheira", "sobreviver", "solo",
+      { briefing: "Estamos cercados na cabeça de praia. Defenda a trincheira contra os contra-ataques.", tempo: 180, ondas: 5, porOnda: 4, carta: "Querida mãe, passamos semanas na trincheira. Eu sonho com a sua torta de maçã." }),
+    M("Dia D — A Noite do Salto", "Normandia — 6 de junho de 1944", "lancamento", "eliminar", "paraquedas",
+      { briefing: "Horas antes do desembarque, os paraquedistas descem atrás das linhas. Destrua a bateria que ameaça as praias.", noite: true, ondas: 3, porOnda: 5, carta: "Família, hoje começou a maior invasão da história. Eu estava lá." }),
+    M("Dia D — Praia de Omaha", "Normandia — 6 de junho de 1944", "praia", "chegar", "barco",
+      { briefing: "A rampa vai abrir sob fogo pesado. Atravesse os obstáculos, chegue ao paredão e suba até as casamatas!", ondas: 3, porOnda: 6, carta: "Querida mãe, não consigo descrever aquela praia. Só sei que estou vivo e penso em vocês." }),
+    M("Carentan", "Normandia — Junho de 1944", "vila", "eliminar", "solo",
+      { briefing: "Tome a cidade de Carentan para unir as duas praias americanas.", ondas: 3, porOnda: 6, carta: "Querido pai, uma senhora francesa nos deu pão e flores. Ela chorava de alegria." }),
+    M("Inferno das Sebes", "Normandia — Julho de 1944", "sebes", "chegar", "solo",
+      { briefing: "Cada campo é cercado por sebes altas, perfeitas para emboscadas. Avance com cuidado até a fazenda.", ondas: 3, porOnda: 5, carta: "Querida irmã, aqui os campos são cercados por arbustos enormes. Parece um labirinto." }),
+    M("Operação Cobra", "Normandia — Julho de 1944", "campo", "tanques", "tanque",
+      { briefing: "A grande ruptura! Avance com seu Sherman e destrua a linha de tanques inimigos.", tanques: 4, ondas: 1, porOnda: 4, carta: "Família, rompemos a linha! Agora avançamos dezenas de quilômetros por dia." }),
+    M("Ruas da Libertação", "França — Agosto de 1944", "vila", "eliminar", "solo",
+      { briefing: "Liberte a cidade. Os moradores esperam escondidos pelo fim da batalha.", ondas: 3, porOnda: 6, carta: "Querida mãe, sinos tocaram e o povo cantou na rua. Foi o dia mais feliz da guerra." }),
+    M("Floresta de Hürtgen", "Alemanha — Novembro de 1944", "floresta", "sobreviver", "solo",
+      { briefing: "A floresta é escura, fria e cheia de armadilhas. Sobreviva à emboscada até a retirada inimiga.", tempo: 160, ondas: 5, porOnda: 4, carta: "Querido pai, as árvores aqui são tão altas que o sol quase não entra." }),
+    M("Cerco de Bastogne", "Bélgica — Dezembro de 1944", "vila_neve", "sobreviver", "solo",
+      { briefing: "Estamos cercados na neve. Sem roupas de inverno e com pouca munição. Resista!", tempo: 200, ondas: 6, porOnda: 4, carta: "Feliz Natal, família. Está muito frio, mas não desistimos." }),
+    M("Contra-ataque nas Ardenas", "Bélgica — Janeiro de 1945", "campo_neve", "tanques", "tanque",
+      { briefing: "Rompa o cerco com os blindados. Destrua os tanques escondidos na neve.", tanques: 4, ondas: 1, porOnda: 4, carta: "Querida mãe, o cerco acabou. Dormi numa casa quente pela primeira vez em semanas." }),
+    M("A Ponte de Remagen", "Alemanha — Março de 1945", "ponte", "chegar", "solo",
+      { briefing: "A última ponte sobre o rio Reno ainda está de pé! Atravesse e assegure o outro lado.", ondas: 3, porOnda: 6, carta: "Família, atravessamos o Reno! O fim está perto." }),
+    M("Operação Varsity", "Alemanha — Março de 1945", "lancamento", "eliminar", "paraquedas",
+      { briefing: "O último grande salto da guerra, em plena luz do dia. Pouse e tome a zona de lançamento.", ondas: 3, porOnda: 6, carta: "Querida irmã, saltei de novo. Desta vez dava para ver todo o vale." }),
+    M("Rumo ao Fim", "Alemanha — Abril de 1945", "vila", "eliminar", "solo",
+      { briefing: "A última resistência na cidade em ruínas. Depois disso, a guerra estará praticamente terminada.", ondas: 4, porOnda: 6, carta: "Mãe, pai, irmã: a guerra acabou. Estou voltando para casa." }),
+  ],
+  uk: [
+    M("Treinamento em Aldershot", "Inglaterra — 1939", "treino", "treino", "solo",
+      { briefing: "Recruta, mostre do que é capaz com o Lee-Enfield. Acerte todos os alvos. Agache para mirar.", ondas: 1, porOnda: 8, carta: "Querida mãe, o sargento grita muito, mas já sou um dos melhores atiradores." }),
+    M("Retirada de Dunquerque", "França — Maio de 1940", "praia", "sobreviver", "solo",
+      { briefing: "O exército está sendo evacuado pelo mar. Segure o inimigo na praia até os barcos chegarem.", tempo: 180, ondas: 5, porOnda: 4, carta: "Querida mãe, voltamos para casa em um barco de pesca. Nunca vi tanta gente corajosa." }),
+    M("Cerco de Tobruk", "Líbia — 1941", "trincheira_deserto", "sobreviver", "solo",
+      { briefing: "Tobruk está cercada no meio do deserto. Defenda as trincheiras!", tempo: 180, ondas: 5, porOnda: 4, carta: "Querido pai, areia em tudo: na comida, no chá, nas botas." }),
+    M("El Alamein", "Egito — Outubro de 1942", "campo_deserto", "tanques", "tanque",
+      { briefing: "A grande batalha do deserto começou. Comande seu Sherman e destrua os blindados inimigos.", tanques: 4, ondas: 1, porOnda: 4, carta: "Família, ouvimos os sinos da Inglaterra tocarem pela vitória no rádio." }),
+    M("Emboscada na Tunísia", "Tunísia — 1943", "floresta", "eliminar", "solo",
+      { briefing: "O comboio foi emboscado na estrada. Proteja os caminhões e elimine os atacantes.", ondas: 3, porOnda: 5, carta: "Querida irmã, os oásis daqui parecem os desenhos dos seus livros." }),
+    M("Desembarque na Sicília", "Sicília — Julho de 1943", "praia", "chegar", "barco",
+      { briefing: "Desembarque anfíbio! Quando a rampa abrir, atravesse a praia e tome as casamatas.", ondas: 2, porOnda: 6, carta: "Querida mãe, o mar daqui é azul como as louças da vovó." }),
+    M("Vilas da Itália", "Itália — 1943", "vila", "eliminar", "solo",
+      { briefing: "Avance pela vila em ruínas e expulse os defensores casa por casa.", ondas: 3, porOnda: 5, carta: "Querido pai, as uvas daqui são maravilhosas. Pena não poder ficar para a colheita." }),
+    M("Ponte Pegasus", "Normandia — 6 de junho de 1944", "ponte", "chegar", "paraquedas",
+      { briefing: "Os primeiros a chegar no Dia D! Pouse perto da ponte e tome-a antes que o inimigo a destrua.", noite: true, ondas: 2, porOnda: 6, carta: "Família, fomos os primeiros a chegar à França no Dia D. Seguramos a ponte." }),
+    M("Praia Gold", "Normandia — 6 de junho de 1944", "praia", "chegar", "barco",
+      { briefing: "A rampa vai abrir! Atravesse a praia e chegue às casamatas.", ondas: 3, porOnda: 6, carta: "Querida mãe, desembarquei na praia Gold. Estou bem, molhado até os ossos." }),
+    M("Batalha de Caen", "Normandia — Julho de 1944", "vila", "eliminar", "solo",
+      { briefing: "Caen precisa ser tomada. Limpe as ruas em ruínas.", ondas: 4, porOnda: 5, carta: "Querido pai, Caen virou escombros. Os moradores saem dos porões nos agradecendo." }),
+    M("Villers-Bocage", "Normandia — Junho de 1944", "vila", "tanques", "tanque",
+      { briefing: "Tigers emboscaram a coluna na vila! Use seu Sherman para destruí-los.", tanques: 3, ondas: 1, porOnda: 4, carta: "Família, vi um Tiger de perto. É um monstro de aço, mas não invencível." }),
+    M("Operação Goodwood", "Normandia — Julho de 1944", "campo", "tanques", "tanque",
+      { briefing: "Ataque blindado em massa pelos campos. Destrua os tanques inimigos.", tanques: 4, ondas: 1, porOnda: 5, carta: "Querida irmã, mil tanques avançando ao mesmo tempo. O chão tremia." }),
+    M("Campos de Sebes", "Normandia — Agosto de 1944", "sebes", "chegar", "solo",
+      { briefing: "Atravesse os campos cercados por sebes até a fazenda. Cuidado com emboscadas.", ondas: 3, porOnda: 5, carta: "Querida mãe, as sebes daqui parecem as de Kent, só que muito mais perigosas." }),
+    M("Arnhem — O Salto", "Holanda — Setembro de 1944", "lancamento", "eliminar", "paraquedas",
+      { briefing: "Operação Market Garden: pouse e tome a zona de lançamento.", ondas: 3, porOnda: 6, carta: "Família, saltamos sobre os campos da Holanda. Moinhos por todo lado." }),
+    M("Uma Ponte Longe Demais", "Arnhem — Setembro de 1944", "ponte", "sobreviver", "solo",
+      { briefing: "Segure a ponte de Arnhem até a chegada dos reforços. Eles estão atrasados...", tempo: 200, ondas: 6, porOnda: 4, carta: "Querido pai, seguramos a ponte o quanto foi possível. Estou bem." }),
+    M("Floresta Holandesa", "Holanda — Outono de 1944", "floresta", "sobreviver", "solo",
+      { briefing: "Patrulha emboscada na floresta. Resista até a retirada do inimigo.", tempo: 150, ondas: 4, porOnda: 4, carta: "Querida mãe, as folhas estão caindo como em casa. Sinto falta do outono em Kent." }),
+    M("Inverno nas Ardenas", "Bélgica — Janeiro de 1945", "vila_neve", "eliminar", "solo",
+      { briefing: "Ajude a deter a ofensiva de inverno. Tome a vila coberta de neve.", ondas: 4, porOnda: 5, carta: "Feliz Ano Novo, família. Está nevando muito." }),
+    M("Travessia do Reno", "Alemanha — Março de 1945", "praia", "chegar", "barco",
+      { briefing: "Operação Plunder: atravesse o rio Reno em barcos de assalto e tome a margem.", ondas: 3, porOnda: 6, carta: "Família, atravessamos o Reno. Falta pouco." }),
+    M("O Último Avanço", "Alemanha — Maio de 1945", "vila", "eliminar", "solo",
+      { briefing: "A última resistência. Depois disso, a guerra na Europa estará terminada.", ondas: 4, porOnda: 6, carta: "Mãe, pai, irmã: é o Dia da Vitória. Estou voltando para casa." }),
+  ],
+  de: [
+    M("Campo de Treinamento", "Baviera — 1939", "treino", "treino", "solo",
+      { briefing: "Treinamento básico com o Kar98k. Acerte todos os alvos. Agache para mirar.", ondas: 1, porOnda: 8, carta: "Querida mãe, o treinamento é exaustivo. Penso em casa toda noite." }),
+    M("Campanha da França", "França — Maio de 1940", "vila", "eliminar", "solo",
+      { briefing: "Avance pela vila francesa e expulse a retaguarda britânica.", inimigo: "uk", ondas: 3, porOnda: 4, carta: "Querido pai, a França é linda. Tudo isso parece um sonho estranho." }),
+    M("Praias de Dunquerque", "França — Junho de 1940", "praia", "eliminar", "solo",
+      { briefing: "Os britânicos estão evacuando pelo mar. Elimine a última linha de defesa na praia.", inimigo: "uk", ondas: 3, porOnda: 5, carta: "Querida irmã, vi o mar pela primeira vez. Queria que você estivesse aqui, em outro tempo." }),
+    M("Salto sobre Creta", "Creta — Maio de 1941", "lancamento", "eliminar", "paraquedas",
+      { briefing: "Os paraquedistas saltam sobre a ilha. Pouse e tome a posição defendida pelos britânicos.", inimigo: "uk", ondas: 3, porOnda: 5, carta: "Querida mãe, saltei de paraquedas. Muitos amigos não voltaram." }),
+    M("Tanques no Deserto", "Líbia — 1942", "campo_deserto", "tanques", "tanque",
+      { briefing: "Comande seu Tiger no deserto e destrua os tanques britânicos.", inimigo: "uk", tanques: 3, ondas: 1, porOnda: 3, carta: "Querido pai, o calor dentro do tanque é insuportável." }),
+    M("Emboscada em Gazala", "Líbia — 1942", "floresta", "eliminar", "solo",
+      { briefing: "Uma coluna britânica caiu na emboscada. Elimine os defensores.", inimigo: "uk", ondas: 3, porOnda: 5, carta: "Querida mãe, as noites no deserto são frias e cheias de estrelas." }),
+    M("Defesa em El Alamein", "Egito — Outubro de 1942", "trincheira_deserto", "sobreviver", "solo",
+      { briefing: "O inimigo lançou uma grande ofensiva. Segure a trincheira o máximo possível.", inimigo: "uk", tempo: 180, ondas: 5, porOnda: 4, carta: "Querido pai, recuamos. Não sei quanto tempo isso vai durar." }),
+    M("Passo de Kasserine", "Tunísia — Fevereiro de 1943", "campo_deserto", "tanques", "tanque",
+      { briefing: "Os americanos chegaram à África. Destrua os blindados no passo.", inimigo: "eua", tanques: 3, ondas: 1, porOnda: 4, carta: "Querida irmã, agora lutamos também contra os americanos." }),
+    M("Defesa da Sicília", "Sicília — Julho de 1943", "trincheira", "sobreviver", "solo",
+      { briefing: "A invasão da Sicília começou. Atrase o avanço americano.", inimigo: "eua", tempo: 160, ondas: 5, porOnda: 4, carta: "Querida mãe, as laranjeiras daqui têm um perfume que nunca vou esquecer." }),
+    M("Desembarque em Leros", "Grécia — Novembro de 1943", "praia", "chegar", "barco",
+      { briefing: "Desembarque anfíbio na ilha de Leros! Quando a rampa abrir, tome as posições britânicas.", inimigo: "uk", ondas: 3, porOnda: 5, carta: "Querido pai, desembarcamos numa ilha grega. O mar estava agitado." }),
+    M("Monte Cassino", "Itália — 1944", "vila", "sobreviver", "solo",
+      { briefing: "Defenda as ruínas do mosteiro e da vila contra os ataques.", inimigo: "uk", tempo: 200, ondas: 6, porOnda: 4, carta: "Querida mãe, só restaram pedras. Mas ainda estamos aqui." }),
+    M("Muralha do Atlântico", "Normandia — 6 de junho de 1944", "praia", "sobreviver", "solo",
+      { briefing: "A invasão aliada chegou à costa. Defenda a casamata o quanto conseguir.", inimigo: "eua", tempo: 180, ondas: 6, porOnda: 4, carta: "Família, o mar estava coberto de navios até o horizonte." }),
+    M("O Tiger em Villers-Bocage", "Normandia — Junho de 1944", "vila", "tanques", "tanque",
+      { briefing: "Uma coluna de blindados britânicos entrou na vila. Ataque com seu Tiger.", inimigo: "uk", tanques: 4, ondas: 1, porOnda: 4, carta: "Querido pai, nosso Tiger resistiu a tudo hoje. Por pouco." }),
+    M("Sebes da Normandia", "Normandia — Julho de 1944", "sebes", "sobreviver", "solo",
+      { briefing: "Embosque o avanço americano nos campos cercados por sebes.", inimigo: "eua", tempo: 160, ondas: 5, porOnda: 4, carta: "Querida irmã, os campos aqui parecem um labirinto verde." }),
+    M("Arnhem", "Holanda — Setembro de 1944", "vila", "eliminar", "solo",
+      { briefing: "Paraquedistas britânicos tomaram parte da cidade. Retome as ruas.", inimigo: "uk", ondas: 4, porOnda: 5, carta: "Querida mãe, a cidade está destruída. Os civis sofrem mais que todos." }),
+    M("Ofensiva de Inverno", "Ardenas — Dezembro de 1944", "floresta_neve", "eliminar", "solo",
+      { briefing: "A última grande ofensiva, na neve e na névoa. Rompa as linhas americanas na floresta.", inimigo: "eua", ondas: 4, porOnda: 5, carta: "Feliz Natal, família. Nevou tanto que mal vemos as árvores." }),
+    M("Bastogne", "Bélgica — Dezembro de 1944", "vila_neve", "eliminar", "solo",
+      { briefing: "A cidade cercada não se rende. Ataque as posições americanas.", inimigo: "eua", ondas: 4, porOnda: 6, carta: "Querido pai, eles não se renderam. Estamos recuando de novo." }),
+    M("A Ponte de Remagen", "Alemanha — Março de 1945", "ponte", "sobreviver", "solo",
+      { briefing: "Os americanos tomaram a ponte sobre o Reno. Atrase o avanço deles.", inimigo: "eua", tempo: 180, ondas: 6, porOnda: 4, carta: "Querida mãe, o inimigo já está do lado de cá do Reno." }),
+    M("O Fim da Guerra", "Alemanha — Abril de 1945", "trincheira", "sobreviver", "solo",
+      { briefing: "Tudo está desmoronando. Proteja os civis da vila até a guerra terminar.", inimigo: "eua", tempo: 150, ondas: 5, porOnda: 4, carta: "Mãe, pai, irmã: a guerra acabou. Estou voltando para casa para reconstruir tudo com vocês." }),
+  ],
+};
+
+export const FINAIS = {
+  eua: [
+    "Maio de 1945. A guerra na Europa terminou.",
+    "O trem atravessa de novo os campos de Ohio.",
+    "Na estação de Maple Falls, a luz da varanda continua acesa.",
+  ],
+  uk: [
+    "8 de maio de 1945 — Dia da Vitória na Europa.",
+    "Os sinos de Little Ashford tocam o dia inteiro.",
+    "Sua família espera na estação com bandeirinhas nas mãos.",
+  ],
+  de: [
+    "Maio de 1945. A guerra terminou e o país está em ruínas.",
+    "Depois de meses, você volta a pé e de trem para Lindenbach.",
+    "A vela continua acesa na janela. É hora de reconstruir.",
+  ],
+};
+
+export const AJUDA =
+  "COMO JOGAR\n\n" +
+  "• Diário de Guerra: use o livro (toque e segure / botão direito) para abrir este menu.\n" +
+  "• Atirar: segure a arma e use (toque e segure / botão direito).\n" +
+  "• Mirar: agache segurando a arma. A visão aproxima e o tiro fica mais preciso.\n" +
+  "• Granadas: use para arremessar.\n" +
+  "• Tanque: nas missões de tanque você já começa dentro dele. Use o joystick para dirigir e o item 'Disparar o canhão' para atirar.\n" +
+  "• Paraquedas: abre sozinho durante a queda.\n" +
+  "• Se você cair em combate, a missão recomeça pelo Diário.\n\n" +
+  "Dica: crie o mundo no tipo PLANO (flat) para as construções ficarem no chão.";

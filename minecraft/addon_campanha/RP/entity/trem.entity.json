@@ -1,0 +1,24 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "ww2:trem",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/ww2/trem"
+      },
+      "geometry": {
+        "default": "geometry.ww2.trem"
+      },
+      "render_controllers": [
+        "controller.render.default"
+      ],
+      "spawn_egg": {
+        "base_color": "#222222",
+        "overlay_color": "#8a1c1c"
+      }
+    }
+  }
+}

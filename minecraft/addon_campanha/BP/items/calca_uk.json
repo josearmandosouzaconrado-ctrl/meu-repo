@@ -1,0 +1,30 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:item": {
+    "description": {
+      "identifier": "ww2:calca_uk",
+      "menu_category": {
+        "category": "equipment"
+      }
+    },
+    "components": {
+      "minecraft:icon": "ww2_calca_uk",
+      "minecraft:display_name": {
+        "value": "Calça Battledress"
+      },
+      "minecraft:max_stack_size": 1,
+      "minecraft:wearable": {
+        "slot": "slot.armor.legs",
+        "protection": 3
+      },
+      "minecraft:durability": {
+        "max_durability": 600
+      },
+      "minecraft:tags": {
+        "tags": [
+          "ww2:uniforme"
+        ]
+      }
+    }
+  }
+}

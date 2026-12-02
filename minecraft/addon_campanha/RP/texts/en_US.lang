@@ -1,0 +1,7 @@
+## Campanha WW2
+entity.ww2:soldado.name=Soldado
+entity.ww2:oficial.name=Oficial
+entity.ww2:civil.name=Familiar
+entity.ww2:trem.name=Trem
+entity.ww2:sherman.name=Sherman M4A3
+entity.ww2:tiger.name=Tiger I

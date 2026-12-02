@@ -1,0 +1,48 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "ww2:civil",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "mae": "textures/ww2/civil_mae",
+        "pai": "textures/ww2/civil_pai",
+        "irma": "textures/ww2/civil_irma"
+      },
+      "geometry": {
+        "mae": "geometry.ww2.civil_mae",
+        "pai": "geometry.ww2.civil_pai",
+        "irma": "geometry.ww2.civil_irma"
+      },
+      "render_controllers": [
+        "controller.render.ww2_civil"
+      ],
+      "spawn_egg": {
+        "base_color": "#c8a070",
+        "overlay_color": "#5a3c24"
+      },
+      "animations": {
+        "olhar": "animation.humanoid.look_at_target.default",
+        "andar": "animation.humanoid.move",
+        "montado_pernas": "animation.humanoid.riding.legs",
+        "montado_bracos": "animation.humanoid.riding.arms"
+      },
+      "scripts": {
+        "animate": [
+          "olhar",
+          {
+            "andar": "!q.is_riding"
+          },
+          {
+            "montado_pernas": "q.is_riding"
+          }
+        ],
+        "pre_animation": [
+          "variable.tcos0 = (Math.cos(query.modified_distance_moved * 38.17) * query.modified_move_speed / 1.0) * 57.3;"
+        ]
+      }
+    }
+  }
+}

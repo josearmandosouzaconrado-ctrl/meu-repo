@@ -1,0 +1,24 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "ww2:tiger",
+      "materials": {
+        "default": "entity_alphatest"
+      },
+      "textures": {
+        "default": "textures/ww2/tiger"
+      },
+      "geometry": {
+        "default": "geometry.ww2.tiger"
+      },
+      "render_controllers": [
+        "controller.render.default"
+      ],
+      "spawn_egg": {
+        "base_color": "#bea56a",
+        "overlay_color": "#5a4020"
+      }
+    }
+  }
+}

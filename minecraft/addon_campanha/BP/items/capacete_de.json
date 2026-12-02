@@ -1,0 +1,30 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:item": {
+    "description": {
+      "identifier": "ww2:capacete_de",
+      "menu_category": {
+        "category": "equipment"
+      }
+    },
+    "components": {
+      "minecraft:icon": "ww2_capacete_de",
+      "minecraft:display_name": {
+        "value": "Capacete Stahlhelm"
+      },
+      "minecraft:max_stack_size": 1,
+      "minecraft:wearable": {
+        "slot": "slot.armor.head",
+        "protection": 2
+      },
+      "minecraft:durability": {
+        "max_durability": 600
+      },
+      "minecraft:tags": {
+        "tags": [
+          "ww2:uniforme"
+        ]
+      }
+    }
+  }
+}

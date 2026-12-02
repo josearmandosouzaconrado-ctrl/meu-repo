@@ -1,0 +1,71 @@
+{
+  "format_version": "1.10.0",
+  "render_controllers": {
+    "controller.render.ww2_variante": {
+      "arrays": {
+        "geometries": {
+          "Array.geos": [
+            "Geometry.eua",
+            "Geometry.uk",
+            "Geometry.de"
+          ]
+        },
+        "textures": {
+          "Array.texs": [
+            "Texture.eua",
+            "Texture.uk",
+            "Texture.de"
+          ]
+        }
+      },
+      "geometry": "Array.geos[query.variant]",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Array.texs[query.variant]"
+      ]
+    },
+    "controller.render.ww2_civil": {
+      "arrays": {
+        "geometries": {
+          "Array.geos": [
+            "Geometry.mae",
+            "Geometry.pai",
+            "Geometry.irma"
+          ]
+        },
+        "textures": {
+          "Array.texs": [
+            "Texture.mae",
+            "Texture.pai",
+            "Texture.irma"
+          ]
+        }
+      },
+      "geometry": "Array.geos[query.variant]",
+      "materials": [
+        {
+          "*": "Material.default"
+        }
+      ],
+      "textures": [
+        "Array.texs[query.variant]"
+      ]
+    },
+    "controller.render.item_default": {
+      "geometry": "Geometry.default",
+      "materials": [
+        {
+          "*": "variable.is_enchanted ? Material.enchanted : Material.default"
+        }
+      ],
+      "textures": [
+        "Texture.default",
+        "Texture.enchanted"
+      ]
+    }
+  }
+}

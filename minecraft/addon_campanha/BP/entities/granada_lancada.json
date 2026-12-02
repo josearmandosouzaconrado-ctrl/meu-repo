@@ -1,0 +1,69 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "ww2:granada_lancada",
+      "is_spawnable": false,
+      "is_summonable": true
+    },
+    "component_groups": {
+      "ww2:sumir": {
+        "minecraft:instant_despawn": {}
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "ww2_projetil"
+        ]
+      },
+      "minecraft:collision_box": {
+        "width": 0.4,
+        "height": 0.4
+      },
+      "minecraft:projectile": {
+        "on_hit": {
+          "impact_damage": {
+            "damage": 0,
+            "knockback": true,
+            "destroy_on_hit": true
+          },
+          "remove_on_hit": {}
+        },
+        "power": 1.2,
+        "gravity": 0.06,
+        "inertia": 1.0,
+        "liquid_inertia": 0.6,
+        "uncertainty_base": 0.0,
+        "uncertainty_multiplier": 0,
+        "anchor": 1,
+        "offset": [
+          0,
+          -0.1,
+          0
+        ]
+      },
+      "minecraft:physics": {},
+      "minecraft:pushable": {
+        "is_pushable": false,
+        "is_pushable_by_piston": false
+      },
+      "minecraft:timer": {
+        "looping": false,
+        "time": 4,
+        "time_down_event": {
+          "event": "ww2:sumir"
+        }
+      }
+    },
+    "events": {
+      "ww2:sumir": {
+        "add": {
+          "component_groups": [
+            "ww2:sumir"
+          ]
+        }
+      }
+    }
+  }
+}

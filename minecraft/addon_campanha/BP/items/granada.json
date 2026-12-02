@@ -1,0 +1,27 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:item": {
+    "description": {
+      "identifier": "ww2:granada",
+      "menu_category": {
+        "category": "equipment"
+      }
+    },
+    "components": {
+      "minecraft:icon": "ww2_granada",
+      "minecraft:display_name": {
+        "value": "Granada"
+      },
+      "minecraft:max_stack_size": 16,
+      "minecraft:throwable": {
+        "do_swing_animation": true,
+        "launch_power_scale": 1.0,
+        "max_launch_power": 1.2
+      },
+      "minecraft:projectile": {
+        "projectile_entity": "ww2:granada_lancada",
+        "minimum_critical_power": 1.0
+      }
+    }
+  }
+}
