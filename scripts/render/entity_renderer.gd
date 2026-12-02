@@ -11,12 +11,17 @@ extends Node2D
 ##   barras de vida e tiros traçantes.
 
 const ICON_MIN_SCREEN_PX := 14.0
+## Tamanho mínimo na tela (visão estratégica) para os sprites do Blender.
+const UNIT_MIN_SCREEN_PX := 18.0
+const BUILDING_MIN_SCREEN_PX := 22.0
 const MAX_TRACERS := 200
 const TRACER_LIFE := 0.09
 
 var w: World
 var controller: PlayerController
-var _tex: Dictionary = {} # id da nação (-1 = neutro) -> { sprite -> textura }
+var _tex: Dictionary = {} # id da nação (-1 = neutro) -> { sprite -> textura } (reserva)
+var _lib: SpriteLibrary
+const NEUTRAL := Color("9a9a9a")
 var _tracers: Array = [] # [from, to, idade, acerto]
 var _font: Font
 
@@ -27,7 +32,8 @@ func setup(world: World, player_controller: PlayerController) -> void:
 	_font = ThemeDB.fallback_font
 	for n in w.nations:
 		_tex[n.id] = PixelSprites.build_set(n.color)
-	_tex[-1] = PixelSprites.build_set(Color("9a9a9a"))
+	_tex[-1] = PixelSprites.build_set(NEUTRAL)
+	_lib = SpriteLibrary.new()
 	w.direct_fire.connect(_on_direct_fire)
 
 
@@ -53,6 +59,9 @@ func _draw() -> void:
 	var px := 1.0 / zoom
 	var tactical := ViewCulling.tactical
 	var viewer := w.player
+	# De perto: pixels nítidos. De longe: mipmaps evitam serrilhado nos ícones.
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if tactical \
+		else CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 	if not tactical:
 		_draw_radar_coverage(viewer, px)
@@ -83,21 +92,22 @@ func _draw_buildings(viewer: Nation, zoom: float, px: float, tactical: bool) -> 
 			continue
 		if b.nation != viewer and (b.known_mask & viewer.bit) == 0:
 			continue
-		var sprites := _set_for(b.nation)
-		var tex: Texture2D = sprites["ruins" if b.ruined else b.def.get("sprite", "city")]
-		var s := _icon_scale(tex, zoom)
+		var sprite_id: String = "ruins" if b.ruined else b.def.get("sprite", "city")
 		var mod := Color(1, 1, 1, 0.55) if b.constructing else Color.WHITE
-		_sprite(tex, b.pos, 0.0, s, mod)
+		var half := _draw_entity(sprite_id, b.nation, b.pos, 0.0, zoom, BUILDING_MIN_SCREEN_PX, mod)
 		if b.is_capital:
-			_sprite(sprites["star"], b.pos + Vector2(0, -tex.get_height() * 0.5 * s - 5.0 * s), 0.0, s, Color.WHITE)
+			var star: Texture2D = _set_for(b.nation)["star"]
+			var ss := maxf(1.0, 10.0 / (star.get_width() * zoom))
+			_sprite(star, b.pos + Vector2(0, -half * 0.75 - star.get_height() * ss * 0.5), 0.0, ss, Color.WHITE)
+		var s := half / 8.0
 		if b.constructing:
-			_bar(b.pos + Vector2(0, tex.get_height() * 0.5 * s + 3 * px), 16.0 * s, b.construct_progress, Color("8fd3ff"), px)
+			_bar(b.pos + Vector2(0, half * 0.6 + 3 * px), 16.0 * s, b.construct_progress, Color("8fd3ff"), px)
 		elif not b.queue.is_empty() and b.nation == viewer:
-			_bar(b.pos + Vector2(0, tex.get_height() * 0.5 * s + 3 * px), 16.0 * s, b.build_progress, Color("e8c547"), px)
+			_bar(b.pos + Vector2(0, half * 0.6 + 3 * px), 16.0 * s, b.build_progress, Color("e8c547"), px)
 		if tactical and b.hp < b.max_hp and not b.ruined:
-			_bar(b.pos + Vector2(0, -tex.get_height() * 0.5 * s - 4 * px), 16.0 * s, b.hp_ratio(), _hp_color(b.hp_ratio()), px)
+			_bar(b.pos + Vector2(0, -half * 0.7 - 4 * px), 16.0 * s, b.hp_ratio(), _hp_color(b.hp_ratio()), px)
 		if tactical and b.def_id == "city":
-			draw_set_transform(b.pos + Vector2(tex.get_width() * 0.5 * s + 2 * px, 0), 0.0, Vector2(px, px))
+			draw_set_transform(b.pos + Vector2(half * 0.85 + 2 * px, 0), 0.0, Vector2(px, px))
 			draw_string_outline(_font, Vector2.ZERO, b.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color.BLACK)
 			draw_string(_font, Vector2.ZERO, b.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
 			draw_set_transform(Vector2.ZERO)
@@ -109,19 +119,18 @@ func _draw_units(viewer: Nation, zoom: float, px: float, tactical: bool, air_lay
 			continue
 		if not u.visible_to(viewer):
 			continue
-		var tex: Texture2D = _set_for(u.nation)[u.def.get("sprite", "infantry")]
-		var s := _icon_scale(tex, zoom * (1.3 if tactical else 1.0))
-		var rot := u.heading if u.domain != "land" or u.def_id != "infantry" else 0.0
+		var sprite_id: String = u.def.get("sprite", "infantry")
 		if air_layer and tactical:
-			_sprite(tex, u.pos + Vector2(6, 12), rot, s, Color(0, 0, 0, 0.3))
+			_draw_entity(sprite_id, u.nation, u.pos + Vector2(6, 12), u.heading, zoom, UNIT_MIN_SCREEN_PX,
+				Color(0, 0, 0, 0.3), true)
 		var mod := Color.WHITE
 		if w.time - u.last_damage_time < 0.12:
 			mod = Color(3, 3, 3) # pisca ao levar dano
 		if u.def_id == "submarine" and u.nation == viewer:
 			mod.a = 0.6
-		_sprite(tex, u.pos, rot, s, mod)
+		var half := _draw_entity(sprite_id, u.nation, u.pos, u.heading, zoom, UNIT_MIN_SCREEN_PX, mod)
 		if tactical and u.hp < u.max_hp:
-			_bar(u.pos + Vector2(0, -tex.get_height() * 0.6 * s - 3 * px), 14.0 * s, u.hp_ratio(), _hp_color(u.hp_ratio()), px)
+			_bar(u.pos + Vector2(0, -half * 0.6 - 3 * px), half, u.hp_ratio(), _hp_color(u.hp_ratio()), px)
 
 
 func _draw_projectiles(viewer: Nation, px: float, tactical: bool) -> void:
@@ -181,6 +190,31 @@ func _draw_selection(px: float, tactical: bool) -> void:
 
 
 # ---------------------------------------------------------------- Auxiliares
+
+## Desenha um sprite (camada da nação tingida + camada base) e devolve metade
+## do tamanho desenhado, em unidades do mundo. `silhouette` desenha as duas
+## camadas com a mesma cor (sombra de aeronave).
+func _draw_entity(sprite_id: String, n: Nation, at: Vector2, rot: float, zoom: float,
+		min_screen_px: float, mod: Color, silhouette: bool = false) -> float:
+	var e := _lib.entry(sprite_id)
+	if e.is_empty():
+		var tex: Texture2D = _set_for(n)[sprite_id] if _set_for(n).has(sprite_id) else _set_for(n)["infantry"]
+		var sc := _icon_scale(tex, zoom)
+		_sprite(tex, at, rot, sc, mod)
+		return tex.get_width() * sc * 0.5
+	var base: Texture2D = e.base
+	var size := maxf(float(e.world_size), min_screen_px / zoom)
+	var sc := size / base.get_width()
+	draw_set_transform(at, rot, Vector2(sc, sc))
+	var origin := -base.get_size() * 0.5
+	if e.team:
+		var tint := mod if silhouette else (n.color if n else NEUTRAL) * mod
+		tint.a = mod.a
+		draw_texture(e.team, origin, tint)
+	draw_texture(base, origin, mod)
+	draw_set_transform(Vector2.ZERO)
+	return size * 0.5
+
 
 func _set_for(n: Nation) -> Dictionary:
 	return _tex[n.id if n else -1]

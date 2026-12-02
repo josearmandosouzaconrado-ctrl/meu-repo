@@ -1,0 +1,86 @@
+{
+ "infantry": {
+  "world_size": 21,
+  "kind": "unit"
+ },
+ "tank": {
+  "world_size": 29,
+  "kind": "unit"
+ },
+ "artillery": {
+  "world_size": 24,
+  "kind": "unit"
+ },
+ "aa_battery": {
+  "world_size": 23,
+  "kind": "unit"
+ },
+ "drone_recon": {
+  "world_size": 20,
+  "kind": "unit"
+ },
+ "drone_kamikaze": {
+  "world_size": 12,
+  "kind": "unit"
+ },
+ "fighter": {
+  "world_size": 30,
+  "kind": "unit"
+ },
+ "bomber": {
+  "world_size": 44,
+  "kind": "unit"
+ },
+ "destroyer": {
+  "world_size": 54,
+  "kind": "unit"
+ },
+ "submarine": {
+  "world_size": 46,
+  "kind": "unit"
+ },
+ "carrier": {
+  "world_size": 84,
+  "kind": "unit"
+ },
+ "city": {
+  "world_size": 40,
+  "kind": "building"
+ },
+ "factory": {
+  "world_size": 36,
+  "kind": "building"
+ },
+ "power_plant": {
+  "world_size": 36,
+  "kind": "building"
+ },
+ "military_base": {
+  "world_size": 38,
+  "kind": "building"
+ },
+ "airbase": {
+  "world_size": 38,
+  "kind": "building"
+ },
+ "port": {
+  "world_size": 36,
+  "kind": "building"
+ },
+ "radar": {
+  "world_size": 34,
+  "kind": "building"
+ },
+ "sam_site": {
+  "world_size": 34,
+  "kind": "building"
+ },
+ "missile_silo": {
+  "world_size": 34,
+  "kind": "building"
+ },
+ "ruins": {
+  "world_size": 36,
+  "kind": "building"
+ }
+}

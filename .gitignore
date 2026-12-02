@@ -4,3 +4,7 @@
 *.tmp
 export_credentials.cfg
 *.keystore
+
+# Renders intermediários do Blender (gerados por art/blender/render_sprites.py)
+/art/build/
+__pycache__/

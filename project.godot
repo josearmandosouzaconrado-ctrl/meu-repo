@@ -43,3 +43,9 @@ renderer/rendering_method.mobile="mobile"
 textures/canvas_textures/default_texture_filter=0
 environment/defaults/default_clear_color=Color(0.063, 0.149, 0.239, 1)
 textures/vram_compression/import_etc2_astc=true
+
+[importer_defaults]
+
+texture={
+"mipmaps/generate": true
+}

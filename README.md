@@ -93,7 +93,9 @@ scripts/sim/
   map_data.gd, territory.gd, pathfinder.gd, spatial_hash.gd
   sim_entity.gd, unit.gd, building.gd, projectile.gd, nation.gd, weapon_slot.gd
 scripts/ai/ai_controller.gd        IA das nações
-scripts/render/                    sprites pixel art gerados por código + renderizador
+scripts/render/                    renderizador em lote + biblioteca de sprites (tinge a cor da nação)
+assets/sprites/                    sprites gerados a partir dos modelos 3D (ver Arte)
+art/                               modelos 3D (Blender) e ferramentas que geram os sprites
 scripts/player/player_controller.gd  comandos por toque
 scripts/ui/                        HUD, painel de comando, tela de configuração
 scripts/camera/strategic_camera.gd câmera (pan, pinça, inércia, limites, foco)
@@ -101,6 +103,40 @@ scenes/main/match_setup.tscn       tela inicial
 scenes/main/world_map.tscn         partida
 tests/                             testes headless
 ```
+
+## Arte: modelos 3D → sprites
+
+Unidades e construções são **modelos 3D feitos no Blender** e renderizados
+como pixel art. Unidades são vistas de cima (giram com a direção);
+construções, de cima em ângulo de 38° com sombra no chão. Cada sprite tem
+duas camadas: `<id>.png` (cores fixas, contorno, sombra) e `<id>_team.png`
+(partes da nação em cinza). O jogo pinta a segunda com a cor de cada nação,
+então um modelo serve para todas.
+
+```
+art/blender/models.py          modelos procedurais (uma função m_<id> por unidade/construção)
+art/blender/render_sprites.py  câmera, luz e passes base/nação/sombra → art/build/raw/
+art/tools/pixelize.py          reduz 4x, contorno de 1 px, paleta → assets/sprites/
+art/sprites.json               tamanho de cada sprite no mapa (world_size, em px do mundo)
+art/models/                    modelos próprios (opcional, substituem os procedurais)
+```
+
+Regerar tudo (Blender 4.x e Python com Pillow e NumPy; ~25 s):
+
+```bash
+blender -b -P art/blender/render_sprites.py                 # todos
+blender -b -P art/blender/render_sprites.py -- tank,fighter  # só alguns
+python3 art/tools/pixelize.py --sheet /tmp/previa.png        # sprites + folha de prévia
+godot --headless --path . --import                           # reimporta no Godot
+```
+
+**Usar seu próprio modelo** (Blender, Blockbench, MagicaVoxel...): exporte como
+`art/models/<id>.glb` (ou `.gltf`/`.obj`) com o mesmo id do sprite (`tank`,
+`city`...). A frente aponta para **+X**, o **Z** é para cima e o chão em Z=0.
+Unidades são enquadradas automaticamente; construções devem caber num
+quadrado de ~2×2 unidades centrado na origem. Os materiais cujo nome
+começa com `team` recebem a cor da nação; os outros ficam com a cor original.
+Depois rode os comandos acima.
 
 ## Rodar e testar
 
