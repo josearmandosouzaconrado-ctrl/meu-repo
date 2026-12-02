@@ -1,0 +1,88 @@
+name: Gerar APK Android
+
+on:
+  push:
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Compilar APK com Unity
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Verificar se a licença da Unity foi configurada
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          missing=""
+          [ -z "$UNITY_LICENSE" ] && missing="$missing UNITY_LICENSE"
+          [ -z "$UNITY_EMAIL" ] && missing="$missing UNITY_EMAIL"
+          [ -z "$UNITY_PASSWORD" ] && missing="$missing UNITY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Faltam os segredos:$missing. Veja o README.md (seção 'Configurar a licença da Unity')."
+            exit 1
+          fi
+
+      - name: Liberar espaço em disco
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          large-packages: false
+
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Cache da pasta Library (acelera builds seguintes)
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-Android-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-Android-
+
+      - name: Compilar com Unity (GameCI)
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: Android
+          androidExportType: androidPackage
+          buildName: ChuvaDeEstrelas
+          buildMethod: ChuvaDeEstrelas.EditorTools.AndroidBuilder.BuildApk
+          versioning: Custom
+          version: 1.0.${{ github.run_number }}
+          androidVersionCode: ${{ github.run_number }}
+
+      - name: Guardar APK nos artefatos da execução
+        uses: actions/upload-artifact@v4
+        with:
+          name: ChuvaDeEstrelas-APK
+          path: build/Android/*.apk
+          if-no-files-found: error
+
+      - name: Publicar APK em Releases (download direto pelo celular)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: Chuva de Estrelas - build ${{ github.run_number }}
+          body: |
+            APK gerado automaticamente a partir do commit ${{ github.sha }} (branch `${{ github.ref_name }}`).
+
+            Para instalar: abra esta página no celular Android, toque em **ChuvaDeEstrelas.apk**
+            e permita "instalar apps desconhecidos" quando o Android pedir.
+          files: build/Android/*.apk
+          make_latest: true
