@@ -1161,11 +1161,22 @@ export function buildCity(scene, opts = {}) {
     const crown = merge(parts);
     const trunk = merge([transformed(new THREE.CylinderGeometry(0.18, 0.28, 4.6, 8), 0, 2.3, 0)]);
     const items = trees.map((t) => ({ x: t.x, y: t.y ?? heightAt(t.x, t.z), z: t.z, ry: t.ry, s: t.s }));
-    instanced(trunk, barkMat, items, root);
-    instanced(crown, leafMat, items, root);
+    const T = opts.trees;
+    if (T && T.variants.length) {   // árvores modeladas no Blender (3 tipos)
+      T.variants.forEach((v, vi) => {
+        const its = items.filter((it, i) => (i * 7 + Math.floor(Math.abs(it.x))) % T.variants.length === vi).map((it) => ({ ...it, s: it.s * (vi === 2 ? 1.05 : 0.95) }));
+        if (!its.length) return;
+        instanced(v.trunk.geo, v.trunk.mat, its, root);
+        instanced(v.leaves.geo, v.leaves.mat, its, root);
+      });
+    } else {
+      instanced(trunk, barkMat, items, root);
+      instanced(crown, leafMat, items, root);
+    }
     for (const t of trees) circles.push({ x: t.x, z: t.z, r: 0.35 * t.s });
-    const bush = merge([transformed(new THREE.IcosahedronGeometry(0.9, 1), 0, 0.55, 0, 0, 0, 0, 1.2, 0.75, 1.2)]);
-    instanced(bush, leafMat, bushes.map((b) => ({ x: b.x, y: heightAt(b.x, b.z), z: b.z, s: b.s, ry: b.x })), root);
+    const bushItems = bushes.map((b) => ({ x: b.x, y: heightAt(b.x, b.z), z: b.z, s: b.s, ry: b.x }));
+    if (T && T.bush) instanced(T.bush.geo, T.bush.mat, bushItems, root, { cast: false });
+    else instanced(merge([transformed(new THREE.IcosahedronGeometry(0.9, 1), 0, 0.55, 0, 0, 0, 0, 1.2, 0.75, 1.2)]), leafMat, bushItems, root);
   }
 
   // ---------- Postes de luz ----------

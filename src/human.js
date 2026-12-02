@@ -236,6 +236,7 @@ export function createDriver({ hero = false, scale = 0.85 } = {}) {
   const R = hero ? RAW : RAW_NPC;
   const g = new THREE.Group();
   const m = new THREE.Mesh(bustGeometry(R, BUST_CUT), paintMaterial2(randomLook()));
+  m.material.userData.u.uY0.value = R.box.min.y; m.material.userData.u.uK.value = R.height / 1.903;
   m.position.y = -(R.box.min.y + BUST_CUT);
   m.castShadow = false; m.receiveShadow = true;
   const holder = new THREE.Group(); holder.scale.setScalar(scale); holder.add(m); g.add(holder);
@@ -265,7 +266,7 @@ function createRawHuman({ height = 1.8, hero = false } = {}) {
 const JOINTS = {
   hips: [0, 0.93, -0.01], spine: [0, 1.06, -0.02], chest: [0, 1.26, -0.02], neck: [0, 1.56, -0.03], head: [0, 1.655, -0.01],
   thigh: [0.095, 0.90, -0.01], shin: [0.125, 0.52, -0.04], foot: [0.152, 0.095, -0.065],
-  upper: [0.215, 1.43, -0.02], fore: [0.421, 1.16, -0.02], hand: [0.54, 0.99, -0.01],
+  upper: [0.215, 1.43, -0.02], fore: [0.421, 1.16, -0.02], hand: [0.54, 0.99, -0.01], fing: [0.578, 0.94, -0.01],
 };
 const TORSO_HALF = [[0.86, 0.200], [0.90, 0.198], [1.00, 0.186], [1.10, 0.167], [1.20, 0.153], [1.26, 0.164], [1.30, 0.179], [1.34, 0.192], [1.38, 0.205]];
 const sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -274,7 +275,7 @@ function torsoHalf(y) {
   for (let i = 1; i < TORSO_HALF.length; i++) if (y <= TORSO_HALF[i][0]) { const [y0, a] = TORSO_HALF[i - 1], [y1, b] = TORSO_HALF[i]; return a + (b - a) * (y - y0) / (y1 - y0); }
   return TORSO_HALF[TORSO_HALF.length - 1][1];
 }
-const BONE_NAMES = ['hips', 'spine', 'chest', 'neck', 'head', 'thigh1', 'shin1', 'foot1', 'upper1', 'fore1', 'hand1', 'thigh-1', 'shin-1', 'foot-1', 'upper-1', 'fore-1', 'hand-1'];
+const BONE_NAMES = ['hips', 'spine', 'chest', 'neck', 'head', 'thigh1', 'shin1', 'foot1', 'upper1', 'fore1', 'hand1', 'thigh-1', 'shin-1', 'foot-1', 'upper-1', 'fore-1', 'hand-1', 'fing1', 'fing-1'];
 
 function buildSkin(R) {
   if (R.skin) return R.skin;
@@ -316,7 +317,8 @@ function buildSkin(R) {
     if (armW > legW && armW > 0.001) {
       limbW = armW;
       limb = t < (tE + tWr) / 2 ? [['upper' + side, 1 - sst(tE - 0.035, tE + 0.035, t)], ['fore' + side, sst(tE - 0.035, tE + 0.035, t)]]
-        : [['fore' + side, 1 - sst(tWr - 0.03, tWr + 0.03, t)], ['hand' + side, sst(tWr - 0.03, tWr + 0.03, t)]];
+        : t < tWr + 0.045 ? [['fore' + side, 1 - sst(tWr - 0.03, tWr + 0.03, t)], ['hand' + side, sst(tWr - 0.03, tWr + 0.03, t)]]
+        : [['hand' + side, 1 - sst(tWr + 0.05, tWr + 0.072, t)], ['fing' + side, sst(tWr + 0.05, tWr + 0.072, t)]];   // dedos (dobram para fechar a mão)
     } else if (legW > 0.001) {
       limbW = legW;
       if (y > 0.30) { const w = 1 - sst(0.475, 0.565, y); limb = [['thigh' + side, 1 - w], ['shin' + side, w]]; }
@@ -358,11 +360,15 @@ function createSkinnedHuman({ height = 1.86, hero = false, look = null } = {}) {
   for (const sd of [1, -1]) {
     const thigh = mk('thigh' + sd, hips, J('thigh', sd)), shin = mk('shin' + sd, thigh, J('shin', sd)), foot = mk('foot' + sd, shin, J('foot', sd));
     const upper = mk('upper' + sd, chest, J('upper', sd)), fore = mk('fore' + sd, upper, J('fore', sd)), hand = mk('hand' + sd, fore, J('hand', sd));
-    legs.push({ thigh, shin, foot, side: sd }); arms.push({ upper, fore, wrist: hand, side: sd });
+    const fing = mk('fing' + sd, hand, J('fing', sd));
+    // ponto de pegada: centro da palma (objetos seguros na mão ficam presos aqui)
+    const grip = new THREE.Object3D(); grip.position.copy(J('fing', sd)).sub(J('hand', sd)).multiplyScalar(0.55); grip.position.x -= sd * 0.012 * k; hand.add(grip); byName['grip' + sd] = grip;
+    legs.push({ thigh, shin, foot, side: sd }); arms.push({ upper, fore, wrist: hand, fing, side: sd });
   }
   for (const nm of BONE_NAMES) bones.push(byName[nm]);
   const lk = { ...randomLook(), ...(look || {}) };
   const mesh = new THREE.SkinnedMesh(geo, paintMaterial2(lk));
+  mesh.material.userData.u.uY0.value = y0; mesh.material.userData.u.uK.value = k;
   mesh.castShadow = hero; mesh.receiveShadow = true; mesh.frustumCulled = !hero;
   mesh.add(rootBone);
   mesh.updateMatrixWorld(true);
@@ -373,7 +379,7 @@ function createSkinnedHuman({ height = 1.86, hero = false, look = null } = {}) {
   holder.add(mesh);
   const root = new THREE.Group(); root.add(holder);
   // braço aberto ~37° na A-pose: abaixa só 0,38 rad (o resto fica natural, sem esmagar o ombro)
-  const animate = makeAnimator({ hips, spine, chest, head, legs, arms }, { hipBase: J('hips').y, armDown: 0.38, hs: 1, breatheScale: false });
+  const animate = makeAnimator({ hips, spine, chest, head, legs, arms }, { hipBase: J('hips').y, armDown: 0.38, hs: 1, breatheScale: false, wristFix: 0.22 });
   const bonesOut = Object.assign({}, byName, { 'hand-1': byName['hand-1'], head });
   // ---- roupa trocável (loja / personagem): cores, tipo de peça, boné e logo no peito ----
   const U = mesh.material.userData.u;
@@ -406,7 +412,45 @@ function createSkinnedHuman({ height = 1.86, hero = false, look = null } = {}) {
       }
     }
   }
-  return { root, animate, height, bones: bonesOut, setOutfit, look: lk, raw: true };
+  // ---- objetos na mão: preso na palma ('grip'), em pé ('upright': copo, lanche, sacola) ou virado para os olhos ('read': prancheta) ----
+  const held = [];
+  const _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _h = new THREE.Vector3();
+  function hold(obj, side = -1, mode = 'grip', offset = null) {
+    release(obj);
+    byName['grip' + side].add(obj);
+    held.push({ obj, side, mode, offset: offset || new THREE.Vector3() });
+    if (mode === 'grip') obj.position.copy(offset || obj.position);
+  }
+  function release(obj) {
+    const i = held.findIndex((h) => h.obj === obj);
+    if (i >= 0) { held.splice(i, 1); obj.removeFromParent(); }
+  }
+  function animateHeld(dt, o = {}) {
+    const hasL = held.some((h) => h.side === -1), hasR = held.some((h) => h.side === 1);
+    animate(dt, { ...o, hold: o.hold || (hasL && !o.pose), holdR: o.holdR || (hasR && !o.pose) });
+    if (!held.length || !root.visible) return;
+    root.updateMatrixWorld(true);
+    for (const h of held) {
+      if (h.mode === 'grip') continue;
+      const g = byName['grip' + h.side]; g.getWorldPosition(_p);
+      const sc = 1 / holder.scale.x;   // o objeto vive dentro do esqueleto (escala do boneco)
+      if (h.mode === 'upright') {   // em pé no mundo (só o giro do corpo), preso na palma
+        root.getWorldQuaternion(_q);
+        const wp = _p.clone().add(h.offset.clone().applyQuaternion(_q));
+        h.obj.position.copy(h.obj.parent.worldToLocal(wp));
+        const pq = new THREE.Quaternion(); h.obj.parent.getWorldQuaternion(pq);
+        h.obj.quaternion.copy(pq.invert().multiply(_q));
+      } else if (h.mode === 'read') {   // prancheta: borda de baixo na mão, frente virada para os olhos
+        head.getWorldPosition(_h); _h.y += 0.08;
+        const up = new THREE.Vector3().subVectors(_h, _p); up.y = Math.max(up.y, 0.25); up.normalize();
+        const center = _p.clone().addScaledVector(up, 0.13);
+        h.obj.position.copy(h.obj.parent.worldToLocal(center));
+        h.obj.lookAt(_h);
+      }
+      h.obj.scale.setScalar(sc);
+    }
+  }
+  return { root, animate: animateHeld, height, bones: bonesOut, setOutfit, look: lk, raw: true, hold, release };
 }
 
 // ---------- Aparência: tons de pele, roupas e cabelo ----------
@@ -415,11 +459,12 @@ const SHIRT_COLS = ['#f4f4f1', '#1d1f24', '#c8202c', '#2f78c4', '#2bb3a8', '#f5a
 const PANTS_COLS = [['#2c4a78', 1], ['#1f2f4d', 1], ['#5d7fa8', 1], ['#1d1e22', 0], ['#b49a6c', 0], ['#e8e2d2', 0], ['#4b5563', 0], ['#3b4f3a', 0]];
 const SHOE_COLS = ['#f2f2f2', '#16161a', '#7a4a2a', '#c8202c', '#2a6fd1', '#9aa3ad'];
 const HAIR_COLS = ['#16110e', '#2b1d14', '#4a3020', '#7a5232', '#b08a55', '#d8c08a', '#3a3a3a'];
+const EYE_COLS = ['#3b2414', '#4a2f1c', '#2a1a10', '#5a4a2a', '#3d5a6e', '#4f6b3a'];
 const pickR = (a) => a[Math.floor(Math.random() * a.length)];
 export function randomLook() {
   const [pants, denim] = pickR(PANTS_COLS);
   return { skin: pickR(SKIN_TONES2), shirt: pickR(SHIRT_COLS), pants, denim, longPants: Math.random() < 0.7, longSleeve: Math.random() < 0.25,
-    pattern: Math.random() < 0.7 ? 0 : Math.random() < 0.5 ? 1 : 2, shoes: pickR(SHOE_COLS), hair: pickR(HAIR_COLS) };
+    pattern: Math.random() < 0.7 ? 0 : Math.random() < 0.5 ? 1 : 2, shoes: pickR(SHOE_COLS), hair: pickR(HAIR_COLS), eye: pickR(EYE_COLS) };
 }
 
 // Material com pintura por zona + tecido procedural (fixo no corpo: usa a posição de repouso)
@@ -429,23 +474,76 @@ function paintMaterial2(l) {
   const u = {
     uSkin: { value: new THREE.Color(l.skin) }, uShirt: { value: new THREE.Color(l.shirt) }, uPants: { value: new THREE.Color(l.pants) },
     uShoes: { value: new THREE.Color(l.shoes) }, uHair: { value: new THREE.Color(l.hair) },
+    uY0: { value: -0.952 }, uK: { value: 1 }, uEye: { value: new THREE.Color(l.eye || '#4a2f1c') }, uFem: { value: l.female ? 1 : 0 },
     uLongPants: { value: l.longPants ? 1 : 0 }, uLongSleeve: { value: l.longSleeve ? 1 : 0 }, uPattern: { value: l.pattern || 0 }, uDenim: { value: l.denim ? 1 : 0 },
   };
   m.userData.u = u;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = 'attribute float zone;\nflat varying float vZone;\nvarying vec3 vRest;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vZone = zone; vRest = position;');
-    sh.fragmentShader = `uniform vec3 uSkin, uShirt, uPants, uShoes, uHair; uniform float uLongPants, uLongSleeve, uPattern, uDenim;
+    sh.fragmentShader = `uniform vec3 uSkin, uShirt, uPants, uShoes, uHair, uEye; uniform float uLongPants, uLongSleeve, uPattern, uDenim, uY0, uK, uFem;
       flat varying float vZone; varying vec3 vRest;
       float hh(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
       float vn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(mix(hh(i), hh(i + vec3(1,0,0)), f.x), mix(hh(i + vec3(0,1,0)), hh(i + vec3(1,1,0)), f.x), f.y),
                    mix(mix(hh(i + vec3(0,0,1)), hh(i + vec3(1,0,1)), f.x), mix(hh(i + vec3(0,1,1)), hh(i + vec3(1,1,1)), f.x), f.y), f.z); }
       float zRough = 0.55; float zSheen = 1.0;
+      float ell(vec2 p, vec2 c, vec2 r) { vec2 d = (p - c) / r; return dot(d, d); }
+      // Rosto pintado na pele (coordenadas do modelo de referência: pés em y = 0, frente em +z)
+      vec3 face(vec3 col, vec3 q) {
+        if (q.z < 0.045 || q.y < 1.66 || q.y > 1.86) return col;
+        float ax = abs(q.x);
+        vec2 e = vec2(ax, q.y);
+        // olheira / cavidade dos olhos
+        col *= 1.0 - 0.10 * smoothstep(1.6, 0.4, ell(e, vec2(0.034, 1.777), vec2(0.024, 0.014)));
+        // olho: branco, íris, pupila, pálpebra e cílios
+        float eo = ell(e, vec2(0.034, 1.7765), vec2(0.0135, 0.0058));
+        if (eo < 1.0 && q.z > 0.07) {
+          vec3 w = vec3(0.93, 0.91, 0.88);
+          float ir = length((e - vec2(0.0335, 1.7765)) / vec2(1.0, 1.05));
+          w = mix(uEye * (0.8 + 0.4 * smoothstep(0.0, 0.0052, ir)), w, smoothstep(0.0047, 0.0054, ir));
+          w = mix(vec3(0.02), w, smoothstep(0.0018, 0.0024, ir));
+          w += vec3(0.6) * smoothstep(0.0012, 0.0, length(e - vec2(0.0318, 1.7782)));          // brilho
+          w *= 1.0 - 0.35 * smoothstep(0.0, 0.004, q.y - 1.7765);                                // sombra da pálpebra
+          col = mix(col, w, smoothstep(1.0, 0.75, eo));
+        }
+        float lid = abs(sqrt(max(eo, 0.0)) - 1.0);
+        col = mix(col, vec3(0.08, 0.05, 0.04), smoothstep(0.22, 0.0, lid) * step(1.7755, q.y) * smoothstep(0.0215, 0.0175, abs(ax - 0.034)) * (0.85 + 0.15 * uFem));
+        // sobrancelhas (arco)
+        float bx = (ax - 0.036) / 0.022;
+        float by = 1.7975 + 0.0035 * (1.0 - bx * bx) - (uFem > 0.5 ? 0.0 : 0.0006);
+        float bw = (uFem > 0.5 ? 0.0018 : 0.0030) * (1.0 - 0.45 * clamp(bx, 0.0, 1.0));
+        float brow = smoothstep(bw, bw * 0.4, abs(q.y - by)) * smoothstep(1.05, 0.85, abs(bx)) * step(0.012, ax);
+        col = mix(col, uHair * 0.55, brow * 0.9);
+        // nariz: narinas
+        col *= 1.0 - 0.45 * smoothstep(1.0, 0.2, ell(vec2(ax, q.y), vec2(0.011, 1.731), vec2(0.0055, 0.0028)));
+        // lábios
+        float lu = ell(vec2(q.x, q.y), vec2(0.0, 1.7005), vec2(0.0225, 0.0052)), ld = ell(vec2(q.x, q.y), vec2(0.0, 1.6935), vec2(0.0205, 0.0058));
+        vec3 lipC = uSkin * vec3(0.78, 0.52, 0.50) * (uFem > 0.5 ? vec3(1.15, 0.75, 0.8) : vec3(1.0));
+        col = mix(col, lipC, smoothstep(1.0, 0.6, min(lu, ld)) * 0.9);
+        col = mix(col, vec3(0.18, 0.08, 0.07), smoothstep(0.0012, 0.0, abs(q.y - 1.697)) * smoothstep(0.022, 0.016, ax));   // linha da boca
+        // bochechas levemente rosadas
+        col = mix(col, col * vec3(1.06, 0.93, 0.92), smoothstep(1.0, 0.0, ell(e, vec2(0.05, 1.735), vec2(0.022, 0.02))) * 0.5);
+        return col;
+      }
       ` + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         int zn = int(vZone + 0.5);
         vec3 P = vRest;
+        vec3 Q = vec3(P.x / uK, (P.y - uY0) / uK, P.z / uK);
+        float qax = abs(Q.x);
+        // linha do cabelo e gola recalculadas por pixel (bordas lisas em vez de serrilhadas)
+        if ((zn == 0 || zn == 1) && Q.y > 1.62) {
+          float front = 1.842 - 0.008 * smoothstep(0.035, 0.075, qax) + 0.003 * (vn(vec3(Q.x * 180.0, 0.0, Q.z * 180.0)) - 0.5) + 0.004 * smoothstep(0.012, 0.0, abs(Q.x - 0.02)) * 0.0;
+          bool hairPx = Q.y > front || (Q.y > 1.66 && Q.z < -0.045 + (Q.y - 1.66) * 0.1) || (Q.y > 1.745 && Q.z < -0.004 + (Q.y - 1.745) * 0.32 && qax > 0.072);
+          zn = hairPx ? 1 : 0;
+        }
+        if ((zn == 0 || zn == 2) && Q.y > 1.40 && Q.y < 1.66 && qax < 0.17) {
+          float r = length(vec2(Q.x, Q.z + 0.015));
+          float collar = Q.z > 0.0 ? 1.538 + 7.0 * qax * qax : 1.585;   // gola careca: desce na frente
+          zn = (Q.y > collar && r < 0.135) ? 0 : 2;
+          if (Q.y > 1.62) zn = 0;
+        }
         bool shirt = zn == 2 || zn == 3 || (zn == 4 && uLongSleeve > 0.5) || (zn == 10 && uLongSleeve > 0.5);
         bool pants = zn == 6 || (zn == 7 && uLongPants > 0.5);
         vec3 col = uSkin;
@@ -478,6 +576,7 @@ function paintMaterial2(l) {
           col = vec3(0.92, 0.91, 0.88); zRough = 0.7;
         } else {                                         // pele
           col = uSkin * (0.96 + 0.06 * vn(P * 120.0));
+          col = face(col, Q);
           zRough = 0.5;
         }
         diffuseColor.rgb = col;`)

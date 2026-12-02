@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
+const FING_SIGN = -1;   // dedos dobram para dentro da palma
 
 export function createMannequin({ color = '#f4f4f2', joint = '#c9c9c9', accent = null } = {}) {
   // Todas as peças viram UMA malha com esqueleto (1 draw call por boneco).
@@ -95,7 +96,7 @@ export function createMannequin({ color = '#f4f4f2', joint = '#c9c9c9', accent =
 }
 
 // Animação procedural compartilhada (manequim e personagem com esqueleto).
-export function makeAnimator({ hips, spine, chest, head, legs, arms }, { hipBase = 0.98, armDown = 0, hs = 1, breatheScale = true } = {}) {
+export function makeAnimator({ hips, spine, chest, head, legs, arms }, { hipBase = 0.98, armDown = 0, hs = 1, breatheScale = true, wristFix = 0 } = {}) {
   const st = { phase: 0, t: 0 };
   const pose = {};
   const set = (key, obj, axis, target, k, dt) => {
@@ -104,12 +105,13 @@ export function makeAnimator({ hips, spine, chest, head, legs, arms }, { hipBase
     obj.rotation[axis] = pose[id];
   };
 
-  return function animate(dt, { speed = 0, grounded = true, vy = 0, hold = false }) {
+  return function animate(dt, { speed = 0, grounded = true, vy = 0, hold = false, holdR = false, pose: special = null }) {
     st.t += dt;
     const walk = Math.min(1, speed / 2.0), run = Math.max(0, Math.min(1, (speed - 2.6) / 3.2));
     st.phase += dt * (speed > 0.1 ? 2.6 + speed * 1.1 : 0);
     const ph = st.phase;
     const k = 14;
+    const specArms = !special ? [] : (special === 'eat' || special === 'point') ? [1] : [1, -1];
     const amp = 0.55 * walk + 0.35 * run;
     let hipsY = hipBase, lean = 0.05 * walk + 0.2 * run;
 
@@ -138,7 +140,7 @@ export function makeAnimator({ hips, spine, chest, head, legs, arms }, { hipBase
       for (const a of arms) {
         const p = ph + (a.side > 0 ? Math.PI : 0);
         const idle = (1 - walk) * Math.sin(st.t * 1.6) * 0.03;
-        if (!(hold && a.side === -1)) {
+        if (specArms.includes(a.side)) { /* pose especial abaixo */ } else if (!(hold && a.side === -1)) {
           set('ua' + a.side, a.upper, 'x', -Math.sin(p) * (0.45 * walk + 0.4 * run) + idle, k, dt);
           set('uz' + a.side, a.upper, 'z', a.side * (0.07 + 0.08 * run) - a.side * armDown, k, dt);
           set('fa' + a.side, a.fore, 'x', -(0.18 + 0.35 * walk + 0.9 * run), k, dt);
@@ -149,6 +151,29 @@ export function makeAnimator({ hips, spine, chest, head, legs, arms }, { hipBase
         }
       }
       hipsY = hipBase - Math.abs(Math.cos(ph)) * (0.03 * walk + 0.05 * run) * hs - 0.03 * run * hs;
+    }
+    // mãos: pulso alinhado ao antebraço e dedos relaxados (meio fechados); fechados ao segurar algo
+    for (const a of arms) {
+      if (!a.fing) continue;
+      const holding = (hold && a.side === -1) || (holdR && a.side === 1);
+      set('wz' + a.side, a.wrist, 'z', a.side * wristFix, 10, dt);
+      set('fg' + a.side, a.fing, 'z', a.side * (holding ? FING_SIGN * 1.35 : FING_SIGN * (0.32 + 0.3 * run)), 12, dt);
+    }
+    if (special === 'hands-up') for (const a of arms) {          // rendido (mãos para cima)
+      set('ua' + a.side, a.upper, 'x', -0.2, 10, dt); set('uz' + a.side, a.upper, 'z', a.side * 2.3, 10, dt); set('fa' + a.side, a.fore, 'x', -1.2, 10, dt);
+    } else if (special === 'cuffed') for (const a of arms) {     // algemado (mãos para trás)
+      set('ua' + a.side, a.upper, 'x', 0.45, 10, dt); set('uz' + a.side, a.upper, 'z', a.side * 0.05 - a.side * armDown, 10, dt); set('fa' + a.side, a.fore, 'x', -0.6, 10, dt);
+    } else if (special === 'eat') for (const a of arms) {        // comendo / bebendo (mão direita na boca)
+      if (a.side !== 1) continue;
+      const bite = 0.5 + 0.5 * Math.sin(st.t * 2.2);
+      set('ua' + a.side, a.upper, 'x', -0.75 - 0.25 * bite, 8, dt); set('uz' + a.side, a.upper, 'z', a.side * 0.25 - a.side * armDown, 8, dt); set('fa' + a.side, a.fore, 'x', -1.6 - 0.5 * bite, 8, dt);
+    } else if (special === 'frisk') for (const a of arms) {      // revistando (braços à frente, mexendo)
+      const w = Math.sin(st.t * 5 + a.side) * 0.25;
+      set('ua' + a.side, a.upper, 'x', -0.85 + w, 8, dt); set('uz' + a.side, a.upper, 'z', a.side * 0.15 - a.side * armDown, 8, dt); set('fa' + a.side, a.fore, 'x', -0.5, 8, dt);
+    } else if (special === 'grab') for (const a of arms) {       // agarrando / puxando a bolsa
+      set('ua' + a.side, a.upper, 'x', -1.15, 12, dt); set('uz' + a.side, a.upper, 'z', a.side * 0.1 - a.side * armDown, 12, dt); set('fa' + a.side, a.fore, 'x', -0.3, 12, dt);
+    } else if (special === 'point') { const a = arms.find((q) => q.side === 1);   // policial apontando
+      set('ua1', a.upper, 'x', -1.45, 10, dt); set('uz1', a.upper, 'z', 0.05 - armDown, 10, dt); set('fa1', a.fore, 'x', -0.1, 10, dt);
     }
     pose.hy = damp(pose.hy ?? hipBase, hipsY, 18, dt);
     hips.position.y = pose.hy;

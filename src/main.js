@@ -8,7 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import * as TX from './textures.js';
 import { buildCity, roadLine, R, PIER, SHORE_X, PROM_X0, PROM_X1, EXT, ISLAND, YARD } from './city.js';
 import { Vehicles, sharedCarMats, setVehicleTemplates } from './vehicles.js';
-import { loadAssets } from './assets.js';
+import { loadAssets, loadTrees } from './assets.js';
 import { Works } from './works.js';
 import { Shops } from './shops.js';
 import { Buses } from './buses.js';
@@ -96,7 +96,7 @@ scene.add(nightDome);
 stars.renderOrder = 0;
 
 // ---------- Mundo ----------
-const world = buildCity(scene, { low: LOW });
+const world = buildCity(scene, { low: LOW, trees: await loadTrees() });
 const houses = world.homes;
 const ASSETS = await loadAssets(() => {});
 setVehicleTemplates(ASSETS.vehicles);
@@ -663,5 +663,5 @@ onSettings((st) => {
   if (want !== quality) { quality = want; dynScale = 1; setupComposer(); }
 });
 if (window.__menu.wantPlay || params.has('play')) begin();
-window.__game = { houses, renderer, buses, input, works, shops, npcs, player, cam, vehicles, world, setPreset, get driven() { return driven; }, tryCar };
+window.__game = { hero, houses, renderer, buses, input, works, shops, npcs, player, cam, vehicles, world, setPreset, get driven() { return driven; }, tryCar };
 frame();

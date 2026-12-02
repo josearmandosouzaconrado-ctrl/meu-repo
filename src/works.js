@@ -487,7 +487,7 @@ export class Works {
     const car = tr.car; tr.t += dt;
     if (ctx.driven === car) {   // jogador roubou o caminhão: sai da missão, outro vem no lugar
       car.mission = false; tr.dead = true; tr.label.visible = false; tr.driver.root.visible = false;
-      if (tr.clip) tr.clip.removeFromParent();
+      if (tr.clip) { if (tr.driver.release) tr.driver.release(tr.clip); tr.clip.removeFromParent(); }
       this.requests = this.requests.filter((r) => r.truck !== tr);
       if (this.exc.job && this.exc.job.truck === tr) { this.exc.job = null; this.exc.state = 'idle'; this.exc.lump.visible = false; }
       this.respawn.push({ model: tr.model, t: 20 });
@@ -509,8 +509,8 @@ export class Works {
         if (k >= 1) {
           tr.state = 'reading'; tr.t = 0;
           tr.clip = clipboard(tr.order);
-          dr.bones['hand-1'].add(tr.clip);
-          tr.clip.position.set(0.02, -0.12, 0.06); tr.clip.rotation.set(-0.9, 0.35, 0);
+          if (dr.hold) dr.hold(tr.clip, -1, 'read');
+          else { dr.bones['hand-1'].add(tr.clip); tr.clip.position.set(0.02, -0.12, 0.06); tr.clip.rotation.set(-0.9, 0.35, 0); }
         }
         break;
       }
@@ -528,7 +528,7 @@ export class Works {
         dr.root.rotation.y = car.heading + Math.PI - 0.45;
         dr.animate(dt, { speed: 0, hold: true });
         this.setLabelProgress(tr);
-        if (tr.loaded) { tr.state = 'driverIn'; tr.t = 0; if (tr.clip) { tr.clip.removeFromParent(); tr.clip = null; } }
+        if (tr.loaded) { tr.state = 'driverIn'; tr.t = 0; if (tr.clip) { if (dr.release) dr.release(tr.clip); tr.clip.removeFromParent(); tr.clip = null; } }
         break;
       case 'driverIn': {
         const k = Math.min(1, tr.t / 1.6); walk(spot, door, k);

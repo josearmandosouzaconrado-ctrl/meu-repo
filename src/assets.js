@@ -11,6 +11,40 @@ export const glassMat = new THREE.MeshPhysicalMaterial({
   color: '#0a1016', transparent: true, opacity: 0.3, roughness: 0.03, metalness: 0.1, envMapIntensity: 1.6, depthWrite: false, side: THREE.DoubleSide,
 });
 
+// Árvores e arbusto feitos no Blender (tools/blender_trees.py → assets/trees.glb)
+export async function loadTrees() {
+  const g = await load('assets/trees.glb').catch(() => null);
+  if (!g) return null;
+  const byName = {};
+  g.scene.traverse((o) => { if (o.isMesh) byName[o.name] = o; });
+  const prep = (o, leaves) => {
+    if (!o) return null;
+    const geo = o.geometry.clone(); o.material = o.material.clone();
+    if (leaves) {   // normais "esféricas" a partir do centro da copa: luz suave como uma copa de verdade
+      geo.computeBoundingBox(); const c = geo.boundingBox.getCenter(new THREE.Vector3()); c.y -= (geo.boundingBox.max.y - geo.boundingBox.min.y) * 0.15;
+      const P = geo.attributes.position, N = geo.attributes.normal, v = new THREE.Vector3();
+      for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).sub(c).normalize(); N.setXYZ(i, v.x, v.y, v.z); }
+      N.needsUpdate = true;
+      const m = o.material; m.alphaTest = 0.45; m.transparent = false; m.side = THREE.DoubleSide; m.roughness = 0.8; m.metalness = 0;
+      if (m.map) m.map.anisotropy = 4;
+      m.alphaTest = 0.4; m.depthWrite = true;   // o glTF veio como BLEND (sem gravar profundidade): vira recorte
+      // de longe o mipmap "apaga" as folhas (alpha médio cai): reforça o alpha conforme o nível de mip
+      m.onBeforeCompile = (sh) => {
+        sh.fragmentShader = sh.fragmentShader.replace('#include <alphatest_fragment>', `
+          #ifdef USE_MAP
+            vec2 ddx = dFdx(vMapUv * 512.0), ddy = dFdy(vMapUv * 512.0);
+            diffuseColor.a *= 1.0 + 0.45 * max(0.0, 0.5 * log2(max(dot(ddx, ddx), dot(ddy, ddy))));
+          #endif
+          if (diffuseColor.a < alphaTest) discard;`);
+      };
+      m.customProgramCacheKey = () => 'leafMip';
+    } else { o.material.roughness = 0.95; o.material.metalness = 0; }
+    return { geo, mat: o.material };
+  };
+  const variants = [0, 1, 2].map((i) => ({ trunk: prep(byName['tree' + i + '_trunk'], false), leaves: prep(byName['tree' + i + '_leaves'], true) })).filter((v) => v.trunk && v.leaves);
+  return { variants, bush: prep(byName.bush0_leaves, true) };
+}
+
 export async function loadAssets(onStep = () => {}) {
   const [man, manLo, manNpc, veh, miami] = await Promise.all([
     load('assets/man.glb').then((r) => { onStep('personagem'); return r; }),
