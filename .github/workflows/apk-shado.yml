@@ -1,0 +1,139 @@
+name: APK Shado (Godot)
+
+# Gera o APK Android do jogo e publica numa Release do GitHub
+# (aba "Releases" do repositório → shado-apk → Shado.apk).
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "project.godot"
+      - "export_presets.cfg"
+      - "scripts/**"
+      - "scenes/**"
+      - "data/**"
+      - "assets/**"
+      - ".github/workflows/apk-shado.yml"
+
+env:
+  GODOT_VERSION: "4.3"
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache do Godot e dos templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-android-templates
+
+      - name: Baixar Godot e templates de exportação Android
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          wget -q "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          wget -q "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          tdir="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$tdir"
+          unzip -q -j "Godot_v${GODOT_VERSION}-stable_export_templates.tpz" \
+            templates/android_debug.apk templates/android_release.apk templates/version.txt -d "$tdir"
+          rm -f ./*.tpz ./*.zip
+
+      # A mesma chave em todos os builds deixa instalar a versão nova por cima
+      # da antiga. Com os secrets ANDROID_KEYSTORE_* configurados, usa a sua.
+      - name: Cache da chave de assinatura
+        uses: actions/cache@v4
+        with:
+          path: ~/keys
+          key: shado-android-keystore-v1
+
+      - name: Chave de assinatura
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_USER: ${{ secrets.ANDROID_KEYSTORE_USER }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -e
+          mkdir -p "$HOME/keys"
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$HOME/keys/user.keystore"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$HOME/keys/user.keystore" >> "$GITHUB_ENV"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=$KEYSTORE_USER" >> "$GITHUB_ENV"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=$KEYSTORE_PASS" >> "$GITHUB_ENV"
+          else
+            if [ ! -f "$HOME/keys/release.keystore" ]; then
+              keytool -genkeypair -keystore "$HOME/keys/release.keystore" -storepass shado-ci-key \
+                -alias shado -keypass shado-ci-key -keyalg RSA -keysize 2048 -validity 10000 \
+                -dname "CN=Shado CI,C=BR"
+            fi
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$HOME/keys/release.keystore" >> "$GITHUB_ENV"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=shado" >> "$GITHUB_ENV"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=shado-ci-key" >> "$GITHUB_ENV"
+          fi
+          if [ ! -f "$HOME/keys/debug.keystore" ]; then
+            keytool -genkeypair -keystore "$HOME/keys/debug.keystore" -storepass android -alias androiddebugkey \
+              -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Configuração do editor (SDK Android e JDK)
+        run: |
+          set -e
+          mkdir -p "$HOME/.config/godot"
+          for f in editor_settings-4.tres editor_settings-4.3.tres; do
+            printf '%s\n' \
+              '[gd_resource type="EditorSettings" format=3]' '' '[resource]' \
+              "export/android/android_sdk_path = \"$ANDROID_SDK_ROOT\"" \
+              "export/android/java_sdk_path = \"$JAVA_HOME\"" \
+              "export/android/debug_keystore = \"$HOME/keys/debug.keystore\"" \
+              'export/android/debug_keystore_user = "androiddebugkey"' \
+              'export/android/debug_keystore_pass = "android"' > "$HOME/.config/godot/$f"
+          done
+          cat "$HOME/.config/godot/editor_settings-4.3.tres"
+
+      - name: Número da versão
+        run: sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/" export_presets.cfg
+
+      - name: Importar projeto
+        run: ./godot --headless --path . --import || true
+
+      - name: Exportar APK
+        run: |
+          set -e
+          mkdir -p build
+          ./godot --headless --path . --export-release "Android" build/Shado.apk
+          ls -la build
+          test -s build/Shado.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Shado-apk
+          path: build/Shado.apk
+          if-no-files-found: error
+
+      - name: Publicar na Release "shado-apk"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          gh release delete shado-apk --cleanup-tag -y || true
+          gh release create shado-apk build/Shado.apk \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "Shado — APK #${{ github.run_number }} (${GITHUB_REF_NAME})" \
+            --notes "APK Android gerado automaticamente do commit ${GITHUB_SHA::7}. Baixe Shado.apk no celular e instale (permita instalar de fontes desconhecidas)."
