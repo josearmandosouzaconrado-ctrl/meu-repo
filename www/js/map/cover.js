@@ -9,6 +9,7 @@
  */
 import { distToSeg, distToPolyline, pointInPoly } from '../engine.js';
 import { deepY } from './coast.js';
+import { waterAt, WATER } from './water.js';
 
 export const COVER = { OPEN: 0, LIGHT: 1, HEAVY: 2, BLOCKED: 3 };
 
@@ -94,6 +95,15 @@ export class CoverGrid {
       for (let i = 0; i < this.cols; i++) {
         const px = (i + 0.5) * c, j0 = Math.max(0, Math.floor(deepY(px) / c));
         for (let j = j0; j < this.rows; j++) if ((j + 0.5) * c > deepY(px)) this.data[j * this.cols + i] = B;
+      }
+    }
+    if (d.water) {
+      // rio/canal: água funda bloqueada (só se atravessa pelas pontes); pântano raso é aberto (vadeável)
+      const wm = d.water.grid;
+      for (let j = 0; j < this.rows; j++) {
+        for (let i = 0; i < this.cols; i++) {
+          if (waterAt(wm, (i + 0.5) * c, (j + 0.5) * c) === WATER.DEEP) this.data[j * this.cols + i] = B;
+        }
       }
     }
     for (const fl of d.fallen) {

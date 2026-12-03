@@ -51,7 +51,7 @@ onmessage = (e) => {
   try {
     if (m.type === 'init') {
       CH = m.CH; PAD = m.PAD; cols = m.cols;
-      d = generateMap(m.seed);
+      d = generateMap(m.seed, m.kind);
       res = createResources();
       const n = m.cols * m.rows;
       for (let i = 0; i < n; i++) {

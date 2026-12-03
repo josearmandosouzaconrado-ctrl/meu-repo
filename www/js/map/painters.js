@@ -12,6 +12,7 @@
  */
 import { makeCanvas, hash2, tileNoise, RNG, TAU, bbHit, offsetLine, clamp, SUN, LIGHT_DIR } from '../engine.js';
 import { COAST, shoreY, wetY, duneFootY, grassY } from './coast.js';
+import { paintWater, paintBridges, paintRails, paintReed } from './paint-water.js';
 
 const SHADOW_REACH = 150 * Math.hypot(SUN.x, SUN.y) + 36;
 const LVL = [0.74, 0.86, 0.96, 1.06, 1.16];
@@ -655,6 +656,7 @@ function paintShards(ctx, d, q) {
 function paintBushes(ctx, d, q) {
   for (const b of d.bushes) {
     if (!bbHit(b.bb, q)) continue;
+    if (b.reed) { paintReed(ctx, b); continue; }
     const bl = b.blobs;
     const pass = (col, off, sc) => {
       ctx.fillStyle = col;
@@ -1124,7 +1126,10 @@ export function paintChunk(ctx, d, res, q, scale, shadowCanvas, pad) {
   paintTufts(ctx, q);
   paintCoast(ctx, d, q);
   paintFields(ctx, d, q);
+  paintWater(ctx, d, q);
   paintRoads(ctx, d, res, q, cobble);
+  paintBridges(ctx, d, q);
+  paintRails(ctx, d, q);
   paintPatches(ctx, d, q);
   paintTrenches(ctx, d, q);
   paintFloors(ctx, d, q);

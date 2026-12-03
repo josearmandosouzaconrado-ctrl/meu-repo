@@ -22,6 +22,7 @@ import { vibrate } from './settings.js';
 import { COVER } from './map/cover.js';
 import { clamp, easeOutCubic, makeCanvas, TAU } from './engine.js';
 import { SquadHud } from './ui/hud.js';
+import { CallinPanel } from './ui/callin.js';
 
 const COVER_COLORS = ['#e8483a', '#f4c430', '#3fd46a']; // aberto, leve, pesada
 const COVER_LABELS = ['CAMPO ABERTO', 'COBERTURA LEVE', 'COBERTURA PESADA'];
@@ -70,6 +71,8 @@ export class UI {
     this.panMode = false;
     this.abilityArmed = null; // esquadrão que vai lançar granada no próximo toque
     this.reverseArmed = false; // próxima ordem de mover dos tanques: marcha à ré
+    this.strikeArmed = null;   // carta de apoio aéreo: o próximo toque é o alvo
+    this.strike = { sx: 0, sy: 0, down: false };
     this.time = 0;
     this.preview = { active: false, sx: 0, sy: 0, fx: 0, fy: 0, wx: 0, wy: 0, v: 0, ok: true, t: 0, alpha: 0, mouse: false, orders: false, enemy: null, ability: false };
     this.box = { active: false, wx0: 0, wy0: 0, x0: 0, y0: 0, x1: 0, y1: 0, alpha: 0 };
@@ -93,6 +96,7 @@ export class UI {
     this.units = units;
     this.audio = audio;
     this.hud = new SquadHud(this, units, audio);
+    this.callin = new CallinPanel(this, units, audio);
     this.e.bus.on('unit:select', (list) => {
       this.hud.dirty();
       if (list.length) document.getElementById('hint')?.classList.add('hide'); // já aprendeu a selecionar
@@ -250,6 +254,29 @@ export class UI {
     this.hud?.dirty();
   }
 
+  /** Arma/desarma a mira do apoio aéreo (carta do painel de reforços). */
+  armStrike(def) {
+    this.strikeArmed = def || null;
+    this.strike.down = false;
+    document.body.classList.toggle('targeting', !!def);
+  }
+
+  _issueStrike(sx, sy) {
+    const d = this.strikeArmed, U = this.units;
+    this.armStrike(null);
+    if (!d || !U) return;
+    const w = this.cam.screenToWorld(sx, sy);
+    const f = U.player;
+    if (U.command.request(f, d.id, { x: w.x, y: w.y })) {
+      this._indicator('strike', w.x, w.y, 0, true);
+      this.callin?._say(`${d.name}: alvo marcado`);
+      this._vibrate([12, 40, 12, 40, 12]);
+    } else {
+      this._indicator('move', w.x, w.y, 0, false);
+      this.audio?.radio('error', w.x, w.y, f);
+    }
+  }
+
   get _hasSel() { return !!this.units && this.units.selected.length > 0; }
 
   _down(e) {
@@ -266,6 +293,11 @@ export class UI {
       if (e.pointerType === 'mouse' && e.button !== 0) { this.mode = 'pan'; cam.held = true; return; }
       if (this.panMode) { this.mode = 'pan'; cam.held = true; return; }
       this.cmdId = e.pointerId;
+      if (this.strikeArmed) {
+        this.mode = 'strike';
+        this.strike.sx = e.clientX; this.strike.sy = e.clientY; this.strike.down = true;
+        return;
+      }
       this.downOwn = this.units ? this._squadAt(e.clientX, e.clientY, this.units.player) : null;
       this.holdT = 0;
       const pv = this.preview;
@@ -282,6 +314,7 @@ export class UI {
     } else if (n === 2) {
       // segundo dedo cancela ordem/caixa e passa para câmera
       this.preview.active = false;
+      this.strike.down = false;
       this.box.active = false;
       const [a, b] = [...this.pointers.values()];
       const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
@@ -311,7 +344,9 @@ export class UI {
     const dt = Math.max(1, e.timeStamp - p.lt) / 1000;
     p.lt = e.timeStamp;
     const cam = this.cam;
-    if (e.pointerId === this.cmdId && (this.mode === 'command' || this.mode === 'inspect' || this.mode === 'ability')) {
+    if (e.pointerId === this.cmdId && this.mode === 'strike') {
+      this.strike.sx = p.x; this.strike.sy = p.y;
+    } else if (e.pointerId === this.cmdId && (this.mode === 'command' || this.mode === 'inspect' || this.mode === 'ability')) {
       this.preview.sx = p.x; this.preview.sy = p.y;
     } else if (e.pointerId === this.cmdId && this.mode === 'pending') {
       if (Math.hypot(p.x - p.x0, p.y - p.y0) > DRAG_THRESHOLD) {
@@ -347,13 +382,15 @@ export class UI {
     const cam = this.cam;
     if (e.pointerId === this.cmdId && this.mode !== 'pan' && this.mode !== 'pinch' && this.mode !== 'blocked') {
       if (!cancel) {
-        if (this.mode === 'command' && this.preview.active) { this._updatePreview(0); this._issueOrder(); }
+        if (this.mode === 'strike') this._issueStrike(p.x, p.y);
+        else if (this.mode === 'command' && this.preview.active) { this._updatePreview(0); this._issueOrder(); }
         else if (this.mode === 'ability' && this.preview.active) { this._updatePreview(0); this._issueAbility(); }
         else if (this.mode === 'box') this._finishBox();
         else if (this.mode === 'pending') this._tap(p.x, p.y);
       }
       this.preview.active = false;
       this.box.active = false;
+      this.strike.down = false;
       this.mode = 'idle';
     } else if (this.mode === 'pan') {
       cam.held = false;
@@ -534,15 +571,21 @@ export class UI {
     setTimeout(() => document.getElementById('hint')?.classList.add('hide'), 10000);
   }
 
-  onMapReady() {
+  /** (Re)desenha a base do minimapa — também ao trocar de mapa. */
+  refreshMinimap() {
     const c = document.getElementById('minimap');
     const r = c.getBoundingClientRect();
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    c.width = Math.round(r.width * dpr);
-    c.height = Math.round(r.height * dpr);
+    c.width = Math.max(32, Math.round(r.width * dpr));
+    c.height = Math.max(32, Math.round(r.height * dpr));
     const base = makeCanvas(c.width, c.height);
     this.map.drawOverview(base.getContext('2d'), c.width, c.height);
     this.mm = { c, g: c.getContext('2d'), base, dpr, dirty: true, v: { x0: 0, y0: 0, x1: 0, y1: 0 } };
+  }
+
+  onMapReady() {
+    this.refreshMinimap();
+    const c = this.mm.c;
     this.map.onDecal = () => { if (this.mm) this.mm.dirty = true; };
     const move = (e, smooth) => {
       const b = c.getBoundingClientRect();
@@ -571,6 +614,7 @@ export class UI {
     if (this.units) {
       const r = 1.6 * m.dpr;
       this.units.boatView.minimap(g, sx, sy, m.dpr);   // LCVPs (casco cinza-naval)
+      this.sectors?.minimap(g, sx, sy, m.dpr);         // pontos de captura
       for (const sq of this.units.squads) {
         g.fillStyle = sq.selected ? '#eaffb0' : sq.faction === this.units.player ? '#7fd34e' : '#ff5a3c';
         for (const s of sq.members) if (s.alive) g.fillRect(s.x * sx - r, s.y * sy - r, r * 2, r * 2);
@@ -615,9 +659,9 @@ export class UI {
       this._startPreview(false, false);
     }
     // rolagem pela borda enquanto arrasta uma ordem ou a caixa de seleção
-    const edging = (this.mode === 'command' || this.mode === 'ability' || this.mode === 'box') && !p.mouse;
+    const edging = (this.mode === 'command' || this.mode === 'ability' || this.mode === 'box' || this.mode === 'strike') && !p.mouse;
     if (edging) {
-      const sx = this.mode === 'box' ? b.x1 : p.sx, sy = this.mode === 'box' ? b.y1 : p.sy;
+      const sx = this.mode === 'box' ? b.x1 : this.mode === 'strike' ? this.strike.sx : p.sx, sy = this.mode === 'box' ? b.y1 : this.mode === 'strike' ? this.strike.sy : p.sy;
       let ex = 0, ey = 0;
       if (sx < EDGE) ex = -(1 - sx / EDGE); else if (sx > cam.viewW - EDGE) ex = 1 - (cam.viewW - sx) / EDGE;
       if (sy < EDGE) ey = -(1 - sy / EDGE); else if (sy > cam.viewH - EDGE) ey = 1 - (cam.viewH - sy) / EDGE;
@@ -634,7 +678,7 @@ export class UI {
       p.alpha = Math.max(0, p.alpha - dt * 4.5);
     }
     b.alpha = b.active ? Math.min(1, b.alpha + dt * 10) : Math.max(0, b.alpha - dt * 6);
-    for (const ind of this.indicators) if (ind.alive && (ind.t += dt) > (ind.kind === 'attack' ? 1.2 : 0.95)) ind.alive = false;
+    for (const ind of this.indicators) if (ind.alive && (ind.t += dt) > (ind.kind === 'ability' || ind.kind === 'move' ? 0.95 : 1.2)) ind.alive = false;
     if (this.zoomHold) {
       this.zoomHoldDelay -= dt;
       if (this.zoomHoldDelay <= 0) cam.zoomTo(cam.tz * Math.exp(this.zoomHold * 1.8 * dt));
@@ -643,6 +687,7 @@ export class UI {
     if (this.mm && (cam.moved || this.mm.dirty || this.mmTimer <= 0)) { this._drawMinimap(); this.mm.dirty = false; this.mmTimer = 0.2; }
     if ((this.fpsTimer -= dt) <= 0) { this.fpsTimer = 0.5; this._updateFps(); }
     this.hud?.update(dt);
+    this.callin?.update(dt);
   }
 
   render(ctx) {
@@ -656,6 +701,7 @@ export class UI {
       ctx.setTransform(ps, 0, 0, ps, 0, 0);
     }
     this._renderIndicators(ctx, ps);
+    if (this.strikeArmed && this.strike.down) this._renderStrike(ctx, ps);
     if (this.box.alpha > 0.01) this._renderBox(ctx);
     ctx.globalAlpha = 1;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -747,6 +793,41 @@ export class UI {
     ctx.drawImage(lab, lx, ly, lw, lh);
   }
 
+  /**
+   * Mira do apoio aéreo enquanto o dedo está no mapa: corredor do rasante
+   * (vindo da borda da própria facção) e o raio das bombas no ponto tocado.
+   */
+  _renderStrike(ctx, ps) {
+    const U = this.units, d = this.strikeArmed;
+    if (!U) return;
+    const st = this.strike, w = this.cam.screenToWorld(st.sx, st.sy), z = this.cam.zoom;
+    const ent = U.command.entries[U.player]?.[0] || { x: w.x, y: U.player ? 0 : this.map.H };
+    const a = Math.atan2(w.y - ent.y, w.x - ent.x), c = Math.cos(a), s = Math.sin(a);
+    const L = 360 * z, half = 22 * z, R = (d.plane === 'fw190' ? 74 : 62) * z, t = this.time;
+    ctx.setTransform(c * ps, s * ps, -s * ps, c * ps, st.sx * ps, st.sy * ps);
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = 'rgba(255,150,40,0.16)';
+    ctx.fillRect(-L, -half, L - R * 0.4, half * 2);
+    ctx.strokeStyle = 'rgba(255,190,90,0.85)'; ctx.lineWidth = 1.5;
+    ctx.setLineDash([8, 6]); ctx.lineDashOffset = -t * 40;
+    ctx.strokeRect(-L, -half, L - R * 0.4, half * 2);
+    ctx.setLineDash([]);
+    // setas da direção de entrada
+    ctx.fillStyle = 'rgba(255,214,140,0.9)';
+    for (let k = 0; k < 3; k++) {
+      const x = -L + 20 + ((t * 120 + k * 60) % (L - R)) ;
+      ctx.beginPath(); ctx.moveTo(x + 9, 0); ctx.lineTo(x - 5, -7); ctx.lineTo(x - 5, 7); ctx.closePath(); ctx.fill();
+    }
+    ctx.setTransform(ps, 0, 0, ps, st.sx * ps, st.sy * ps);
+    ctx.strokeStyle = 'rgba(255,90,50,0.95)'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,80,40,0.14)'; ctx.fill();
+    ctx.beginPath();
+    for (const [x0, y0, x1, y1] of [[-R - 10, 0, -R * 0.45, 0], [R * 0.45, 0, R + 10, 0], [0, -R - 10, 0, -R * 0.45], [0, R * 0.45, 0, R + 10]]) { ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
   _renderIndicators(ctx, ps) {
     const cam = this.cam, z = cam.zoom, hw = cam.viewW * 0.5, hh = cam.viewH * 0.5;
     const ox = cam.x + cam.ox, oy = cam.y + cam.oy;
@@ -761,9 +842,9 @@ export class UI {
         ctx.drawImage(this.invalidSpr, sx - 14 + shake, sy - 14, 28, 28);
         continue;
       }
-      if (ind.kind === 'attack' || ind.kind === 'ability') {
+      if (ind.kind === 'attack' || ind.kind === 'ability' || ind.kind === 'strike') {
         // mira que se fecha sobre o alvo e pisca
-        const k = easeOutCubic(Math.min(1, t / 0.3)), dur = ind.kind === 'attack' ? 1.2 : 0.95;
+        const k = easeOutCubic(Math.min(1, t / 0.3)), dur = ind.kind === 'ability' ? 0.95 : 1.2;
         const alpha = t < dur * 0.55 ? 1 : Math.max(0, 1 - (t - dur * 0.55) / (dur * 0.45));
         const s = 110 - 54 * k;
         ctx.setTransform(ps, 0, 0, ps, 0, 0);

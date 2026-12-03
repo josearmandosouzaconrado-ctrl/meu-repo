@@ -4,8 +4,8 @@
  *    toque duplo = centralizar a câmera), com saúde e estado;
  *  • painel de ações: Granada (com recarga), Ré (tanque selecionado: a próxima
  *    ordem de mover recua de frente para o inimigo) e limpar seleção;
- *  • canto superior direito: trocar facção controlada, reforços AT,
- *    reiniciar a cena, ligar/desligar o som e voltar ao menu principal.
+ *  • canto superior direito: reforços (ui/callin.js), reiniciar a partida,
+ *    ligar/desligar o som e voltar ao menu principal (trocar facção: só na cena de teste).
  *  • Esquadrões embarcados aparecem como "A bordo · Ns" (chegada) / "Desembarcando".
  * Todos os botões têm ≥ 48 px e dão retorno visual + sonoro + vibração.
  */
@@ -62,21 +62,12 @@ export class SquadHud {
       this._dirty = true;
       this.audio?.radio('select', this.ui.cam.x, this.ui.cam.y, this.units.player);
     });
-    const rbtn = $('btn-reinf');
-    tap(rbtn, () => {
-      if (rbtn.disabled) return;
-      if (this.ui.campaign) this.ui.campaign.reinforce();
-      else this.units.spawnReinforcements();
-      rbtn.disabled = true;
-      this._dirty = true;
-      this.audio?.radio('move', this.ui.cam.x, this.ui.cam.y, this.units.player);
-    });
     tap($('btn-reset'), () => {
-      if (this.ui.campaign) this.ui.campaign.restart();
+      if (this.ui.onRestart) this.ui.onRestart();
       else this.units.spawnScene();
-      rbtn.disabled = false;
       this.ui.abilityArmed = null;
       this.ui.armReverse(false);
+      this.ui.armStrike(null);
       this.sig = '';
       this._dirty = true;
     });
@@ -93,6 +84,16 @@ export class SquadHud {
   }
 
   /** Reflete a opção de som (também alterada pelo menu OPÇÕES) no botão. */
+  /** Reflete a facção do jogador no botão de comando (só visível na cena de teste). */
+  syncFaction() {
+    const fbtn = $('btn-faction');
+    fbtn.hidden = this.units.scene !== 'test';
+    fbtn.querySelector('b').textContent = FACTION_NAMES[this.units.player];
+    fbtn.classList.toggle('axis', this.units.player === 1);
+    this.sig = '';
+    this._dirty = true;
+  }
+
   syncSound() {
     const sbtn = document.getElementById('btn-sound'), on = settings.sound;
     sbtn.classList.toggle('off', !on);
@@ -118,6 +119,9 @@ export class SquadHud {
   _rebuild(list) {
     this.bar.textContent = '';
     this.cards.clear();
+    // muitos esquadrões (reforços): cartas compactas (emblema + vida), em até 2 fileiras
+    const room = this.bar.clientWidth || 480;
+    this.bar.classList.toggle('many', list.length * 148 > room);
     for (const sq of list) {
       const el = document.createElement('button');
       el.type = 'button';

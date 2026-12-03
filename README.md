@@ -6,7 +6,8 @@ pensado para rodar a 60 FPS no Redmi 13C (Helio G85). Diretrizes obrigatórias e
 
 ## Estado atual
 
-Menu principal imersivo, campanha (desembarque na Normandia → vilarejo), motor de
+Menu principal imersivo, campanha (desembarque na Normandia → Carentan), modo
+**Escaramuça** contra a IA, reforços por cartas, apoio aéreo, motor de
 câmera tática, mapa de batalha e o sistema de esquadrões de infantaria e blindados
 com áudio procedural:
 
@@ -131,9 +132,52 @@ com áudio procedural:
 - Artilharia naval suprime a crista das dunas durante a chegada; tiros alemães
   levantam colunas d'água perto dos barcos. Objetivos: aguardar o desembarque →
   tomar a crista (MG42 + Grenadiers) → avançar até a saída da praia → capítulo 2
-  (o vilarejo). Progresso salvo em `localStorage`.
+  (Carentan). Progresso salvo em `localStorage`. O M4 Sherman só pode ser pedido
+  depois de garantida a praia (aparece na saída da praia).
 - Áudio: motor diesel da LCVP, rampa (corrente, guincho e baque), coluna d'água,
   assobio dos projéteis e o mar quebrando (volume pela proximidade da câmera).
+
+### Capítulo 2 — Carentan
+
+- Mapa próprio (`map/carentan.js`): **estrada elevada** sobre os pântanos
+  inundados, rio **Douve** (ponte destruída e remendada com pranchas) e o canal
+  com a eclusa, cidade densa (≈44 casas em ruínas, praça, igreja, estação e
+  ferrovia), choupos ao longo do dique e cercas vivas nas fazendas ao norte.
+- Água: pântano raso (infantaria vadeia devagar, blindados não entram) e rio
+  fundo (só pelas pontes) — tudo na mesma grade de cobertura/navegação.
+- Objetivos por **setores**: Ponte do Douve → Eclusa do canal → Praça + Igreja →
+  **contra-ataque blindado** (2 Panzer IV + infantaria): segure a Praça ou a
+  Igreja por 90 s. A defesa alemã é a mesma IA da Escaramuça, em modo defensivo.
+
+### Escaramuça
+
+- Menu → **ESCARAMUÇA**: mapa (Vilarejo da Normandia · Carentan), lado (Aliados
+  ou Eixo) e dificuldade (fácil · normal · difícil). Opções lembradas.
+- **Setores** com mastro e bandeira: entre no círculo para capturar (só uma facção
+  dentro; os dois lados = contestado; imobilizados não capturam). Cada setor dá
+  +1,1 de mão de obra/s.
+- **Pontos de vitória**: 300 para cada lado; quem tem mais setores drena os pontos
+  do outro (dominação total drena em dobro). Zerou = derrota. Tela de resultado
+  com **Revanche** e **Menu principal**.
+- **IA** (`ai.js`): compra tropas equilibrando fuzileiros/MG/AT, responde a
+  blindados com AT e tanque, pede apoio aéreo sobre aglomerações ou blindados e
+  distribui as unidades entre os setores (defender ameaçados, tomar neutros) — com
+  as mesmas chamadas do jogador (`command.request`, `orderMove`).
+
+### Reforços e apoio aéreo
+
+- Botão **Reforços** (topo à direita) mostra a **mão de obra** e abre a bandeja de
+  cartas: Fuzileiros/Grenadiers, MG M1919/MG42, Bazuca/Panzerschreck, M4 Sherman/
+  Panzer IV e o caça. Cada carta tem custo, **recarga** (máscara circular), tempo
+  de chegada e o motivo quando indisponível (mão de obra, limite de tropas,
+  bloqueada pelo capítulo). O reforço entra pela borda do mapa e marcha até o
+  setor mais avançado; no desembarque, chega numa LCVP.
+- **Apoio aéreo**: toque na carta do caça (P-47 Thunderbolt / Fw 190 F-8) e depois
+  no mapa (arraste antes de soltar para ajustar a mira; o **corredor do rasante**,
+  vindo da borda do seu lado, e o raio das bombas aparecem na tela). Dois
+  aviões metralham (só inimigos) e soltam bombas (atingem todos, inclusive
+  blindados — cuidado com as próprias tropas). Sombra projetada pela altitude,
+  motor radial e metralhadoras sintetizados.
 
 ### Controles (só toque)
 
@@ -147,7 +191,9 @@ com áudio procedural:
 | Botão **Granada** → tocar no alvo | lança granada (recarga 25 s) |
 | 2 dedos | arrastar câmera + pinça (zoom) |
 | Cartão do esquadrão | seleciona (toque duplo centraliza) |
-| Topo à direita | trocar facção, reforços AT, reiniciar capítulo, ☰ menu, som |
+| Reforços → carta | pede o reforço (entra pela borda do mapa) |
+| Reforços → caça → tocar/arrastar no mapa | alvo do ataque aéreo |
+| Topo à direita | reforços, reiniciar, ☰ menu, som |
 | Menu: arrastar o dedo na mesa | parallax da câmera da mesa de comando |
 
 ## Desempenho
@@ -180,10 +226,16 @@ www/
   js/menu/art_map.js    mapa de papel da Normandia (costa, praias, anotações)
   js/menu/art_props.js  capacete, cinzeiro, bússola, rádio, blocos, alfinetes, fumaça
   js/settings.js        opções salvas (som, vibração, gráficos) e vibrar()
-  js/campaign.js        capítulos, objetivos, bombardeio naval, save
+  js/campaign.js        capítulos (Desembarque, Carentan), objetivos, bombardeio naval, save
+  js/ai.js              comandante inimigo: compras, apoio aéreo, setores, ondas
+  js/modes/sectors.js   setores de captura (mastros, bandeiras, anéis)
+  js/modes/skirmish.js  Escaramuça: mapas, pontos de vitória, placar
   js/engine.js          loop de passo fixo, câmera, partículas, qualidade, utilidades
   js/map.js             chunks/LOD, worker, copas, cobertura, atmosfera
-  js/map/generate.js    geração procedural do vilarejo e da costa
+  js/map/generate.js    geração procedural do vilarejo e da costa (generateMap(seed, kind))
+  js/map/carentan.js    mapa de Carentan: dique, rio, canal, pontes, pântanos, cidade
+  js/map/water.js       máscara de água (seco / pântano raso / rio fundo)
+  js/map/paint-water.js pintura de pântanos, rios, pontes, ferrovia e juncos
   js/map/coast.js       geometria da costa (linha d'água, dunas, faixas de desembarque)
   js/map/surf.js        arrebentação animada
   js/map/painters.js    pintura procedural (só no pré-cozimento)
@@ -203,12 +255,15 @@ www/
   js/units/tank-sprites.js  arte procedural do Sherman e do Panzer IV (offscreen)
   js/units/tank-draw.js renderização dos tanques, anel de blindagem, HUD e avisos
   js/units/draw.js      renderização das unidades e HUD dos esquadrões
+  js/units/command.js   mão de obra, cartas de reforço, recarga, chegada (jogador e IA)
+  js/units/air.js       apoio aéreo: rasante, metralhadoras, bombas, sombras
+  js/units/air-sprites.js  arte procedural do P-47 e do Fw 190 (offscreen)
   js/audio.js           áudio procedural (Web Audio API)
   js/ui.js              entrada touch, seleção, ordens, prévia de cobertura, minimapa
   js/ui/hud.js          cartões dos esquadrões e botões de ação (DOM)
+  js/ui/callin.js       bandeja de reforços e apoio aéreo (DOM)
+  js/ui/result.js       tela de vitória/derrota
 ```
-
-Próxima etapa prevista no `CLAUDE.md`: `ai.js` (IA estratégica).
 
 ## Rodar
 

@@ -14,6 +14,7 @@ import {
   RNG, TAU, LIGHT_DIR, smoothPath, distToSeg, distToPolyline, pointInPoly, bboxOf, bbCircle,
 } from '../engine.js';
 import { COAST, shoreY, wetY, duneY, duneFootY, grassY } from './coast.js';
+import { buildCarentan } from './carentan.js';
 
 export const WORLD_W = 2400;
 export const WORLD_H = 2400;
@@ -58,7 +59,7 @@ class Gen {
       roads: [], square: null, fountain: null, fields: [], patches: [], blotches: [],
       houses: [], walls: [], blocks: [], bagSets: [], trenches: [], craters: [],
       trees: [], fallen: [], bushes: [], rubble: [], beams: [], shards: [], scorches: [],
-      poles: [], wires: [], tracks: [], fires: [],
+      poles: [], wires: [], tracks: [], fires: [], rails: [], water: null,
       coast: true, dunes: [], hedgehogs: [], stakes: [], barbed: [], marram: [],
     };
   }
@@ -356,7 +357,7 @@ class Gen {
     const rng = this.rng, d = this.d;
     const ca = Math.cos(o.ang), sa = Math.sin(o.ang);
     const toW = (lx, ly) => ({ x: o.x + lx * ca - ly * sa, y: o.y + lx * sa + ly * ca });
-    const hw = o.w / 2, hh = o.h / 2;
+    const hw = o.w / 2, hh = o.h / 2, dmg = o.damage ?? 1; // 1 = ruína total (vilarejo); < 1 = cidade mais inteira
     const col = o.church ? CHURCH_COLOR : rng.pick(WALL_COLORS);
     const poly = [toW(-hw, -hh), toW(hw, -hh), toW(hw, hh), toW(-hw, hh)];
     const house = {
@@ -376,11 +377,11 @@ class Gen {
         iv = iv.flatMap(([u0, u1]) => (c1 <= u0 || c0 >= u1 ? [[u0, u1]] : [...(c0 > u0 ? [[u0, c0]] : []), ...(c1 < u1 ? [[c1, u1]] : [])]));
       };
       if (front) { const c = L * rng.range(0.3, 0.7); cut(c - 10, c + 10); }
-      for (let k = rng.int(0, o.church ? 3 : 2); k > 0; k--) {
+      for (let k = Math.round(rng.int(0, o.church ? 3 : 2) * dmg); k > 0; k--) {
         const c = rng.range(0.12, 0.88) * L, w = rng.range(12, 34);
         cut(c - w / 2, c + w / 2);
       }
-      if (rng.chance(o.church ? 0.25 : 0.32)) {
+      if (rng.chance((o.church ? 0.25 : 0.32) * dmg)) {
         const keep = rng.range(0.25, 0.6) * L;
         if (rng.chance(0.5)) cut(keep, L + 1); else cut(-1, L - keep);
       }
@@ -419,7 +420,7 @@ class Gen {
       this.block(c.x, c.y, 46, o.ang, 150, 'tower', col);
     }
     // interior destruído
-    for (let k = rng.int(3, o.church ? 9 : 6); k > 0; k--) {
+    for (let k = Math.round(rng.int(3, o.church ? 9 : 6) * dmg); k > 0; k--) {
       const side = rng.int(0, 3), m = rng.range(8, 18);
       let lx, ly;
       if (side === 0) { lx = rng.range(-hw + 10, hw - 10); ly = -hh + m; }
@@ -768,6 +769,10 @@ class Gen {
   }
 }
 
-export function generateMap(seed = 1944) {
-  return new Gen(seed).run();
+/** kind: 'normandy' (vilarejo + costa do desembarque) | 'carentan' (cidade, rio e pântanos). */
+export function generateMap(seed = 1944, kind = 'normandy') {
+  const g = new Gen(seed);
+  if (kind === 'carentan') return buildCarentan(g);
+  g.d.kind = 'normandy';
+  return g.run();
 }

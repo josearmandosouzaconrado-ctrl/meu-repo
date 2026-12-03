@@ -605,6 +605,15 @@ export function makeEmblem(icon, faction, size = 64) {
     rrect(g, 4, -1.6, 21, 3.2, 1.2, '#efe6c8');
     g.beginPath(); g.arc(-1, 0, 7.5, 0, TAU); g.lineWidth = 1.4; g.strokeStyle = 'rgba(40,40,30,0.55)'; g.stroke();
     g.restore();
+  } else if (icon === 'plane') {
+    // caça-bombardeiro visto de cima: fuselagem, asas, empenagem e hélice
+    g.save(); g.translate(32, 33); g.rotate(-0.78);
+    rrect(g, -3.2, -22, 6.4, 40, 3, '#efe6c8');
+    g.beginPath(); g.moveTo(-24, -2); g.lineTo(24, -2); g.lineTo(22, 5); g.lineTo(-22, 5); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(-10, 14); g.lineTo(10, 14); g.lineTo(8, 18.5); g.lineTo(-8, 18.5); g.closePath(); g.fill();
+    g.lineWidth = 2; g.globalAlpha = 0.8;
+    g.beginPath(); g.moveTo(-8, -24); g.lineTo(8, -24); g.stroke();
+    g.restore();
   } else {
     g.save(); g.translate(32, 32); g.rotate(-0.35);
     rrect(g, -22, -3.5, 40, 7, 3, '#efe6c8');

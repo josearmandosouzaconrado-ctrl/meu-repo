@@ -8,7 +8,8 @@
  *   inclinação) e a desloca levemente, com mola suave; ao soltar ela volta
  *   devagar ao repouso. Parada, a cena estática é assada num fundo único.
  * • HUD (DOM, ≥ 48 dp, fonte de máquina de escrever): NOVA CAMPANHA (1944),
- *   CONTINUAR JOGO, OPÇÕES, SAIR. Opções: som, vibração e qualidade gráfica.
+ *   CONTINUAR JOGO, ESCARAMUÇA (mapa · lado · dificuldade), OPÇÕES, SAIR.
+ *   Opções: som, vibração e qualidade gráfica.
  * • Transição "briefing": zoom dramático até OMAHA no papel → fade para preto
  *   → o mapa tático jogável assume (main.js). Ao voltar do jogo (☰), a câmera
  *   faz o caminho inverso, afastando-se do mapa.
@@ -31,6 +32,9 @@ const QUALITY_SCALE = { auto: 1.5, 2: 1.5, 1: 1.25, 0: 1 };
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const easeIn = (t) => t * t * t;
 
+const DIFFS = ['easy', 'normal', 'hard'];
+const DIFF_LABEL = { easy: 'Fácil · IA lenta e econômica', normal: 'Normal', hard: 'Difícil · IA rápida, mais recursos' };
+
 const HTML = `
   <canvas id="menu-canvas"></canvas>
   <div class="menu-shade"></div>
@@ -42,8 +46,17 @@ const HTML = `
     </header>
     <button type="button" class="mbtn" data-act="new">NOVA CAMPANHA (1944)</button>
     <button type="button" class="mbtn" data-act="continue">CONTINUAR JOGO<small></small></button>
+    <button type="button" class="mbtn" data-act="skirmish">ESCARAMUÇA<small>partida livre contra a IA</small></button>
     <button type="button" class="mbtn" data-act="options">OPÇÕES</button>
     <button type="button" class="mbtn" data-act="exit">SAIR</button>
+  </nav>
+  <nav class="menu-panel" id="menu-skirm" aria-label="Escaramuça" hidden>
+    <header class="menu-head"><h1 class="small">ESCARAMUÇA</h1></header>
+    <button type="button" class="mbtn" data-sk="map"></button>
+    <button type="button" class="mbtn" data-sk="side"></button>
+    <button type="button" class="mbtn" data-sk="diff"></button>
+    <button type="button" class="mbtn go" data-sk="go">INICIAR COMBATE</button>
+    <button type="button" class="mbtn" data-sk="back">VOLTAR</button>
   </nav>
   <nav class="menu-panel" id="menu-opts" aria-label="Opções" hidden>
     <header class="menu-head"><h1 class="small">OPÇÕES</h1></header>
@@ -60,7 +73,7 @@ const HTML = `
 export class MainMenu {
   /**
    * @param audio   AudioEngine (sons do menu e ambiente)
-   * @param hooks   { onNew(), onContinue(), canContinue() → string|null, onQuality(), onSound() }
+   * @param hooks   { onNew(), onContinue(), canContinue() → string|null, onSkirmish({map, side, difficulty}), skirmishMaps {chave: nome}, onQuality(), onSound() }
    */
   constructor(audio, hooks) {
     this.audio = audio;
@@ -176,6 +189,7 @@ export class MainMenu {
 
     for (const b of R.querySelectorAll('[data-act]')) b.addEventListener('click', () => this._act(b.dataset.act));
     for (const b of R.querySelectorAll('[data-opt]')) b.addEventListener('click', () => this._opt(b.dataset.opt));
+    for (const b of R.querySelectorAll('[data-sk]')) b.addEventListener('click', () => this._sk(b.dataset.sk));
     R.querySelector('#menu-exit').addEventListener('click', () => { R.querySelector('#menu-exit').hidden = true; this._feedback(); });
   }
 
@@ -186,6 +200,7 @@ export class MainMenu {
     this._feedback();
     if (a === 'new') this.begin('new');
     else if (a === 'continue') { if (this.hooks.canContinue()) this.begin('continue'); }
+    else if (a === 'skirmish') this._swapPanel('skirm');
     else if (a === 'options') this._swapPanel('opts');
     else if (a === 'exit') this._exit();
   }
@@ -205,10 +220,51 @@ export class MainMenu {
     this._refreshOpts();
   }
 
+  /** Opções da escaramuça: mapa · lado · dificuldade (lembradas em localStorage). */
+  _sk(k) {
+    if (this.busy || this.trans) return;
+    this._feedback();
+    const o = this.skirm, maps = Object.keys(this.hooks.skirmishMaps || {});
+    if (k === 'back') { this._swapPanel('main'); return; }
+    if (k === 'go') {
+      try { localStorage.setItem('ldf-skirm', JSON.stringify(o)); } catch { /* sem armazenamento */ }
+      this.begin('skirmish');
+      return;
+    }
+    if (k === 'map') o.map = maps[(maps.indexOf(o.map) + 1) % maps.length] || o.map;
+    else if (k === 'side') o.side = 1 - o.side;
+    else if (k === 'diff') o.difficulty = DIFFS[(DIFFS.indexOf(o.difficulty) + 1) % DIFFS.length];
+    this._refreshSkirm();
+  }
+
+  get skirm() {
+    if (!this._skirm) {
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem('ldf-skirm')); } catch { /* inválido */ }
+      const maps = this.hooks.skirmishMaps || {};
+      this._skirm = {
+        map: saved && maps[saved.map] ? saved.map : Object.keys(maps)[0] || 'normandy',
+        side: saved?.side === 1 ? 1 : 0,
+        difficulty: DIFFS.includes(saved?.difficulty) ? saved.difficulty : 'normal',
+      };
+    }
+    return this._skirm;
+  }
+
+  _refreshSkirm() {
+    const q = (k) => this.root.querySelector(`[data-sk="${k}"]`), o = this.skirm;
+    const name = (this.hooks.skirmishMaps || {})[o.map] || o.map;
+    q('map').innerHTML = 'MAPA<small></small>'; q('map').querySelector('small').textContent = name;
+    q('side').innerHTML = `LADO<small>${o.side === 0 ? 'Aliados (EUA)' : 'Eixo (Wehrmacht)'}</small>`;
+    q('diff').innerHTML = `INIMIGO<small>${DIFF_LABEL[o.difficulty]}</small>`;
+  }
+
   _swapPanel(which) {
     this.root.querySelector('#menu-main').hidden = which !== 'main';
     this.root.querySelector('#menu-opts').hidden = which !== 'opts';
+    this.root.querySelector('#menu-skirm').hidden = which !== 'skirm';
     if (which === 'opts') this._refreshOpts();
+    if (which === 'skirm') this._refreshSkirm();
   }
 
   _refreshOpts() {
@@ -233,7 +289,7 @@ export class MainMenu {
 
   /** Botão voltar do Android: fecha OPÇÕES, ou sai do app. */
   back() {
-    if (!this.root.querySelector('#menu-opts').hidden) this._swapPanel('main');
+    if (this.root.querySelector('#menu-main').hidden) this._swapPanel('main');
     else this._exit();
   }
 
@@ -262,7 +318,8 @@ export class MainMenu {
       if (!T.faded && T.t >= FADE_AT) { T.faded = true; this.fade.classList.add('on'); }
       if (T.t >= ZOOM_T + 0.15 && !this.busy) {
         this.busy = true;
-        const fn = T.what === 'continue' ? this.hooks.onContinue : this.hooks.onNew;
+        const fn = T.what === 'continue' ? this.hooks.onContinue
+          : T.what === 'skirmish' ? () => this.hooks.onSkirmish({ ...this.skirm }) : this.hooks.onNew;
         Promise.resolve(fn()).finally(() => { this.busy = false; this.trans = null; });
       }
     } else {

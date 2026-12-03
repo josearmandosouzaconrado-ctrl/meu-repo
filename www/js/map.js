@@ -12,6 +12,12 @@
  * Costa (map/coast.js): o mesmo terreno se estende ao sul até o mar; a água
  * funda é bloqueada na grade, a faixa rasa é vadeável e a arrebentação é
  * animada por cima do chão pré-renderizado (map/surf.js).
+ *
+ * Dois mapas (generateMap(seed, kind)): 'normandy' (costa + vilarejo) e
+ * 'carentan' (map/carentan.js: estrada elevada sobre pântanos, rio Douve e
+ * canal com pontes, cidade densa, ferrovia). A máscara de água (map/water.js)
+ * marca pântano raso (infantaria vadeia, blindados não) e rio fundo (bloqueado
+ * fora das pontes). reset(kind) regenera tudo no lugar, no worker.
  */
 import { makeCanvas, nextFrame, clamp } from './engine.js';
 import { generateMap } from './map/generate.js';
@@ -21,6 +27,7 @@ import { NavGrid } from './map/nav.js';
 import { Atmosphere } from './map/atmosphere.js';
 import { Surf } from './map/surf.js';
 import { isWater, isDeep, shoreY } from './map/coast.js';
+import { waterAt } from './map/water.js';
 
 export { COVER } from './map/cover.js';
 export { COAST, shoreY, duneY, wetY } from './map/coast.js';
@@ -31,12 +38,25 @@ const HI_CAP = 24;     // máx. de chunks em alta resolução na memória (~25 M
 const HI_INFLIGHT = 2; // pedidos simultâneos ao worker
 
 export class BattleMap {
-  constructor(engine, seed = 1944) {
+  constructor(engine, seed = 1944, kind = 'normandy') {
     this.engine = engine;
     this.seed = seed;
-    this.data = generateMap(seed);
+    this.canopyFade = null;      // (x, y, r) => bool — unidades sob a copa
+    this.onDecal = null;
+    this.surf = new Surf(engine);
+    this.worker = null;
+    this.bakeMode = 'main';
+    this._v = { x0: 0, y0: 0, x1: 0, y1: 0 };
+    this._setup(kind);
+  }
+
+  /** Gera o terreno do tipo pedido (dados, grades, caches vazios). */
+  _setup(kind) {
+    this.kind = kind;
+    this.data = generateMap(this.seed, kind);
     this.W = this.data.W;
     this.H = this.data.H;
+    this.water = this.data.water ? this.data.water.grid : null; // máscara do rio/pântano (Carentan)
     this.cover = new CoverGrid(this.W, this.H, 16);
     this.cover.build(this.data);
     this.nav = new NavGrid(this.cover);
@@ -44,22 +64,31 @@ export class BattleMap {
     this.decals = [];            // crateras novas, carimbadas no chão pré-renderizado
     this.tracks = [];            // marcas de esteira (anel limitado: as mais antigas somem no re-bake)
     this.trackHead = 0;
-    this.canopyFade = null;      // (x, y, r) => bool — unidades sob a copa
     this.cols = Math.ceil(this.W / CH);
     this.rows = Math.ceil(this.H / CH);
     this.base = new Array(this.cols * this.rows); // 1 px por unidade
     this.lo = new Array(this.cols * this.rows);   // 0,5 px por unidade (zoom afastado, sem serrilhado)
     this.hi = new Map();                          // 2 px por unidade (zoom próximo), cache LRU
-    this.scratch = new Map();
+    this.scratch = this.scratch || new Map();
     this.res = null;
     this.trees = this.data.trees.filter((t) => !t.broken);
-    this.atmo = new Atmosphere(engine, this.data);
-    this.surf = new Surf(engine);
+    this.atmo = new Atmosphere(this.engine, this.data);
     this.frameNo = 0;
-    this.worker = null;
     this.pending = new Set();
-    this.bakeMode = 'main';
-    this._v = { x0: 0, y0: 0, x1: 0, y1: 0 };
+  }
+
+  /**
+   * Troca de mapa (capítulo/escaramuça): libera as texturas do mapa anterior,
+   * gera o novo terreno e refaz o bake (no worker). Quem guarda referência ao
+   * BattleMap (unidades, interface) continua válido.
+   */
+  async reset(kind, progress = () => {}) {
+    this.worker?.terminate();
+    this.worker = null;
+    for (const h of this.hi.values()) h.c.close?.();
+    for (const b of [...this.base, ...this.lo]) b?.close?.();
+    this._setup(kind);
+    await this.load(progress);
   }
 
   async load(progress = () => {}) {
@@ -103,7 +132,7 @@ export class BattleMap {
           reject(new Error(m.message));
         }
       };
-      w.postMessage({ type: 'init', seed: this.seed, CH, PAD, cols: this.cols, rows: this.rows });
+      w.postMessage({ type: 'init', seed: this.seed, kind: this.kind, CH, PAD, cols: this.cols, rows: this.rows });
     });
   }
 
@@ -197,11 +226,12 @@ export class BattleMap {
     for (let j = 0; j < rows; j++) {
       for (let i = 0; i < cols; i++) {
         let v = src[j * cols + i];
+        if (v !== COVER.BLOCKED && this.water && this._wetCell(i, j)) v = COVER.BLOCKED;
         if (v !== COVER.BLOCKED) {
           for (let dj = -1; dj <= 1 && v !== COVER.BLOCKED; dj++) {
             for (let di = -1; di <= 1; di++) {
               const ii = i + di, jj = j + dj;
-              if (ii < 0 || jj < 0 || ii >= cols || jj >= rows || src[jj * cols + ii] === COVER.BLOCKED) { v = COVER.BLOCKED; break; }
+              if (ii < 0 || jj < 0 || ii >= cols || jj >= rows || src[jj * cols + ii] === COVER.BLOCKED || (this.water && this._wetCell(ii, jj))) { v = COVER.BLOCKED; break; }
             }
           }
         }
@@ -209,6 +239,12 @@ export class BattleMap {
       }
     }
     return { cols, rows, cell: c.cell, data };
+  }
+
+  /** Célula da grade de cobertura sobre água (pântano ou rio): blindados não entram. */
+  _wetCell(i, j) {
+    const c = this.cover.cell;
+    return waterAt(this.water, (i + 0.5) * c, (j + 0.5) * c) > 0;
   }
 
   update(dt) {
@@ -297,12 +333,13 @@ export class BattleMap {
   coverAt(x, y) { return this.cover.at(x, y); }
 
   /** Água (rasa ou funda) — soldados vadeiam mais devagar; explosões viram colunas d'água. */
-  isWater(x, y) { return isWater(x, y); }
-  isDeep(x, y) { return isDeep(x, y); }
+  isWater(x, y) { return this.water ? waterAt(this.water, x, y) > 0 : isWater(x, y); }
+  isDeep(x, y) { return this.water ? waterAt(this.water, x, y) === 2 : isDeep(x, y); }
   shoreY(x) { return shoreY(x); }
+  get hasCoast() { return !!this.data.coast; }
 
-  /** Arrebentação animada (camada logo acima do chão). */
-  renderSurf(ctx) { this.surf.render(ctx); }
+  /** Arrebentação animada (camada logo acima do chão) — só no mapa com costa. */
+  renderSurf(ctx) { if (this.data.coast) this.surf.render(ctx); else this.surf.level = 0; }
 
   renderGround(ctx) {
     const e = this.engine, cam = e.camera, ps = e.pixelScale, s = ps * cam.zoom;
@@ -326,6 +363,7 @@ export class BattleMap {
             if (d2 < wantD) { wantD = d2; want = i; }
           }
         }
+        if (!img) continue; // troca de mapa em andamento
         const X0 = Math.floor(ox + cx * CH * s), X1 = Math.floor(ox + (cx + 1) * CH * s);
         ctx.drawImage(img, X0, Y0, X1 - X0, Y1 - Y0);
       }

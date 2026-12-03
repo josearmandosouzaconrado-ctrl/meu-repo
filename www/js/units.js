@@ -9,7 +9,7 @@
  * separação, busca de alvos, dano de explosões e copas translúcidas consultam
  * só as células vizinhas — nunca O(n²) sobre todas as unidades.
  *
- * Interface de ordens (usada pela ui.js e, no futuro, pela ai.js do mesmo jeito).
+ * Interface de ordens (usada pela ui.js e pela ai.js do mesmo jeito).
  * "Unidades" são esquadrões ou blindados (ambos com alive/faction/cx/cy/selected):
  *   select(lista) · orderMove(lista, x, y, { reverse }) · orderAttack(lista, alvo)
  *   orderAbility(squad, x, y) · previewSlots(lista, x, y, { reverse }) · pickAt(x, y, r, facção)
@@ -17,6 +17,11 @@
  * Desembarque anfíbio (units/landing.js): embarcações LCVP trazem esquadrões
  * embarcados (fora da grade: não atiram nem são alvo) e os soltam em fila pela
  * rampa, correndo para a cobertura indicada na areia (disembark()).
+ *
+ * Comando (units/command.js): mão de obra, limite de tropas, cartas de reforço
+ * com recarga e tempo de chegada — o jogador (ui/callin.js) e a IA usam a mesma
+ * API. Apoio aéreo (units/air.js): P-47 / Fw 190 em rasante com metralhadoras e
+ * bombas, sombra projetada pela altitude.
  */
 import { nextFrame, clamp } from './engine.js';
 import { FACTION, SQUADS, STATUS, COVER_HIT, ARMOR } from './units/types.js';
@@ -30,6 +35,8 @@ import { coverSlots, assignSlots } from './units/slots.js';
 import { UnitRenderer } from './units/draw.js';
 import { LandingCraft, LandingRenderer } from './units/landing.js';
 import { buildBoatArt } from './units/boat-sprites.js';
+import { AirSupport } from './units/air.js';
+import { Command } from './units/command.js';
 
 const GRID = 48;
 const MAX_SOLDIERS = 512;
@@ -74,6 +81,8 @@ export class UnitManager {
     this.boatView = new LandingRenderer(this);
     this.view = new UnitRenderer(this);
     this.tankView = new TankRenderer(this);
+    this.air = new AirSupport(this);         // apoio aéreo (P-47 / Fw 190)
+    this.command = new Command(this);        // mão de obra + cartas de reforço (jogador e IA)
   }
 
   // ------------------------------------------------------------ grade
@@ -573,6 +582,8 @@ export class UnitManager {
     this.soldiers.length = 0;
     this.lastHit = null;
     this.fx?.clear();
+    this.air?.clear();
+    this.command?.clear();
   }
 
   /** Cena de teste: 2 esquadrões + 1 blindado de cada lado da praça central. */
@@ -607,6 +618,8 @@ export class UnitManager {
     for (const sq of this.squads) sq.update(dt);
     for (const v of this.vehicles) v.update(dt);
     this._vehiclePush(dt);
+    this.air.update(dt);
+    this.command.update(dt);
     // remove esquadrões eliminados (os corpos continuam em `soldiers`)
     let gone = false;
     for (let i = this.squads.length - 1; i >= 0; i--) {
@@ -635,12 +648,14 @@ export class UnitManager {
     this._engT = this.time;
     for (const v of this.vehicles) if (v.alive) a.engine(v.id, v.x, v.y, v.rpm, Math.abs(v.v) / v.def.speed, v.def.engine);
     for (const b of this.boats) if (b.state !== 'wait') a.engine(b.id, b.x, b.y, b.rpm, Math.abs(b.v) / b.vmax, 2);
+    this.air.sound(a, this.e.camera);
     a.surf(this.map.surf.level);
   }
 
   // ------------------------------------------------------------ camadas
   renderBoats(ctx) { this.boatView.render(ctx); }
-  renderUnder(ctx) { this.tankView.renderUnder(ctx); this.view.renderUnder(ctx); }
+  renderUnder(ctx) { this.tankView.renderUnder(ctx); this.view.renderUnder(ctx); this.air.renderShadows(ctx); }
+  renderAir(ctx) { this.air.render(ctx); }
   renderUnits(ctx) { this.tankView.renderTanks(ctx); this.view.renderUnits(ctx); }
   renderFxLow(ctx) { this.fx.renderLow(ctx, this.time); }
   renderFxHigh(ctx) { this.fx.renderHigh(ctx); }

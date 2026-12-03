@@ -30,13 +30,16 @@ import { clamp } from './engine.js';
 
 const MAX_VOICES = 24;
 const CAT_LIMIT = { gun: 12, mg: 4, boom: 5, ui: 3, misc: 4, veh: 6, menu: 4 };
-const MAX_ENGINES = 6;
+const MAX_ENGINES = 9;
 // motores: frequência de marcha lenta (Hz) e timbre — Sherman (Ford GAA V8) × Panzer IV (Maybach HL 120 V12)
 const ENGINES = [
   { f0: 31, o2: 'triangle', o2g: 0.45, gain: 0.34, rumble: 120 },
   { f0: 26, o2: 'square', o2g: 0.3, gain: 0.36, rumble: 95 },
   // LCVP (Gray Marine 6-71 diesel): mais agudo e "batido"; chiado de água em vez das esteiras
   { f0: 36, o2: 'square', o2g: 0.42, gain: 0.3, rumble: 150, water: true },
+  // caças-bombardeiros: P-47 (P&W R-2800, 18 cilindros) × Fw 190 (BMW 801, 14 cilindros) — ronco radial + vento da hélice
+  { f0: 44, o2: 'square', o2g: 0.55, gain: 0.62, rumble: 210, air: true },
+  { f0: 50, o2: 'sawtooth', o2g: 0.45, gain: 0.6, rumble: 240, air: true },
 ];
 
 // ------------------------------------------------------------ síntese offline
@@ -338,6 +341,8 @@ const SHOTS = {
   thompson: { len: 0.35, gain: 0.7, drive: 2.0, crackF: 1800, crack: 0.5, crackD: 0.02, bodyF: 600, body: 0.9, bodyD: 0.06, tailF: 500, tail: 0.25, tailD: 0.28, thumpF: 120, thump: 0.6, thumpD: 0.06 },
   mp40:     { len: 0.33, gain: 0.68, drive: 2.0, crackF: 2100, crack: 0.5, crackD: 0.018, bodyF: 750, body: 0.85, bodyD: 0.05, tailF: 600, tail: 0.22, tailD: 0.26, thumpF: 135, thump: 0.5, thumpD: 0.05 },
   m1919:    { len: 0.42, gain: 0.8, drive: 2.6, crackF: 1700, crack: 0.7, crackD: 0.03, bodyF: 520, body: 1.0, bodyD: 0.08, tailF: 420, tail: 0.3, tailD: 0.34, thumpF: 85, thump: 0.9, thumpD: 0.08 },
+  m2:       { len: 0.5, gain: 0.85, drive: 2.8, crackF: 1300, crack: 0.9, crackD: 0.03, bodyF: 380, body: 1.1, bodyD: 0.1, tailF: 320, tail: 0.38, tailD: 0.42, thumpF: 70, thump: 1.0, thumpD: 0.1 },
+  mg151:    { len: 0.48, gain: 0.85, drive: 3.0, crackF: 1500, crack: 0.9, crackD: 0.03, bodyF: 300, body: 1.15, bodyD: 0.12, tailF: 280, tail: 0.4, tailD: 0.45, thumpF: 62, thump: 1.1, thumpD: 0.12 },
   mg42:     { len: 0.26, gain: 0.78, drive: 3.0, crackF: 2600, crack: 0.8, crackD: 0.02, bodyF: 1000, body: 0.9, bodyD: 0.045, tailF: 750, tail: 0.24, tailD: 0.2, thumpF: 120, thump: 0.6, thumpD: 0.045 },
 };
 const VARIANTS = 3;
@@ -636,7 +641,7 @@ export class AudioEngine {
     if (!this.live) return;
     const bank = this.bufs[kind];
     if (!bank) return;
-    const isMg = kind === 'mg42' || kind === 'm1919';
+    const isMg = kind === 'mg42' || kind === 'm1919' || kind === 'm2' || kind === 'mg151';
     const sp = this._spatial(x, y, this._sp);
     const base = (isMg ? 0.7 : kind === 'thompson' || kind === 'mp40' ? 0.6 : 0.75) * sp.gain;
     const when = this._when(simTime);
@@ -807,7 +812,10 @@ export class AudioEngine {
     e.lp.frequency.setTargetAtTime((240 + rpm * 1150) * (sp.far ? 0.55 : 1), t, 0.15);
     e.bp.frequency.setTargetAtTime(P.rumble * (1 + rpm * 0.8), t, 0.15);
     e.out.gain.setTargetAtTime(P.gain * sp.gain * (0.35 + 0.65 * rpm), t, 0.12);
-    if (P.water) { // embarcação: chiado da água no casco e batida das ondas na proa
+    if (P.air) { // avião: rugido do vento/hélice no lugar das esteiras
+      e.clat.gain.setTargetAtTime(0.55 * sp.gain, t, 0.15);
+      e.links.frequency.setTargetAtTime(14 + rpm * 10, t, 0.2);
+    } else if (P.water) { // embarcação: chiado da água no casco e batida das ondas na proa
       e.clat.gain.setTargetAtTime((0.12 + speed * 0.6) * sp.gain, t, 0.15);
       e.links.frequency.setTargetAtTime(0.7 + speed * 1.6, t, 0.2);
     } else {
@@ -849,10 +857,10 @@ export class AudioEngine {
     const ng = ctx.createGain(); ng.gain.value = 0.9;
     nz.connect(bp); bp.connect(ng); ng.connect(mix);
     // chacoalhar metálico das esteiras (fora do passa-baixa), pulsado pela batida dos elos
-    const cb = ctx.createBiquadFilter(); cb.type = 'bandpass'; cb.frequency.value = P.water ? 900 : kind ? 1900 : 1400; cb.Q.value = P.water ? 0.5 : 1.6;
+    const cb = ctx.createBiquadFilter(); cb.type = 'bandpass'; cb.frequency.value = P.air ? 650 : P.water ? 900 : kind ? 1900 : 1400; cb.Q.value = P.air ? 0.45 : P.water ? 0.5 : 1.6;
     const clat = ctx.createGain(); clat.gain.value = 0;
     const cam = ctx.createGain(); cam.gain.value = 0.5;
-    const links = ctx.createOscillator(); links.type = P.water ? 'sine' : 'square'; links.frequency.value = 2;
+    const links = ctx.createOscillator(); links.type = P.water || P.air ? 'sine' : 'square'; links.frequency.value = 2;
     const lkg = ctx.createGain(); lkg.gain.value = 0.5; links.connect(lkg); lkg.connect(cam.gain);
     nz.connect(cb); cb.connect(cam); cam.connect(clat); clat.connect(pan);
     const srcs = [o1, o2, lfo, nz, links];
