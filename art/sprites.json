@@ -20,5 +20,6 @@
 	"radar":          { "kind": "building", "world_size": 34 },
 	"sam_site":       { "kind": "building", "world_size": 34 },
 	"missile_silo":   { "kind": "building", "world_size": 34 },
-	"ruins":          { "kind": "building", "world_size": 36 }
+	"ruins":          { "kind": "building", "world_size": 36 },
+	"trench":         { "kind": "building", "world_size": 34 }
 }

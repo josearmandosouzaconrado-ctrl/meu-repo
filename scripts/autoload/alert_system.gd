@@ -92,5 +92,7 @@ func default_zoom_for(type: GameAlert.Type) -> float:
 			return 1.0
 		GameAlert.Type.CITY_UNDER_ATTACK:
 			return 2.0
+		GameAlert.Type.WAR_DECLARED:
+			return 0.9
 		_:
 			return 1.5

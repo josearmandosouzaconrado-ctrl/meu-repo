@@ -31,8 +31,9 @@ var incoming := 0
 var last_damage_time := -100.0
 
 
+## Inimigo = de outra nação com quem `n` está em guerra. Em paz, ninguém atira.
 func is_enemy_of(n: Nation) -> bool:
-	return nation != null and n != null and nation != n
+	return nation != null and n != null and nation.at_war_with(n)
 
 
 func hp_ratio() -> float:

@@ -18,6 +18,18 @@ var unit_count := 0
 ## strike_id -> segundos até poder lançar de novo.
 var strike_cooldowns: Dictionary = {}
 var ai: AIController
+## Bits das nações com quem está em guerra (todas começam em paz).
+var wars := 0
+## Força militar estimada (valor das unidades vivas), atualizada pela diplomacia.
+var strength := 0.0
+
+
+func at_war_with(o: Nation) -> bool:
+	return o != null and o != self and (wars & o.bit) != 0
+
+
+func at_war() -> bool:
+	return wars != 0
 
 
 func can_afford(cost: float, sandbox: bool) -> bool:

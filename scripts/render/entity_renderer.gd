@@ -94,7 +94,9 @@ func _draw_buildings(viewer: Nation, zoom: float, px: float, tactical: bool) -> 
 			continue
 		var sprite_id: String = "ruins" if b.ruined else b.def.get("sprite", "city")
 		var mod := Color(1, 1, 1, 0.55) if b.constructing else Color.WHITE
-		var half := _draw_entity(sprite_id, b.nation, b.pos, 0.0, zoom, BUILDING_MIN_SCREEN_PX, mod)
+		# Trincheiras não poluem a visão estratégica: ícone mínimo menor.
+		var min_px := 10.0 if b.def.get("fortification", false) else BUILDING_MIN_SCREEN_PX
+		var half := _draw_entity(sprite_id, b.nation, b.pos, 0.0, zoom, min_px, mod)
 		if b.is_capital:
 			var star: Texture2D = _set_for(b.nation)["star"]
 			var ss := maxf(1.0, 10.0 / (star.get_width() * zoom))
@@ -128,6 +130,8 @@ func _draw_units(viewer: Nation, zoom: float, px: float, tactical: bool, air_lay
 			mod = Color(3, 3, 3) # pisca ao levar dano
 		if u.def_id == "submarine" and u.nation == viewer:
 			mod.a = 0.6
+		if tactical and u.domain == "land" and u.dig > 0.4:
+			_draw_dug_in(u, zoom)
 		var half := _draw_entity(sprite_id, u.nation, u.pos, u.heading, zoom, UNIT_MIN_SCREEN_PX, mod)
 		if tactical and u.hp < u.max_hp:
 			_bar(u.pos + Vector2(0, -half * 0.6 - 3 * px), half, u.hp_ratio(), _hp_color(u.hp_ratio()), px)
@@ -190,6 +194,21 @@ func _draw_selection(px: float, tactical: bool) -> void:
 
 
 # ---------------------------------------------------------------- Auxiliares
+
+const SANDBAG := Color("8c7a58")
+const SANDBAG_DARK := Color("4a3f2c")
+
+## Sacos de areia em volta da tropa entrincheirada: o arco fecha com `dig`.
+func _draw_dug_in(u: Unit, zoom: float) -> void:
+	var e := _lib.entry(u.def.get("sprite", ""))
+	var size := maxf(float(e.get("world_size", 20.0)), UNIT_MIN_SCREEN_PX / zoom)
+	var r := size * 0.4
+	var arc := TAU * clampf((u.dig - 0.3) / 0.7, 0.0, 1.0)
+	var width := maxf(1.2 / zoom, size * 0.055)
+	# Meia-lua de sacos de areia na frente da tropa (para onde ela olha).
+	var start := u.heading - arc * 0.5
+	draw_arc(u.pos, r, start, start + arc, 18, SANDBAG_DARK, width * 1.8)
+	draw_arc(u.pos, r, start, start + arc, 18, SANDBAG, width)
 
 ## Desenha um sprite (camada da nação tingida + camada base) e devolve metade
 ## do tamanho desenhado, em unidades do mundo. `silhouette` desenha as duas

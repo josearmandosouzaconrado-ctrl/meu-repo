@@ -22,6 +22,13 @@ var can_capture := false
 var engaged := false
 ## Caças: alvo aéreo perseguido automaticamente.
 var chase: SimEntity
+## Entrincheiramento (0..1): sobe parado, zera ao andar (ver FortificationSystem).
+var dig := 0.0
+## Dentro de uma trincheira da própria nação.
+var in_trench := false
+## Fração do dano absorvida (0..0.8), calculada de `dig` e `in_trench`.
+var cover := 0.0
+var last_pos := Vector2.INF
 
 
 func is_air() -> bool:

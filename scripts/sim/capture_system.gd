@@ -1,8 +1,9 @@
 class_name CaptureSystem
 extends RefCounted
-## Ocupação de território: infantaria e blindados que estão em terra inimiga
-## (ou neutra) e não estão em combate tomam os tiles em volta, desde que não
-## haja defesa armada do dono por perto. Construções nos tiles tomados mudam
+## Ocupação de território: infantaria e blindados que estão em terra de uma
+## nação EM GUERRA com a sua (ou neutra) e não estão em combate tomam os tiles
+## em volta, desde que não haja defesa armada do dono por perto. Em paz,
+## tropas podem atravessar a fronteira, mas não ocupam nada. Construções nos tiles tomados mudam
 ## de dono. Perder a capital move a capital para outra cidade; perder todas
 ## as cidades elimina a nação.
 
@@ -32,7 +33,7 @@ func tick(dt: float) -> void:
 			continue
 		var tile := w.map.tile_of(u.pos)
 		var owner := w.territory.owner_at_tile(tile)
-		if owner == u.nation.id:
+		if owner == u.nation.id or not _hostile(u.nation, owner):
 			continue
 		if owner != Territory.NONE and _defended(u.pos, owner):
 			continue
@@ -41,7 +42,8 @@ func tick(dt: float) -> void:
 				if dx * dx + dy * dy > RADIUS_TILES * RADIUS_TILES:
 					continue
 				var t := tile + Vector2i(dx, dy)
-				if not w.map.is_land_tile(t) or w.territory.owner_at_tile(t) == u.nation.id:
+				var to := w.territory.owner_at_tile(t)
+				if not w.map.is_land_tile(t) or to == u.nation.id or not _hostile(u.nation, to):
 					continue
 				w.territory.set_owner(t, u.nation.id)
 				var b := w.building_at_tile(t)
@@ -51,6 +53,13 @@ func tick(dt: float) -> void:
 					_take(b, u.nation)
 	if city_changed:
 		w.check_elimination()
+
+
+## Terra que pode ser ocupada: neutra ou de uma nação em guerra com `n`.
+func _hostile(n: Nation, owner_id: int) -> bool:
+	if owner_id == Territory.NONE:
+		return true
+	return owner_id < w.nations.size() and n.at_war_with(w.nations[owner_id])
 
 
 func _defended(pos: Vector2, owner_id: int) -> bool:

@@ -20,6 +20,9 @@ signal direct_fire(from: Vector2, to: Vector2, hit: bool)
 signal swarm_detected(pos: Vector2, count: int)
 signal missile_detected(p: Projectile)
 signal unit_spawned(u: Unit)
+signal war_declared(by: Nation, against: Nation)
+signal peace_made(a: Nation, b: Nation)
+signal peace_proposed(from: Nation, to: Nation)
 
 const NO_NATION := 255
 
@@ -48,6 +51,8 @@ var detection: DetectionSystem
 var movement: MovementSystem
 var combat: CombatSystem
 var capture: CaptureSystem
+var diplomacy: DiplomacySystem
+var fortification: FortificationSystem
 var ais: Array[AIController] = []
 
 var _next_id := 1
@@ -71,6 +76,8 @@ func setup(map_data: MapData, nation_count: int, starting_money: float,
 	movement = MovementSystem.new(self)
 	combat = CombatSystem.new(self)
 	capture = CaptureSystem.new(self)
+	diplomacy = DiplomacySystem.new(self)
+	fortification = FortificationSystem.new(self)
 
 	var capitals := _choose_capitals(nation_count)
 	nation_count = capitals.size()
@@ -111,6 +118,8 @@ func setup(map_data: MapData, nation_count: int, starting_money: float,
 			ais.append(ai)
 	economy.recompute_all()
 	detection.tick(1.0)
+	diplomacy.rebuild_frontier()
+	diplomacy.tick(0.0)
 
 
 func _all_bits() -> int:
@@ -211,6 +220,8 @@ func step(dt: float) -> void:
 	movement.tick(dt)
 	combat.tick(dt)
 	capture.tick(dt)
+	fortification.tick(dt)
+	diplomacy.tick(dt)
 	for ai in ais:
 		ai.tick(dt)
 	_cleanup()
@@ -353,7 +364,9 @@ func can_build_at(n: Nation, def_id: String, t: Vector2i) -> bool:
 		return false
 	var p := map.tile_center(t)
 	_query_buf.clear()
-	static_hash.query(p, map.tile_px * 2.6, Cat.BUILDING, _query_buf)
+	# Trincheiras podem formar linhas: espaçamento menor.
+	var spacing := 1.9 if def.get("fortification", false) else 2.6
+	static_hash.query(p, map.tile_px * spacing, Cat.BUILDING, _query_buf)
 	return _query_buf.is_empty()
 
 
@@ -505,6 +518,8 @@ func damage(e: SimEntity, amount: float, attacker: Nation) -> void:
 		return
 	if e is Building and e.ruined:
 		return
+	if e is Unit and e.cover > 0.0:
+		amount *= 1.0 - e.cover # trincheira / tropa entrincheirada
 	e.hp -= amount
 	e.last_damage_time = time
 	entity_damaged.emit(e, attacker)
@@ -528,7 +543,8 @@ func damage(e: SimEntity, amount: float, attacker: Nation) -> void:
 	entity_destroyed.emit(e)
 
 
-## Explosão com dano em área (cai até 50% na borda). Não fere a própria nação.
+## Explosão com dano em área (cai até 50% na borda). Só fere quem está em
+## guerra com o atacante (e construções neutras).
 func explode(at: Vector2, radius: float, amount: float, attacker: Nation, mask: int,
 		nuclear: bool = false) -> void:
 	if radius <= 0.0:
@@ -536,7 +552,7 @@ func explode(at: Vector2, radius: float, amount: float, attacker: Nation, mask: 
 	var hits: Array = []
 	query(at, radius, mask, hits)
 	for e in hits:
-		if e.nation == attacker and attacker != null:
+		if attacker != null and e.nation != null and not e.nation.at_war_with(attacker):
 			continue
 		var falloff: float = 1.0 - 0.5 * (e.pos.distance_to(at) / radius)
 		damage(e, amount * falloff, attacker)
@@ -547,7 +563,7 @@ func explode(at: Vector2, radius: float, amount: float, attacker: Nation, mask: 
 
 ## Move (em "ataque em movimento": param para lutar no caminho) em formação.
 func order_move(group: Array, target: Vector2) -> void:
-	var slots := _formation(group.size(), 22.0)
+	var slots := _formation(group.size(), 30.0)
 	var i := 0
 	for u in group:
 		if not (u is Unit) or not u.alive:
@@ -660,6 +676,10 @@ func strike_error(n: Nation, strike_id: String, target: Vector2 = Vector2.INF) -
 		return "Recarregando (%ds)" % ceili(n.strike_cooldowns[strike_id])
 	if not n.can_afford(float(s.get("cost", 0)), sandbox):
 		return "Dinheiro insuficiente"
+	if target != Vector2.INF:
+		var o := territory.owner_at(target)
+		if o != n.id and o != Territory.NONE and o < nations.size() and not n.at_war_with(nations[o]):
+			return "Em paz com %s — declare guerra antes" % nations[o].name
 	if _strike_launcher(n, s, target) == null:
 		var kinds: Array = s.get("launch_from", [])
 		var names := []

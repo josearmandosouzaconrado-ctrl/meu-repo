@@ -22,7 +22,11 @@ var _attack_alerts: Dictionary = {} # id da construção -> hora do último aler
 func _ready() -> void:
 	var ms := MatchSettings
 	var nation_count := 1 + ms.ai_nations
-	var map := MapData.generate(ms.map_size(), TILE_PX, ms.map_seed, nation_count * 5 + 4)
+	var size := ms.map_size()
+	# Mais cidades em mapas maiores (Médio = referência).
+	var area_k := clampf(float(size.x * size.y) / 64000.0, 1.0, 3.5)
+	var cities := int((nation_count * 5 + 4) * area_k)
+	var map := MapData.generate(size, TILE_PX, ms.map_seed, cities, ms.map_shape)
 
 	terrain.texture = ImageTexture.create_from_image(map.terrain_image)
 	terrain.scale = Vector2(TILE_PX, TILE_PX)
@@ -30,6 +34,7 @@ func _ready() -> void:
 
 	world.setup(map, nation_count, ms.starting_money, ms.aggression, ms.sandbox, ms.map_seed)
 	world.unit_cap = ms.unit_cap
+	world.diplomacy.peace_time = ms.peace_minutes * 60.0
 	territory_sprite.texture = world.territory.texture
 	territory_sprite.scale = Vector2(TILE_PX, TILE_PX)
 
@@ -51,6 +56,9 @@ func _ready() -> void:
 	world.nation_eliminated.connect(_on_nation_eliminated)
 	world.swarm_detected.connect(_on_swarm)
 	world.missile_detected.connect(_on_missile_detected)
+	world.war_declared.connect(_on_war_declared)
+	world.peace_made.connect(_on_peace_made)
+	world.peace_proposed.connect(_on_peace_proposed)
 	EventBus.camera_view_mode_changed.connect(_on_view_mode_changed)
 
 
@@ -89,7 +97,7 @@ func _on_destroyed(e: SimEntity) -> void:
 # ---------------------------------------------------------------- Alertas
 
 func _on_damaged(e: SimEntity, _attacker: Nation) -> void:
-	if not (e is Building) or e.nation != world.player:
+	if not (e is Building) or e.nation != world.player or e.def.get("fortification", false):
 		return
 	var last := float(_attack_alerts.get(e.id, -1000.0))
 	if world.time - last < CITY_ALERT_COOLDOWN:
@@ -135,3 +143,40 @@ func _on_missile_detected(p: Projectile) -> void:
 	else:
 		AlertSystem.raise(GameAlert.Type.MISSILE_LAUNCH, "Míssil balístico detectado", p.target_pos,
 			GameAlert.Severity.WARNING, 0.8)
+
+
+# ---------------------------------------------------------------- Diplomacia
+
+func _border_point(a: Nation, b: Nation) -> Vector2:
+	var tiles := world.diplomacy.frontier_tiles(a, b)
+	if not tiles.is_empty():
+		return world.map.tile_center(tiles[tiles.size() / 2])
+	return a.capital.pos if a.capital else camera.global_position
+
+
+func _on_war_declared(by: Nation, against: Nation) -> void:
+	if against == world.player:
+		AlertSystem.raise(GameAlert.Type.WAR_DECLARED, "%s DECLAROU GUERRA contra nós!" % by.name,
+			_border_point(world.player, by), GameAlert.Severity.CRITICAL)
+		EventBus.camera_shake_requested.emit(6.0, 0.4)
+	elif by == world.player:
+		AlertSystem.raise(GameAlert.Type.WAR_DECLARED, "Em guerra com %s" % against.name,
+			_border_point(world.player, against), GameAlert.Severity.WARNING)
+	else:
+		AlertSystem.raise(GameAlert.Type.WAR_DECLARED, "%s declarou guerra a %s" % [by.name, against.name],
+			_border_point(by, against), GameAlert.Severity.INFO)
+
+
+func _on_peace_made(a: Nation, b: Nation) -> void:
+	var other := b if a == world.player else a
+	if a == world.player or b == world.player:
+		AlertSystem.raise(GameAlert.Type.GENERIC, "Paz assinada com %s" % other.name,
+			_border_point(world.player, other), GameAlert.Severity.INFO)
+	else:
+		AlertSystem.raise(GameAlert.Type.GENERIC, "%s e %s fizeram as pazes" % [a.name, b.name],
+			_border_point(a, b), GameAlert.Severity.INFO)
+
+
+func _on_peace_proposed(from: Nation, _to: Nation) -> void:
+	AlertSystem.raise(GameAlert.Type.GENERIC, "%s propõe paz (Diplomacia ›)" % from.name,
+		_border_point(world.player, from), GameAlert.Severity.WARNING)

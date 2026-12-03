@@ -522,6 +522,42 @@ def m_ruins():
         box((0.25, 0.05, h), (x, y, h * 0.5), "light", rot=(0, rng.uniform(-0.2, 0.2), rng.uniform(0, 1.5)))
 
 
+def m_trench():
+    """Trincheira em zigue-zague: vala escura, aterro de terra dos dois lados,
+    sacos de areia na frente, abrigo coberto (lona da nação) e bandeira."""
+    import math
+    pts = [(-0.95, -0.2), (-0.5, 0.18), (-0.05, -0.2), (0.4, 0.18), (0.95, -0.2)]
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        length = math.hypot(x1 - x0, y1 - y0) + 0.12
+        ang = math.atan2(y1 - y0, x1 - x0)
+        nx, ny = -math.sin(ang), math.cos(ang)
+        box((length, 0.16, 0.02), (cx, cy, 0.01), "dark", rot=(0, 0, ang))
+        for side, h in ((1, 0.09), (-1, 0.06)):
+            box((length, 0.11, h), (cx + nx * 0.14 * side, cy + ny * 0.14 * side, h / 2), "dirt",
+                rot=(0, 0, ang), bevel=0.03)
+        # Sacos de areia na borda da frente (+Y).
+        n = int(length / 0.11)
+        for i in range(n):
+            t = (i + 0.5) / n - 0.5
+            px, py = cx + math.cos(ang) * length * t, cy + math.sin(ang) * length * t
+            box((0.1, 0.07, 0.045), (px + nx * 0.2, py + ny * 0.2, 0.11 + 0.01 * (i % 2)),
+                "olive", rot=(0, 0, ang), bevel=0.018)
+        # Tábuas no fundo da vala.
+        for i in range(3):
+            t = (i + 0.5) / 3 - 0.5
+            box((0.03, 0.13, 0.015), (cx + math.cos(ang) * length * t, cy + math.sin(ang) * length * t, 0.025),
+                "brown", rot=(0, 0, ang))
+    # Abrigo coberto com lona e ninho de metralhadora.
+    box((0.34, 0.26, 0.12), (-0.05, -0.42, 0.06), "dirt", bevel=0.04)
+    box((0.3, 0.24, 0.03), (-0.05, -0.42, 0.135), "team", bevel=0.01)
+    torus(0.13, 0.04, (0.62, 0.42, 0.06), "olive")
+    cyl(0.02, 0.16, (0.62, 0.5, 0.1), "metal", rot=(1.57, 0, 0), verts=8)
+    # Bandeira.
+    cyl(0.014, 0.5, (-0.62, -0.5, 0.25), "metal", verts=8)
+    box((0.24, 0.02, 0.14), (-0.5, -0.5, 0.42), "team")
+
+
 UNITS = {
     "infantry": m_infantry, "tank": m_tank, "artillery": m_artillery, "aa_battery": m_aa_battery,
     "drone_recon": m_drone_recon, "drone_kamikaze": m_drone_kamikaze, "fighter": m_fighter,
@@ -530,5 +566,5 @@ UNITS = {
 BUILDINGS = {
     "city": m_city, "factory": m_factory, "power_plant": m_power_plant, "military_base": m_military_base,
     "airbase": m_airbase, "port": m_port, "radar": m_radar, "sam_site": m_sam_site,
-    "missile_silo": m_missile_silo, "ruins": m_ruins,
+    "missile_silo": m_missile_silo, "ruins": m_ruins, "trench": m_trench,
 }

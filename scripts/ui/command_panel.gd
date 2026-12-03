@@ -6,8 +6,9 @@ extends PanelContainer
 ##   sua construção    -> vida/estado, fila de produção, Reparar, mísseis
 ##   construção alheia -> informações e "Atacar com mísseis"
 ##   modo alvo/obra    -> instrução e Cancelar
+##   diplomacia        -> cada nação: paz/guerra, força, declarar guerra, propor/aceitar paz
 
-const BUILDABLE := ["factory", "power_plant", "military_base", "airbase", "port",
+const BUILDABLE := ["trench", "factory", "power_plant", "military_base", "airbase", "port",
 	"radar", "sam_site", "missile_silo", "city"]
 const STRIKES := ["cruise_strike", "rocket_swarm", "ballistic_strike", "nuke"]
 
@@ -108,6 +109,8 @@ func _refresh(force: bool) -> void:
 					func() -> void: pc.set_mode(PlayerController.Mode.BUILD, id),
 					not p.can_afford(float(def.get("cost", 0)), w.sandbox))
 			_button("‹ Voltar", func() -> void: _open(""))
+	elif _submenu == "diplo":
+		_diplomacy_panel(rebuild)
 	elif _submenu == "strike":
 		_title.text = "Ataques estratégicos"
 		_info.text = "Mísseis podem ser abatidos pela defesa antiaérea inimiga."
@@ -126,6 +129,69 @@ func _refresh(force: bool) -> void:
 			_button("Navais", func() -> void: pc.select_group("sea"))
 			_button("Construir ›", func() -> void: _open("build"))
 			_button("Ataques ›", func() -> void: _open("strike"))
+			_button("Diplomacia ›", func() -> void: _open("diplo"))
+
+
+func _diplomacy_panel(rebuild: bool) -> void:
+	var p := w.player
+	var d := w.diplomacy
+	_title.text = "Diplomacia"
+	var lines := []
+	var peace := d.peace_left()
+	if peace > 0.0:
+		lines.append("Paz geral garantida por mais %d:%02d" % [int(peace) / 60, int(peace) % 60])
+	var neighbors := d.neighbors_of(p)
+	for o in w.nations:
+		if o == p or not o.alive:
+			continue
+		var status := "GUERRA" if p.at_war_with(o) else "paz"
+		var extra := ""
+		if p.at_war_with(o):
+			extra = " · %d min" % int(d.war_time(p, o) / 60.0)
+		elif d.truce_left(p, o) > 0.0:
+			extra = " · trégua %ds" % ceili(d.truce_left(p, o))
+		if d.proposals.has(o.id):
+			extra += " · PROPÕE PAZ"
+		lines.append("%s — %s%s · força %s%s" % [o.name, status, extra, _strength_word(p, o),
+			" · vizinho" if o in neighbors else ""])
+	_info.text = "\n".join(lines)
+	if not rebuild:
+		return
+	for o in w.nations:
+		if o == p or not o.alive:
+			continue
+		if p.at_war_with(o):
+			if d.proposals.has(o.id):
+				var accept := func() -> void:
+					d.accept_peace(p, o)
+					_refresh(true)
+				_button("Aceitar paz: %s" % o.name, accept)
+			else:
+				var propose := func() -> void:
+					var err := d.propose_peace(p, o)
+					pc.message.emit(err if err != "" else "%s aceitou a paz" % o.name, err != "")
+					_refresh(true)
+				_button("Propor paz: %s" % o.name, propose)
+		else:
+			var declare := func() -> void:
+				var err := d.declare_war(p, o)
+				pc.message.emit(err if err != "" else "Guerra declarada a %s!" % o.name, err != "")
+				_refresh(true)
+			_button("Declarar guerra: %s" % o.name, declare, d.truce_left(p, o) > 0.0)
+	_button("‹ Voltar", func() -> void: _open(""))
+
+
+func _strength_word(p: Nation, o: Nation) -> String:
+	var r := o.strength / maxf(p.strength, 1.0)
+	if r < 0.6:
+		return "fraca"
+	if r < 0.9:
+		return "menor"
+	if r < 1.15:
+		return "parecida"
+	if r < 1.6:
+		return "maior"
+	return "muito maior"
 
 
 func _units_panel(rebuild: bool) -> void:
@@ -151,9 +217,35 @@ func _units_panel(rebuild: bool) -> void:
 			_refresh(true)
 		_button("Adicionar: %s" % ("SIM" if pc.additive else "não"), toggle)
 		_button("Parar", pc.order_stop)
+		var has_inf := pc.selected.any(func(u: Unit) -> bool: return u.def_id == "infantry")
+		if has_inf:
+			var cost := int(GameData.building("trench").get("cost", 120))
+			_button("Cavar trincheira  $%d" % cost, _dig_trench, not w.player.can_afford(cost, w.sandbox))
 		if any_air:
 			_button("Voltar à base", pc.order_return)
 		_button("Limpar", pc.clear_selection)
+
+
+## Trincheira no meio da infantaria selecionada (ou o lugar livre mais perto).
+func _dig_trench() -> void:
+	var c := Vector2.ZERO
+	var k := 0
+	for u in pc.selected:
+		if u.def_id == "infantry":
+			c += u.pos
+			k += 1
+	c /= maxf(k, 1)
+	var t := w.map.tile_of(c)
+	if not w.can_build_at(w.player, "trench", t):
+		t = w.find_build_tile(w.player, "trench", t, 3)
+	if t.x < 0:
+		pc.message.emit("Sem lugar para trincheira aqui (precisa ser no seu território)", true)
+		return
+	var err := w.construct(w.player, "trench", w.map.tile_center(t))
+	if err == "":
+		w.order_move(pc.selected, w.map.tile_center(t))
+	pc.message.emit(err if err != "" else "Cavando trincheira", err != "")
+	_refresh(true)
 
 
 func _building_panel(b: Building, rebuild: bool) -> void:
@@ -209,6 +301,12 @@ func _building_panel(b: Building, rebuild: bool) -> void:
 				pc.selected_building = null
 				_open("strike")
 			_button("Ataques ›", open_strikes)
+	elif b.is_targetable() and b.nation and not p.at_war_with(b.nation):
+		var declare := func() -> void:
+			var err := w.diplomacy.declare_war(p, b.nation)
+			pc.message.emit(err if err != "" else "Guerra declarada a %s!" % b.nation.name, err != "")
+			_refresh(true)
+		_button("Declarar guerra a %s" % b.nation.name, declare, w.diplomacy.truce_left(p, b.nation) > 0.0)
 	elif b.is_targetable():
 		_strike_buttons(b.pos)
 	_button("Fechar", pc.clear_selection)
@@ -252,6 +350,11 @@ func _state_signature() -> String:
 	if b:
 		parts.append_array([b.id, b.ruined, b.constructing, b.repairing, b.needs_repair(),
 			b.nation.id if b.nation else -1, b.functional()])
+	parts.append(p.wars)
+	if _submenu == "diplo":
+		parts.append(w.diplomacy.proposals.size())
+		for o in w.nations:
+			parts.append(ceili(w.diplomacy.truce_left(p, o)) > 0)
 	# Botões ficam habilitados/desabilitados conforme o dinheiro.
 	parts.append(int(p.money / 50.0))
 	for id in STRIKES:

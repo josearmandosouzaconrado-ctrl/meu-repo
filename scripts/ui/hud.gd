@@ -124,12 +124,25 @@ func _process(delta: float) -> void:
 	_money.text = " %s   $%s  (+%.0f/s)" % [p.name, _thousands(int(p.money)), p.income] if not _world.sandbox \
 		else " %s   $∞  (modo criativo)" % p.name
 	var mode := "TÁTICO" if _camera.view_mode == StrategicCamera.ViewMode.TACTICAL else "ESTRATÉGICO"
-	_status.text = "%s · zoom %.2fx · %d FPS · %d unidades · %d mísseis no ar" % [
-		mode, _camera.get_zoom_level(), Engine.get_frames_per_second(),
-		p.unit_count, _world.projectiles.size()]
+	_status.text = "%s · %s · zoom %.2fx · %d FPS · %d unidades" % [
+		_diplomacy_status(), mode, _camera.get_zoom_level(), Engine.get_frames_per_second(), p.unit_count]
 	if _toast_t > 0.0:
 		_toast_t -= delta
 		_toast.modulate.a = clampf(_toast_t / 0.4, 0.0, 1.0)
+
+
+func _diplomacy_status() -> String:
+	var p := _world.player
+	var enemies := _world.diplomacy.enemies_of(p)
+	if not enemies.is_empty():
+		var names := []
+		for e in enemies:
+			names.append(e.name)
+		return "EM GUERRA: " + ", ".join(names)
+	var left := _world.diplomacy.peace_left()
+	if left > 0.0:
+		return "PAZ (%d:%02d)" % [int(left) / 60, int(left) % 60]
+	return "Em paz"
 
 
 func show_toast(text: String, is_error: bool = false) -> void:

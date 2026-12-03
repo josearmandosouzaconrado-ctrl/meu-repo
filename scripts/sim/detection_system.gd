@@ -68,7 +68,7 @@ func _player_alerts() -> void:
 	var drones := 0
 	var centroid := Vector2.ZERO
 	for u in w.units:
-		if u.nation != player and u.role == "kamikaze" and (u.detected_mask & player.bit):
+		if u.is_enemy_of(player) and u.role == "kamikaze" and (u.detected_mask & player.bit):
 			if w.territory.owner_at(u.pos) == player.id or _near_player(u.pos):
 				drones += 1
 				centroid += u.pos

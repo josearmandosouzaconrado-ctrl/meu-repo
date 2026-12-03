@@ -82,5 +82,9 @@
  "ruins": {
   "world_size": 36,
   "kind": "building"
+ },
+ "trench": {
+  "world_size": 34,
+  "kind": "building"
  }
 }

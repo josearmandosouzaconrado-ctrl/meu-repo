@@ -4,6 +4,18 @@ Estratégia em tempo real 2D, em pixel art, para celular, feito em **Godot 4.3**
 com o renderizador **Mobile**. Nações em guerra num mapa-múndi: economia,
 território, drones, mísseis, defesa antiaérea, combate terrestre, aéreo e naval.
 
+## Baixar o APK (Android)
+
+A cada push, o GitHub Actions gera o APK e publica na Release
+**[shado-apk](../../releases/tag/shado-apk)** (aba *Releases* do repositório).
+No celular: abra o link, baixe `Shado.apk` e instale (o Android pede para
+permitir "instalar apps desconhecidos"). As versões novas instalam por cima
+da antiga, porque a chave de assinatura fica guardada no cache do Actions.
+Para usar a sua própria chave, crie os secrets `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_KEYSTORE_USER` e `ANDROID_KEYSTORE_PASSWORD`.
+O workflow está em `.github/workflows/apk-shado.yml` e também pode ser
+disparado à mão em *Actions → APK Shado (Godot) → Run workflow*.
+
 ## Como jogar (toque)
 
 | Ação | Gesto |
@@ -17,12 +29,15 @@ território, drones, mísseis, defesa antiaérea, combate terrestre, aéreo e na
 | Construir | **Construir ›**, escolha e toque num local do seu território |
 | Reparar | Toque na construção danificada ou em ruínas e em **Reparar/Reconstruir** |
 | Mísseis | **Ataques ›**, escolha e toque no alvo; ou toque numa construção inimiga |
+| Diplomacia | **Diplomacia ›**: declarar guerra, propor ou aceitar paz, ver a força de cada nação |
+| Trincheira | Selecione infantaria e toque em **Cavar trincheira**, ou **Construir › Trincheira** |
 | Alertas | Toque no alerta (canto superior direito) para a câmera voar até lá |
 | Velocidade | ❚❚ 1× 2× 4× no topo |
 
 Antes da partida, a tela de configuração define: número de nações IA (1–7),
-agressividade, dinheiro inicial, tamanho do mapa, limite de unidades,
-semente do mapa e **modo criativo** (dinheiro infinito, produção e obras
+agressividade, dinheiro inicial, tamanho do mapa (até **Gigante** e
+**Colossal**), forma do mapa (**Supercontinente**, Continentes, Arquipélago),
+minutos de **paz no início**, limite de unidades, semente do mapa e **modo criativo** (dinheiro infinito, produção e obras
 instantâneas, ataques sem recarga).
 
 ## O que já existe
@@ -34,6 +49,32 @@ Infantaria e blindados ocupam território inimigo quando não há defesa armada
 por perto; tomar uma cidade leva o distrito em volta. Perder a capital move
 a capital para outra cidade, e perder todas as cidades elimina a nação.
 
+**Diplomacia: começa tudo em paz.** Em paz ninguém atira, ocupa território
+nem lança mísseis contra o outro; tropas podem atravessar a fronteira. A
+guerra começa quando alguém declara. A IA só declara depois da paz inicial
+(padrão 5 min) e quando se acha mais forte que o vizinho (a agressividade
+muda o quanto). Quem está perdendo uma guerra longa propõe paz; a IA aceita
+a sua proposta se estiver perdendo ou cansada da guerra. Depois da paz há
+2,5 min de trégua. Cidades neutras podem ser ocupadas a qualquer momento, e
+a IA manda destacamentos para tomá-las durante a paz.
+
+**Trincheiras e entrincheiramento.** Tropa terrestre parada cava sozinha
+(infantaria em ~12 s, veículos em ~20 s; aparece um anel de sacos de areia) e
+passa a levar menos dano; andar desfaz. A **trincheira** ($120, 8 s) protege
+as tropas da nação em volta: infantaria entrincheirada dentro dela leva só
+~25% do dano. Tropas paradas perto de uma base militar ou cidade própria, fora
+de combate, se recuperam.
+
+**IA de guerra.** A IA trabalha em operações: escolhe a frente (o inimigo com
+mais fronteira) e uma cidade como objetivo (perto e pouco defendida), **junta
+o exército** num ponto do próprio lado da fronteira, **bombardeia** com
+artilharia, drones kamikaze e mísseis nas defesas, e então **avança** com
+blindados e infantaria, com antiaérea acompanhando e caças cobrindo. Reforços
+seguem em ondas, feridos recuam para tratar, e com perdas pesadas o exército
+**recua** de forma ordenada. Ao tomar a cidade, cava trincheiras na nova
+frente e parte para o próximo objetivo. Na paz, deixa guarnição nas
+trincheiras da fronteira e o exército perto do vizinho mais forte.
+
 **Economia.** A renda vem de cidades (capital rende 2×) e fábricas,
 proporcional à integridade de cada construção. Fábricas precisam de energia
 das usinas e aceleram a produção. Construções destruídas viram ruínas, que não
@@ -43,7 +84,7 @@ rendem nem produzem até serem reconstruídas (custa dinheiro e tempo).
 
 | Domínio | Unidades |
 |---|---|
-| Terra | Infantaria, Blindado, Lança-foguetes, Antiaérea móvel |
+| Terra | Infantaria, Blindado, Lança-foguetes, Antiaérea móvel (todas cavam trincheira) |
 | Ar | Drone de reconhecimento, Drone kamikaze (FPV), Caça, Bombardeiro |
 | Mar | Destróier, Submarino lança-mísseis (furtivo), Porta-aviões (base aérea móvel) |
 
@@ -61,12 +102,12 @@ alvos); cidades são conhecidas desde o início. Submarinos só são detectados 
 perto.
 
 **IA.** Cada nação IA usa os mesmos comandos e regras do jogador: produz por
-composição desejada, repara, constrói, defende o território, ataca com o
-exército quando junta tropas, patrulha com caças, manda drones e
-bombardeiros, posiciona submarinos e lança mísseis. Na agressividade máxima,
-usa armas nucleares depois de 10 minutos de partida.
+composição desejada, repara, constrói, defende o território, faz as operações
+descritas acima, patrulha com caças, manda drones e bombardeiros, posiciona
+submarinos e lança mísseis. Na agressividade máxima, usa armas nucleares
+depois de 10 minutos de partida.
 
-**Alertas.** Ataque nuclear, ogiva ou míssil balístico a caminho, capital
+**Alertas.** Declaração de guerra, proposta de paz, ataque nuclear, ogiva ou míssil balístico a caminho, capital
 caída, enxame de drones, cidade sob ataque, nação eliminada.
 
 ## Arquitetura
@@ -90,6 +131,8 @@ scripts/sim/
   movement_system.gd               caminhos (AStarGrid2D terra/mar) e voo
   combat_system.gd                 armas, projéteis, interceptação
   capture_system.gd                ocupação de território e eliminação
+  diplomacy_system.gd              paz/guerra, trégua, propostas, fronteiras entre nações
+  fortification_system.gd          entrincheiramento, trincheiras, recuperação perto de bases
   map_data.gd, territory.gd, pathfinder.gd, spatial_hash.gd
   sim_entity.gd, unit.gd, building.gd, projectile.gd, nation.gd, weapon_slot.gd
 scripts/ai/ai_controller.gd        IA das nações
@@ -146,13 +189,13 @@ godot --headless --path . res://tests/test_camera.tscn    # câmera
 godot --headless --path . res://tests/test_sim.tscn       # simulação, IA e batalha de 5 min
 ```
 
-Os testes saem com código 1 se algo falhar. Para Android: em *Projeto →
-Exportar*, adicione o preset Android e configure o keystore. A orientação já
-está em paisagem com sensor.
+Os testes saem com código 1 se algo falhar. O preset Android já está em
+`export_presets.cfg` (arm64 + armv7, paisagem com sensor); o APK sai pronto
+pelo GitHub Actions (ver acima).
 
 ## Ainda não existe
 
 - Som (o `ViewCulling.play_sfx` está pronto, faltam os arquivos de áudio)
 - ModManager / LocalWorkshop (os dados já estão em JSON e `GameData.merge()` aceita mods)
-- Salvar/carregar partida, diplomacia/alianças, tutorial
+- Salvar/carregar partida, alianças entre nações, tutorial
 - Mapas feitos à mão e cenários históricos (hoje o mapa é procedural)

@@ -58,7 +58,10 @@ func nearest_water(t: Vector2i, max_r: int = 6) -> Vector2i:
 	return Vector2i(-1, -1)
 
 
-static func generate(map_size: Vector2i, tile: int, seed_value: int, city_count: int) -> MapData:
+## `shape`: "Supercontinente" (uma massa de terra grande, nações vizinhas por
+## terra), "Continentes" ou "Arquipélago".
+static func generate(map_size: Vector2i, tile: int, seed_value: int, city_count: int,
+		shape: String = "Continentes") -> MapData:
 	var m := MapData.new()
 	m.size = map_size
 	m.tile_px = tile
@@ -70,6 +73,17 @@ static func generate(map_size: Vector2i, tile: int, seed_value: int, city_count:
 	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	noise.fractal_octaves = 5
 	noise.frequency = 0.012 * 320.0 / float(map_size.x)
+	# Terra extra no centro (supercontinente) ou menos terra (arquipélago).
+	var center_bias := 0.0
+	var land_bias := 0.0
+	match shape:
+		"Supercontinente":
+			center_bias = 0.34
+			land_bias = -0.06
+			noise.frequency *= 0.85
+		"Arquipélago":
+			land_bias = -0.05
+			noise.frequency *= 1.6
 
 	var w := map_size.x
 	var h := map_size.y
@@ -78,8 +92,17 @@ static func generate(map_size: Vector2i, tile: int, seed_value: int, city_count:
 		for x in w:
 			# Afunda as bordas para o mapa ser cercado de oceano.
 			var edge := minf(minf(x, w - 1 - x) / float(w), minf(y, h - 1 - y) / float(h))
-			var v := noise.get_noise_2d(x, y) * 0.5 + 0.5 - (0.18 - minf(edge, 0.18)) * 2.0
-			img.set_pixel(x, y, _terrain_color(v))
+			var v := noise.get_noise_2d(x, y) * 0.5 + 0.5 - (0.18 - minf(edge, 0.18)) * 2.0 + land_bias
+			var lift := 0.0
+			if center_bias > 0.0:
+				var dx := (x / float(w) - 0.5) * 2.0
+				var dy := (y / float(h) - 0.5) * 2.0
+				lift = center_bias * maxf(0.0, 1.0 - sqrt(dx * dx * 0.8 + dy * dy * 1.1))
+				v += lift
+			# A elevação extra decide o que é terra, mas não vira montanha:
+			# a cor usa o relevo original (mínimo de planície em terra).
+			var shade := v if v <= 0.52 else maxf(0.53, v - lift * 0.6)
+			img.set_pixel(x, y, _terrain_color(shade))
 			m.land[y * w + x] = 1 if v > 0.5 else 0
 	m.terrain_image = img
 	m._place_cities(seed_value, city_count)

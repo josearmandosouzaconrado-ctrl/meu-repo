@@ -1,4 +1,5 @@
 {
+	"trench":        { "name": "Trincheira",      "hp": 380,  "cost": 120,  "build_time": 8,  "sight": 140, "sprite": "trench", "fortification": true },
 	"city":          { "name": "Cidade",          "hp": 900,  "cost": 1500, "build_time": 40, "income": 5, "sight": 220, "sprite": "city" },
 	"factory":       { "name": "Fábrica",         "hp": 500,  "cost": 800,  "build_time": 25, "income": 4, "power_use": 1, "production_bonus": 0.25, "sight": 160, "sprite": "factory" },
 	"power_plant":   { "name": "Usina de energia","hp": 450,  "cost": 600,  "build_time": 20, "power": 3, "sight": 160, "sprite": "power_plant" },

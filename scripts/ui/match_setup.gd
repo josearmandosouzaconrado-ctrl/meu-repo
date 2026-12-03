@@ -6,7 +6,7 @@ const AGGRESSION_NAMES := ["Passiva", "Normal", "Agressiva"]
 const MONEY_OPTIONS := [1000, 2000, 5000, 10000, 25000]
 const CAP_OPTIONS := [40, 60, 80, 120]
 
-var _rows: VBoxContainer
+var _rows: GridContainer
 var _labels: Dictionary = {}
 
 
@@ -35,8 +35,10 @@ func _ready() -> void:
 	sub.add_theme_color_override("font_color", Color("9fb3c8"))
 	box.add_child(sub)
 
-	_rows = VBoxContainer.new()
-	_rows.add_theme_constant_override("separation", 6)
+	_rows = GridContainer.new()
+	_rows.columns = 2
+	_rows.add_theme_constant_override("h_separation", 36)
+	_rows.add_theme_constant_override("v_separation", 6)
 	box.add_child(_rows)
 
 	var ms := MatchSettings
@@ -47,6 +49,12 @@ func _ready() -> void:
 	_row("map", "Tamanho do mapa", func(d: int) -> void:
 		var keys := MatchSettings.MAP_SIZES.keys()
 		ms.map_size_name = keys[wrapi(keys.find(ms.map_size_name) + d, 0, keys.size())])
+	_row("shape", "Forma do mapa", func(d: int) -> void:
+		var shapes := MatchSettings.MAP_SHAPES
+		ms.map_shape = shapes[wrapi(shapes.find(ms.map_shape) + d, 0, shapes.size())])
+	_row("peace", "Paz no início", func(d: int) -> void:
+		var opts := MatchSettings.PEACE_OPTIONS
+		ms.peace_minutes = opts[wrapi(opts.find(ms.peace_minutes) + d, 0, opts.size())])
 	_row("cap", "Limite de unidades", func(d: int) -> void:
 		ms.unit_cap = CAP_OPTIONS[wrapi(CAP_OPTIONS.find(ms.unit_cap) + d, 0, CAP_OPTIONS.size())])
 	_row("sandbox", "Modo criativo (sandbox)", func(_d: int) -> void: ms.sandbox = not ms.sandbox)
@@ -62,7 +70,7 @@ func _ready() -> void:
 	var random := _button("Mapa aleatório", reroll)
 	buttons.add_child(random)
 	var begin := func() -> void: get_tree().change_scene_to_file("res://scenes/main/world_map.tscn")
-	var start := _button("INICIAR GUERRA", begin)
+	var start := _button("INICIAR PARTIDA", begin)
 	start.add_theme_font_size_override("font_size", 24)
 	start.custom_minimum_size = Vector2(300, 72)
 	buttons.add_child(start)
@@ -74,8 +82,8 @@ func _row(key: String, text: String, change: Callable) -> void:
 	row.add_theme_constant_override("separation", 8)
 	var name_label := Label.new()
 	name_label.text = text
-	name_label.custom_minimum_size = Vector2(300, 0)
-	name_label.add_theme_font_size_override("font_size", 20)
+	name_label.custom_minimum_size = Vector2(230, 0)
+	name_label.add_theme_font_size_override("font_size", 19)
 	row.add_child(name_label)
 	var dec := func() -> void:
 		change.call(-1)
@@ -83,14 +91,14 @@ func _row(key: String, text: String, change: Callable) -> void:
 	var inc := func() -> void:
 		change.call(1)
 		_update()
-	row.add_child(_button("‹", dec, Vector2(64, 56)))
+	row.add_child(_button("‹", dec, Vector2(60, 54)))
 	var value := Label.new()
-	value.custom_minimum_size = Vector2(200, 0)
+	value.custom_minimum_size = Vector2(170, 0)
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	value.add_theme_font_size_override("font_size", 22)
 	value.add_theme_color_override("font_color", Color("e8c547"))
 	row.add_child(value)
-	row.add_child(_button("›", inc, Vector2(64, 56)))
+	row.add_child(_button("›", inc, Vector2(60, 54)))
 	_labels[key] = value
 	_rows.add_child(row)
 
@@ -102,6 +110,8 @@ func _update() -> void:
 	_labels.money.text = "$%d" % ms.starting_money
 	_labels.map.text = ms.map_size_name
 	_labels.cap.text = str(ms.unit_cap)
+	_labels.shape.text = ms.map_shape
+	_labels.peace.text = "%d min" % ms.peace_minutes if ms.peace_minutes > 0 else "Sem paz"
 	_labels.sandbox.text = "Ligado" if ms.sandbox else "Desligado"
 	_labels.seed.text = str(ms.map_seed)
 
