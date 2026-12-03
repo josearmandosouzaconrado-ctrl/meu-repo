@@ -1,0 +1,145 @@
+:root {
+  --ink: #ece4cb;
+  --panel: rgba(18, 20, 14, 0.74);
+  --line: rgba(214, 200, 150, 0.28);
+  --olive: #59683a;
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #151410;
+  color: var(--ink);
+  font: 13px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#game { position: fixed; inset: 0; display: block; touch-action: none; }
+
+#hud { position: fixed; inset: 0; pointer-events: none; }
+#hud > * { pointer-events: auto; }
+
+.chip {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 5px 10px;
+  font: 600 12px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  letter-spacing: 0.02em;
+}
+
+#topbar {
+  position: fixed;
+  top: calc(8px + var(--safe-t));
+  left: calc(10px + var(--safe-l));
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
+}
+#topbar > * { pointer-events: auto; }
+#fps { min-height: 28px; cursor: pointer; }
+#legend { display: flex; align-items: center; gap: 5px; pointer-events: none; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-left: 4px; box-shadow: 0 0 0 1.5px rgba(0,0,0,.55); }
+.dot.heavy { background: #3fd46a; }
+.dot.light { background: #f4c430; }
+.dot.open { background: #e8483a; }
+
+#side {
+  position: fixed;
+  right: calc(10px + var(--safe-r));
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#side button {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  box-shadow: 0 2px 6px rgba(0,0,0,.35);
+  transition: transform .08s, background .15s;
+  touch-action: none;
+}
+#side button:active { transform: scale(0.93); background: rgba(60, 70, 40, 0.85); }
+#side button.on { background: var(--olive); border-color: rgba(230, 220, 170, 0.6); }
+#side svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#side svg .fill { fill: currentColor; stroke: none; }
+
+#minimap {
+  position: fixed;
+  left: calc(10px + var(--safe-l));
+  bottom: calc(10px + var(--safe-b));
+  width: 168px;
+  height: 112px;
+  border-radius: 8px;
+  border: 2px solid rgba(214, 200, 150, 0.45);
+  box-shadow: 0 3px 10px rgba(0,0,0,.5);
+  background: #222;
+  touch-action: none;
+}
+
+#hint {
+  position: fixed;
+  left: 50%;
+  bottom: calc(12px + var(--safe-b));
+  transform: translateX(-50%);
+  pointer-events: none;
+  white-space: nowrap;
+  transition: opacity .8s;
+}
+#hint.hide { opacity: 0; }
+
+#loading {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: radial-gradient(ellipse at center, #2a2a1e 0%, #11110c 75%);
+  transition: opacity .6s;
+  z-index: 10;
+}
+#loading.done { opacity: 0; pointer-events: none; }
+#loading .title { font: 800 26px/1 system-ui, sans-serif; letter-spacing: 0.3em; color: #d9cfa8; }
+#loading .bar { width: 260px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; }
+#loading-bar { width: 0; height: 100%; background: linear-gradient(90deg, #6c7d44, #c5b26a); transition: width .15s; }
+#loading .sub { opacity: .7; font-size: 12px; }
+
+#rotate {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: #11110c;
+  text-align: center;
+}
+#rotate svg { width: 72px; height: 72px; fill: none; stroke: #d9cfa8; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+@media (orientation: portrait) {
+  #rotate { display: flex; }
+}
