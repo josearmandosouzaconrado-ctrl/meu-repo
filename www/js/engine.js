@@ -483,10 +483,17 @@ export class Engine {
   }
 
   start() {
+    if (this.running) return;
     this._started = true;
     this.running = true;
     this.last = performance.now();
     requestAnimationFrame(this._loop);
+  }
+
+  /** Pausa o laço (menu principal aberto): nada de simulação nem desenho. */
+  stop() {
+    this._started = false;
+    this.running = false;
   }
 
   _loop(now) {

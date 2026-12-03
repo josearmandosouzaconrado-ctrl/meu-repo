@@ -3,9 +3,12 @@
  * Cada célula guarda o melhor tipo de proteção disponível naquele ponto:
  *   OPEN (campo aberto) < LIGHT (crateras, arbustos, entulho) < HEAVY (muros,
  *   sacos de areia, trincheiras) < BLOCKED (dentro de um obstáculo).
+ * Costa: água funda é BLOCKED; a faixa rasa é aberta (vadeável). Ouriços checos,
+ * estacas e capim-das-dunas dão cobertura leve; quebra-mar e casamata, pesada.
  * Calculada uma única vez; consultas são O(1).
  */
 import { distToSeg, distToPolyline, pointInPoly } from '../engine.js';
+import { deepY } from './coast.js';
 
 export const COVER = { OPEN: 0, LIGHT: 1, HEAVY: 2, BLOCKED: 3 };
 
@@ -83,6 +86,16 @@ export class CoverGrid {
     }
     for (const r of d.rubble) if (r.r >= 7) this._circle(r.x, r.y, -1, r.r + 4, L);
     for (const t of d.trees) this._circle(t.x, t.y, 5, 22, L);
+    if (d.coast) {
+      for (const h of d.hedgehogs) this._circle(h.x, h.y, 4, h.s + 12, L);
+      for (const st of d.stakes) this._circle(st.x, st.y, -1, 11, L);
+      for (const m of d.marram) if (m.r > 6.5) this._circle(m.x, m.y, -1, m.r + 5, L);
+      // água funda: ninguém entra (a faixa rasa continua livre)
+      for (let i = 0; i < this.cols; i++) {
+        const px = (i + 0.5) * c, j0 = Math.max(0, Math.floor(deepY(px) / c));
+        for (let j = j0; j < this.rows; j++) if ((j + 0.5) * c > deepY(px)) this.data[j * this.cols + i] = B;
+      }
+    }
     for (const fl of d.fallen) {
       this._area(fl.bb.x0, fl.bb.y0, fl.bb.x1, fl.bb.y1, (x, y) => {
         const dd = distToSeg(x, y, fl.x, fl.y, fl.ex, fl.ey);

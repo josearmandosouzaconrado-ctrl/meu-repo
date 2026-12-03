@@ -8,6 +8,10 @@
  * carregamento e o LOD alto sob demanda ao aproximar a câmera, sem travar a
  * thread principal. Sem suporte a OffscreenCanvas, cai para a thread principal
  * (no máximo 1 chunk por quadro).
+ *
+ * Costa (map/coast.js): o mesmo terreno se estende ao sul até o mar; a água
+ * funda é bloqueada na grade, a faixa rasa é vadeável e a arrebentação é
+ * animada por cima do chão pré-renderizado (map/surf.js).
  */
 import { makeCanvas, nextFrame, clamp } from './engine.js';
 import { generateMap } from './map/generate.js';
@@ -15,8 +19,11 @@ import { createResources, makeTreeSprite, paintChunk } from './map/painters.js';
 import { CoverGrid, COVER } from './map/cover.js';
 import { NavGrid } from './map/nav.js';
 import { Atmosphere } from './map/atmosphere.js';
+import { Surf } from './map/surf.js';
+import { isWater, isDeep, shoreY } from './map/coast.js';
 
 export { COVER } from './map/cover.js';
+export { COAST, shoreY, duneY, wetY } from './map/coast.js';
 
 const CH = 256;        // tamanho do chunk em unidades do mundo
 const PAD = 6;         // margem do canvas de sombras (evita emendas no desfoque)
@@ -47,6 +54,7 @@ export class BattleMap {
     this.res = null;
     this.trees = this.data.trees.filter((t) => !t.broken);
     this.atmo = new Atmosphere(engine, this.data);
+    this.surf = new Surf(engine);
     this.frameNo = 0;
     this.worker = null;
     this.pending = new Set();
@@ -205,6 +213,7 @@ export class BattleMap {
 
   update(dt) {
     this.atmo.update(dt);
+    this.surf.update(dt);
     this.nav.update(2500); // A* com orçamento fixo de nós por passo
     this.vnav.update(1500);
   }
@@ -286,6 +295,14 @@ export class BattleMap {
   }
 
   coverAt(x, y) { return this.cover.at(x, y); }
+
+  /** Água (rasa ou funda) — soldados vadeiam mais devagar; explosões viram colunas d'água. */
+  isWater(x, y) { return isWater(x, y); }
+  isDeep(x, y) { return isDeep(x, y); }
+  shoreY(x) { return shoreY(x); }
+
+  /** Arrebentação animada (camada logo acima do chão). */
+  renderSurf(ctx) { this.surf.render(ctx); }
 
   renderGround(ctx) {
     const e = this.engine, cam = e.camera, ps = e.pixelScale, s = ps * cam.zoom;

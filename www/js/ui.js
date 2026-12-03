@@ -18,6 +18,7 @@
  *  • Botões laterais                     → zoom +/−, modo "mão", centralizar.
  * Mouse (testes no PC): roda = zoom, botão direito/meio = arrastar.
  */
+import { vibrate } from './settings.js';
 import { COVER } from './map/cover.js';
 import { clamp, easeOutCubic, makeCanvas, TAU } from './engine.js';
 import { SquadHud } from './ui/hud.js';
@@ -411,7 +412,7 @@ export class UI {
     }
   }
 
-  _vibrate(p) { try { navigator.vibrate?.(p); } catch { /* sem vibração */ } }
+  _vibrate(p) { vibrate(p); }
 
   _indicator(kind, wx, wy, v, ok, sq = null) {
     let ind = this.indicators.find((i) => !i.alive);
@@ -526,17 +527,10 @@ export class UI {
     }
   }
 
-  setLoading(p, text) {
-    const bar = document.getElementById('loading-bar');
-    if (bar) bar.style.width = Math.round(p * 100) + '%';
-    const sub = document.querySelector('#loading .sub');
-    if (sub && text) sub.textContent = text;
-  }
-
-  hideLoading() {
-    const el = document.getElementById('loading');
-    el.classList.add('done');
-    setTimeout(() => el.remove(), 700);
+  /** Primeira vez que o campo de batalha aparece: esconde a dica após 10 s. */
+  onGameShown() {
+    if (this._shown) return;
+    this._shown = true;
     setTimeout(() => document.getElementById('hint')?.classList.add('hide'), 10000);
   }
 
@@ -576,6 +570,7 @@ export class UI {
     // soldiers: verde = controlados pelo jogador, vermelho = inimigos, claro = selecionados
     if (this.units) {
       const r = 1.6 * m.dpr;
+      this.units.boatView.minimap(g, sx, sy, m.dpr);   // LCVPs (casco cinza-naval)
       for (const sq of this.units.squads) {
         g.fillStyle = sq.selected ? '#eaffb0' : sq.faction === this.units.player ? '#7fd34e' : '#ff5a3c';
         for (const s of sq.members) if (s.alive) g.fillRect(s.x * sx - r, s.y * sy - r, r * 2, r * 2);

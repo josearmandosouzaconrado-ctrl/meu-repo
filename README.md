@@ -6,8 +6,9 @@ pensado para rodar a 60 FPS no Redmi 13C (Helio G85). Diretrizes obrigatórias e
 
 ## Estado atual
 
-Motor de câmera tática, mapa de batalha (vilarejo europeu destruído) e o sistema
-de esquadrões de infantaria e blindados com áudio procedural:
+Menu principal imersivo, campanha (desembarque na Normandia → vilarejo), motor de
+câmera tática, mapa de batalha e o sistema de esquadrões de infantaria e blindados
+com áudio procedural:
 
 - **Câmera**: pinça com 2 dedos (zoom ancorado nos dedos), arrastar com 2 dedos,
   inércia, zoom suave pelos botões laterais (segure para zoom contínuo), botão "mão"
@@ -92,6 +93,48 @@ de esquadrões de infantaria e blindados com áudio procedural:
 | Soltar sobre um inimigo | atacar: a torre gira e acompanha o alvo |
 | Botão **Ré** → tocar no chão | recua mantendo a frente (mais blindada) voltada ao inimigo; rota azul |
 
+### Menu Principal Imersivo (mesa de comando do briefing)
+
+- Ao abrir o app: uma **mesa de carvalho** com o **mapa de papel da Normandia**
+  (costa real do Cotentin ao Sena, praias UTAH/OMAHA/GOLD/JUNO/SWORD, setas de
+  lápis-cera, defesas alemãs, blocos de unidade e alfinetes), **bússola de latão**
+  com tampa aberta e agulha que assenta no norte, **rádio SCR-536** com antena,
+  **capacete M1** (insígnia da 29ª Divisão) e **cinzeiro** com cigarro aceso e
+  fumaça procedural.
+- "3D leve" em Canvas 2D, sem WebGL nem Three.js: câmera em perspectiva e
+  texturas pré-renderizadas aplicadas em planos 3D (afim local), objetos em
+  faces texturizadas/fatias empilhadas e uma única luz de lampião coerente com
+  as sombras (já embutidas nas texturas).
+- **Parallax por toque**: arraste o dedo sobre a mesa e a câmera gira alguns graus
+  (giro ±8°, inclinação ±5°) seguindo o dedo; ao soltar volta suavemente.
+- Menu em fonte de máquina de escrever (botões de papel ≥ 48 dp): **NOVA CAMPANHA
+  (1944)**, **CONTINUAR JOGO** (save local ou a partida pausada), **OPÇÕES** (som,
+  vibração, gráficos) e **SAIR** (Capacitor `App.exitApp`; no navegador, tela de
+  fim de transmissão).
+- **Transição de briefing**: o sino da máquina de escrever toca, a câmera mergulha
+  até OMAHA no papel (≈2 s), escurece e o campo de batalha do desembarque aparece.
+  O ☰ no jogo pausa a partida e volta à mesa (a câmera se afasta do mapa).
+- O jogo carrega em segundo plano enquanto o menu está aberto (status no canto);
+  o engine do jogo fica parado no menu. Botão voltar do Android: abre o menu / sai.
+
+### Capítulo 1 — Desembarque na Normandia
+
+- **Costa**: mar com profundidade e bancos de areia, arrebentação animada,
+  areia molhada, praia com **crateras**, ouriços checos, estacas com minas Teller,
+  arame farpado, muro de contenção, dunas com capim, ninhos de MG42 em sacos de
+  areia, trincheiras e casamata — tudo no mesmo sistema de cobertura (Pesada /
+  Leve / Aberto), grade espacial, culling e camada de marcas no chão.
+- **LCVPs (Higgins)** pré-renderizadas com sombra, rasto de espuma e **rampa que
+  baixa** ao encalhar; os esquadrões desembarcam em fila pela rampa, vadeiam
+  (mais lentos, com respingos) e correm até a linha de ouriços (cobertura leve);
+  os barcos dão ré e voltam ao mar. Embarcados são intocáveis e não selecionáveis.
+- Artilharia naval suprime a crista das dunas durante a chegada; tiros alemães
+  levantam colunas d'água perto dos barcos. Objetivos: aguardar o desembarque →
+  tomar a crista (MG42 + Grenadiers) → avançar até a saída da praia → capítulo 2
+  (o vilarejo). Progresso salvo em `localStorage`.
+- Áudio: motor diesel da LCVP, rampa (corrente, guincho e baque), coluna d'água,
+  assobio dos projéteis e o mar quebrando (volume pela proximidade da câmera).
+
 ### Controles (só toque)
 
 | Gesto | Ação |
@@ -104,7 +147,8 @@ de esquadrões de infantaria e blindados com áudio procedural:
 | Botão **Granada** → tocar no alvo | lança granada (recarga 25 s) |
 | 2 dedos | arrastar câmera + pinça (zoom) |
 | Cartão do esquadrão | seleciona (toque duplo centraliza) |
-| Topo à direita | trocar facção, reforços AT, reiniciar cena, som |
+| Topo à direita | trocar facção, reforços AT, reiniciar capítulo, ☰ menu, som |
+| Menu: arrastar o dedo na mesa | parallax da câmera da mesa de comando |
 
 ## Desempenho
 
@@ -116,6 +160,9 @@ de esquadrões de infantaria e blindados com áudio procedural:
 - Infantaria: grade espacial uniforme (seleção, alvos, explosões, separação),
   A* com orçamento de nós por passo, partículas/traçantes/granadas/foguetes em
   pools, placas de HUD pré-renderizadas e redesenhadas só quando mudam.
+- Menu: com a câmera parada, mesa + mapa + objetos são "assados" num único fundo
+  e cada quadro é uma cópia 1:1 + fumaça (≈0,4 ms com CPU 4× mais lenta); o
+  capacete (o objeto mais caro) usa um impostor offscreen durante o parallax.
 - **Qualidade automática**: se o aparelho cair abaixo de ~51 FPS por alguns
   segundos, reduz resolução interna e densidade de efeitos. Toque no indicador
   de FPS para alternar Auto / Alta / Média / Baixa.
@@ -125,10 +172,20 @@ de esquadrões de infantaria e blindados com áudio procedural:
 ```
 www/
   index.html, css/style.css
-  js/main.js            ponto de entrada, ordem das camadas
+  js/main.js            ponto de entrada: menu → carregamento em 2º plano → jogo, camadas
+  js/main_menu.js       menu principal imersivo: HUD, parallax, opções, transição do briefing
+  js/menu/desk3d.js     câmera em perspectiva e afim local para planos 3D em Canvas 2D
+  js/menu/scene.js      montagem da mesa: ladrilhos, objetos, fumaça, fundo assado
+  js/menu/art_table.js  tampo de carvalho, papéis, lápis, placas, sombras, luz
+  js/menu/art_map.js    mapa de papel da Normandia (costa, praias, anotações)
+  js/menu/art_props.js  capacete, cinzeiro, bússola, rádio, blocos, alfinetes, fumaça
+  js/settings.js        opções salvas (som, vibração, gráficos) e vibrar()
+  js/campaign.js        capítulos, objetivos, bombardeio naval, save
   js/engine.js          loop de passo fixo, câmera, partículas, qualidade, utilidades
   js/map.js             chunks/LOD, worker, copas, cobertura, atmosfera
-  js/map/generate.js    geração procedural do vilarejo
+  js/map/generate.js    geração procedural do vilarejo e da costa
+  js/map/coast.js       geometria da costa (linha d'água, dunas, faixas de desembarque)
+  js/map/surf.js        arrebentação animada
   js/map/painters.js    pintura procedural (só no pré-cozimento)
   js/map/bake-worker.js pré-cozimento em Web Worker
   js/map/cover.js       grade de cobertura
@@ -139,7 +196,9 @@ www/
   js/units/sprites.js   sprites de soldados e efeitos (offscreen)
   js/units/squad.js     simulação de soldados/esquadrões
   js/units/slots.js     posições de cobertura das ordens de mover
-  js/units/fx.js        traçantes, granadas, foguetes, projéteis de canhão, explosões
+  js/units/fx.js        traçantes, granadas, foguetes, projéteis de canhão, explosões, respingos
+  js/units/landing.js   LCVP: aproximação, encalhe, rampa, desembarque, ré
+  js/units/boat-sprites.js  arte procedural da LCVP (casco, rampa, espuma)
   js/units/tank.js      simulação dos tanques: direção, torre, tiro, rastros
   js/units/tank-sprites.js  arte procedural do Sherman e do Panzer IV (offscreen)
   js/units/tank-draw.js renderização dos tanques, anel de blindagem, HUD e avisos

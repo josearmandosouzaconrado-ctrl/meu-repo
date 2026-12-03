@@ -3,6 +3,8 @@
  * vilarejo europeu destruído (casas em ruínas, igreja, praça com chafariz),
  * estradas de terra e calçamento, muros de pedra, cercas vivas, sacos de areia,
  * trincheira em zigue-zague, crateras, árvores, campos arados e marcas de esteira.
+ * Ao sul: a costa da Normandia (map/coast.js) — dunas com as defesas do Eixo,
+ * quebra-mar, ouriços checos, estacas com minas, crateras na areia e o mar.
  *
  * Toda a aleatoriedade acontece AQUI, uma única vez. A pintura (painters.js)
  * é pura: o mesmo dado sempre gera os mesmos pixels — essencial para que os
@@ -11,9 +13,11 @@
 import {
   RNG, TAU, LIGHT_DIR, smoothPath, distToSeg, distToPolyline, pointInPoly, bboxOf, bbCircle,
 } from '../engine.js';
+import { COAST, shoreY, wetY, duneY, duneFootY, grassY } from './coast.js';
 
 export const WORLD_W = 2400;
-export const WORLD_H = 1600;
+export const WORLD_H = 2400;
+const LAND_H = COAST.LAND_H; // o vilarejo e o interior ocupam y < LAND_H
 
 const WALL_COLORS = [[170, 160, 140], [156, 149, 134], [182, 168, 140], [148, 142, 128], [190, 178, 156]];
 const CHURCH_COLOR = [176, 170, 156];
@@ -55,6 +59,7 @@ class Gen {
       houses: [], walls: [], blocks: [], bagSets: [], trenches: [], craters: [],
       trees: [], fallen: [], bushes: [], rubble: [], beams: [], shards: [], scorches: [],
       poles: [], wires: [], tracks: [], fires: [],
+      coast: true, dunes: [], hedgehogs: [], stakes: [], barbed: [], marram: [],
     };
   }
 
@@ -69,6 +74,7 @@ class Gen {
     this.forests();
     this.scatterBushes();
     this.craters();
+    this.coast();
     this.patches();
     this.blotches();
     this.poles();
@@ -334,7 +340,7 @@ class Gen {
   // --------------------------------------------------------------- etapas
   roads() {
     const main = [[-80, 842], [300, 824], [650, 808], [950, 800], [1200, 800], [1450, 796], [1750, 782], [2100, 768], [2480, 756]];
-    const ns = [[1212, -80], [1207, 380], [1200, 800], [1190, 1220], [1172, 1680]];
+    const ns = [[1212, -80], [1207, 380], [1200, 800], [1190, 1220], [1172, 1640], [1166, 1790]]; // desce até a praia (saída das dunas)
     this.road([[1215, 545], [1450, 425], [1750, 305], [1945, 268]], 16, 'dirt'); // estrada da fazenda
     this.road([[700, 806], [703, 930], [704, 992]], 15, 'dirt');                  // acesso à igreja
     this.mainRoad = this.road(main, 34, 'dirt');
@@ -587,13 +593,13 @@ class Gen {
     scatter(2265, 60, 2390, 720, 40, 20, 30, 0.55, 0.15, [0, 1, 2]);     // bosque nordeste
     scatter(1240, 1180, 1450, 1330, 18, 18, 26, 0.6, 0.2, [1, 2]);       // arvoredo sudeste
     scatter(40, 440, 1000, 600, 18, 16, 24, 0.8, 0.3, [0, 1, 3]);        // árvores esparsas
-    scatter(30, 30, WORLD_W - 30, WORLD_H - 30, 60, 15, 24, 0.9, 0.35, [0, 1, 2, 3]);
+    scatter(30, 30, WORLD_W - 30, LAND_H - 30, 60, 15, 24, 0.9, 0.35, [0, 1, 2, 3]);
   }
 
   scatterBushes() {
     const rng = this.rng;
     for (let i = 0; i < 110; i++) {
-      const r = rng.range(7, 13), x = rng.range(20, WORLD_W - 20), y = rng.range(20, WORLD_H - 20);
+      const r = rng.range(7, 13), x = rng.range(20, WORLD_W - 20), y = rng.range(20, LAND_H - 10);
       if (this.roadDist(x, y) < r + 2 || this.blocked(x, y, r) || (this.inField(x, y) && rng.chance(0.85)) || this.nearTree(x, y, r, 0.6)) continue;
       this.bushAt(x, y, r);
     }
@@ -613,8 +619,8 @@ class Gen {
       const big = rng.chance(0.12), r = big ? rng.range(32, 44) : rng.range(11, 28);
       let x, y;
       if (rng.chance(0.55)) { x = 1200 + rng.gauss() * 380; y = 800 + rng.gauss() * 300; }
-      else { x = rng.range(60, WORLD_W - 60); y = rng.range(60, WORLD_H - 60); }
-      if (x < r || y < r || x > WORLD_W - r || y > WORLD_H - r) continue;
+      else { x = rng.range(60, WORLD_W - 60); y = rng.range(60, LAND_H - 40); }
+      if (x < r || y < r || x > WORLD_W - r || y > LAND_H - r) continue;
       if (this.blocked(x, y, r + 4, { square: false })) continue;
       if (d.craters.some((c) => Math.hypot(c.x - x, c.y - y) < (c.r + r) * 0.6)) continue;
       if (this.nearTree(x, y, r, 0.5)) continue;
@@ -644,7 +650,7 @@ class Gen {
     const rng = this.rng, d = this.d;
     const kinds = [[72, 86, 44], [122, 122, 70], [110, 92, 62], [88, 98, 52], [64, 74, 40]];
     for (let i = 0; i < 430; i++) {
-      const x = rng.range(-50, WORLD_W + 50), y = rng.range(-50, WORLD_H + 50), r = rng.range(40, 180);
+      const x = rng.range(-50, WORLD_W + 50), y = rng.range(-50, LAND_H + 120), r = rng.range(40, 180);
       d.blotches.push({ x, y, r, c: rng.pick(kinds), a: rng.range(0.22, 0.5), bb: bbCircle(x, y, r) });
     }
     for (let i = 0; i < 80; i++) { // chão pisoteado no vilarejo
@@ -667,6 +673,85 @@ class Gen {
       const a = d.poles[i - 1], b = d.poles[i];
       if (a.broken || b.broken || Math.hypot(b.x - a.x, b.y - a.y) > 130) continue;
       d.wires.push({ a, b, bb: bboxOf([a, b], 80) });
+    }
+  }
+
+  // -------------------------------------------------------------- costa
+  /**
+   * Praia da Normandia: dunas (crista com casamata, ninhos de MG e trincheiras),
+   * arame farpado no pé das dunas, quebra-mar baixo com brechas, ouriços checos
+   * e crateras na areia seca, estacas com minas na areia molhada. As faixas de
+   * desembarque (COAST.LANES) ficam livres de estacas para os barcos encalharem.
+   */
+  coast() {
+    const rng = this.rng, d = this.d, lanes = COAST.LANES;
+    const inLane = (x, m) => lanes.some((l) => Math.abs(x - l) < m);
+    // montes de areia ao longo da crista
+    for (let x = -40; x < WORLD_W + 60; x += rng.range(46, 78)) {
+      const y = duneY(x) + rng.range(-8, 16), rx = rng.range(46, 86), ry = rng.range(20, 34);
+      d.dunes.push({ x, y, rx, ry, a: rng.range(-0.16, 0.16), bb: bbCircle(x, y, rx + 8) });
+    }
+    // capim-das-dunas (cobertura leve nos tufos maiores)
+    for (let i = 0; i < 420; i++) {
+      const x = rng.range(0, WORLD_W), y0 = grassY(x) + 4, y1 = duneFootY(x) - 10;
+      const y = rng.range(y0, y1), r = rng.range(3.5, 9);
+      if (Math.abs(x - 1168) < 26) continue; // trilha da saída da praia
+      d.marram.push({ x, y, r, n: (5 + r) | 0, seed: rng.int(1, 1e6), bb: bbCircle(x, y, r + 4) });
+    }
+    // defesas do Eixo na crista
+    const crest = (x) => duneY(x) - 6;
+    this.block(1336, crest(1336) - 4, 58, 0.03, 34, 'bunker', [156, 152, 140]);   // casamata (Tobruk)
+    this.bags(1046, crest(1046) + 4, 24, PI / 2, 2.5);                              // ninho de MG oeste
+    this.bags(1612, crest(1612) + 4, 24, PI / 2, 2.5);                              // ninho de MG leste
+    const trench = (x0, x1) => {
+      const pts = [];
+      for (let x = x0, i = 0; x <= x1; x += 42, i++) pts.push({ x, y: crest(x) - 12 + (i % 2 ? 8 : -8) + rng.range(-3, 3) });
+      d.trenches.push({ pts, half: 9, bb: bboxOf(pts, 30) });
+    };
+    trench(1396, 1560);
+    trench(846, 984);
+    for (const [x0, x1] of [[640, 1128], [1206, 1790]]) {                            // arame farpado (sanfona)
+      let pts = [];
+      for (let x = x0; x <= x1; x += 18) {
+        if (rng.chance(0.03) && pts.length > 3) { d.barbed.push({ pts, bb: bboxOf(pts, 12) }); pts = []; x += rng.range(24, 40); continue; }
+        pts.push({ x, y: duneFootY(x) + 10 + rng.range(-2, 2) });
+      }
+      if (pts.length > 1) d.barbed.push({ pts, bb: bboxOf(pts, 12) });
+    }
+    // quebra-mar baixo de pedra (cobertura pesada no alto da praia), brecha na saída
+    const SW = [166, 160, 146];
+    const wallPts = (x0, x1) => {
+      const pts = [];
+      for (let x = x0; x <= x1; x += 60) pts.push({ x, y: COAST.SEAWALL + 8 * Math.sin(x / 140) + 4 * Math.sin(x / 47) });
+      return pts;
+    };
+    this.wallLine(wallPts(600, 1132), 16, 9, 0.18, SW);
+    this.wallLine(wallPts(1204, 1820), 16, 9, 0.18, SW);
+    // ouriços checos (cobertura leve) em duas fileiras desencontradas
+    for (const [row, y0] of [[0, 1888], [1, 1952]]) {
+      for (let x = 560 + row * 32; x < 1880; x += rng.range(56, 74)) {
+        if (rng.chance(0.18)) continue;
+        const y = y0 + rng.range(-12, 12);
+        d.hedgehogs.push({ x, y, a: rng.range(0, PI), s: rng.range(9, 11.5), rust: rng.next(), bb: bbCircle(x, y, 40) });
+      }
+    }
+    // estacas de madeira com minas Teller, inclinadas para o mar
+    for (let x = 540; x < 1900; x += rng.range(38, 56)) {
+      if (inLane(x, 52)) continue;
+      const y = rng.range(wetY(x) + 14, shoreY(x) - 6);
+      d.stakes.push({ x, y, a: PI / 2 + rng.range(-0.35, 0.35), len: rng.range(16, 22), mine: rng.chance(0.6), bb: bbCircle(x, y, 36) });
+    }
+    // crateras de bombardeio na areia
+    let placed = 0;
+    for (let k = 0; k < 90 && placed < 16; k++) {
+      const x = rng.range(520, 1900), r = rng.range(12, 26);
+      const y = rng.range(duneFootY(x) + r + 10, wetY(x) - r);
+      if (Math.abs(y - COAST.SEAWALL) < r + 16) continue;
+      if (d.hedgehogs.some((h) => Math.hypot(h.x - x, h.y - y) < r + 16)) continue;
+      if (d.craters.some((c) => Math.hypot(c.x - x, c.y - y) < (c.r + r) * 0.9)) continue;
+      this.craterAt(x, y, r);
+      d.craters[d.craters.length - 1].sand = true;
+      placed++;
     }
   }
 

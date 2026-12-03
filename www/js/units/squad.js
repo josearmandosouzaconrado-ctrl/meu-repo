@@ -56,6 +56,8 @@ export class Soldier {
     this.hitT = 0;
     this.deadT = 0; this.stamped = false;
     this.mx = x; this.my = y; // boca do cano (mundo), atualizada ao atirar
+    this.holdT = 0;           // espera na fila para descer a rampa da embarcação
+    this.wadeT = 0;
   }
 
   get shooter() { return !!this.weapon && this.kit !== 'ammo' && this.kit !== 'loader'; }
@@ -106,6 +108,9 @@ export class Soldier {
     const mgLocked = this.role === 'gunner' && sq.mg && sq.mg.state !== 'packed';
     let spd = sq.def.speed * SPEED_MUL[st];
     if (mgLocked || this.throwT > 0 || (sq.mg && sq.queued)) spd = 0;
+    if (this.holdT > 0) { this.holdT -= dt; spd = 0; }
+    const wading = mgr.map.isWater(this.x, this.y);
+    if (wading) spd *= 0.6; // água pela cintura
     this.moving = false;
     let moveA = this.a;
     if (this.path && spd > 0) {
@@ -119,6 +124,7 @@ export class Soldier {
       if (d > 0.01) moveA = Math.atan2(dy, dx);
       this.moving = true;
       this.phase = (this.phase + step / (st === STATUS.PINNED ? 9 : 15)) % 1;
+      if (wading && (this.wadeT -= dt) <= 0) { this.wadeT = 0.24; mgr.fx.wade(this.x, this.y); }
     }
     mgr.separate(this, dt);
     const cv = mgr.map.cover.at(this.x, this.y);
@@ -295,6 +301,7 @@ export class Squad {
     this.alive = true; this.aliveCount = this.members.length;
     this.selected = false;
     this.hudSupp = 0;
+    this.boat = null; // LandingCraft enquanto embarcado
   }
 
   get name() { return this.def.name; }
@@ -355,6 +362,8 @@ export class Squad {
     this.aliveCount = n;
     if (!n) { this.alive = false; this.selected = false; return; }
     this.cx = sx / n; this.cy = sy / n; this.top = top;
+    // embarcado: a embarcação posiciona os soldados; ninguém atira nem é alvo
+    if (this.boat) return;
 
     // ---- supressão com histerese
     this.suppT += dt;

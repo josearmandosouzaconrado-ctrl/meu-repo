@@ -6,8 +6,12 @@
  *
  * Ordem: chão → texturas → campos → estradas → trincheira → pisos → crateras →
  * esteiras → granulação → sombras projetadas (suavizadas) → objetos com altura.
+ * Costa: areia das dunas e da praia, areia molhada, mar (cor pela profundidade,
+ * cristas, bancos de areia, espuma na arrebentação), capim, ouriços checos,
+ * estacas com minas, arame farpado e a casamata — tudo no bake.
  */
 import { makeCanvas, hash2, tileNoise, RNG, TAU, bbHit, offsetLine, clamp, SUN, LIGHT_DIR } from '../engine.js';
+import { COAST, shoreY, wetY, duneFootY, grassY } from './coast.js';
 
 const SHADOW_REACH = 150 * Math.hypot(SUN.x, SUN.y) + 36;
 const LVL = [0.74, 0.86, 0.96, 1.06, 1.16];
@@ -16,6 +20,7 @@ const BAG_BASE = ['#6f5f40', '#7d6b4a', '#8a7853'];
 const BAG_HI = ['#94825c', '#a08e66', '#ad9b72'];
 const SHARDS = ['#94503a', '#7d432f', '#ab6044'];
 const CLODS = ['#3f3223', '#5c4a33', '#76623f'];
+const SAND_CLODS = ['#8d7a58', '#a8946c', '#6f5f45'];
 const FIELD = {
   plowed: { base: '#5a4834', dark: 'rgba(48,37,24,0.85)', light: 'rgba(124,102,72,0.55)', sp: 6, w1: 2.6, w2: 1.5 },
   wheat: { base: '#958447', dark: 'rgba(118,102,50,0.8)', light: 'rgba(198,180,110,0.45)', sp: 4, w1: 1.6, w2: 1.0 },
@@ -412,9 +417,10 @@ function paintFloors(ctx, d, q) {
 function paintCraters(ctx, d, q) {
   for (const c of d.craters) {
     if (!bbHit(c.bb, q)) continue;
-    const { x, y, r, rim, id } = c;
-    // fuligem e terra lançada pela explosão
-    radial(ctx, x, y, r * 0.4, r * 2.3, [[0, 'rgba(28,24,18,0.62)'], [0.45, 'rgba(40,34,25,0.3)'], [1, 'rgba(40,34,25,0)']]);
+    const { x, y, r, rim, id } = c, sand = !!c.sand;
+    // fuligem e terra lançada pela explosão (na areia: mais clara)
+    if (sand) radial(ctx, x, y, r * 0.4, r * 2.3, [[0, 'rgba(60,50,36,0.5)'], [0.45, 'rgba(90,76,52,0.22)'], [1, 'rgba(90,76,52,0)']]);
+    else radial(ctx, x, y, r * 0.4, r * 2.3, [[0, 'rgba(28,24,18,0.62)'], [0.45, 'rgba(40,34,25,0.3)'], [1, 'rgba(40,34,25,0)']]);
     ctx.lineCap = 'round';
     ctx.strokeStyle = 'rgba(34,28,20,0.2)';
     ctx.beginPath();
@@ -425,7 +431,7 @@ function paintCraters(ctx, d, q) {
     }
     ctx.lineWidth = Math.max(1.5, r * 0.2);
     ctx.stroke();
-    for (let k = 0; k < 3; k++) { ctx.fillStyle = CLODS[k]; fillPolys(ctx, c.clods[k]); }
+    for (let k = 0; k < 3; k++) { ctx.fillStyle = (sand ? SAND_CLODS : CLODS)[k]; fillPolys(ctx, c.clods[k]); }
     const ring = (sc) => {
       ctx.beginPath();
       for (let i = 0; i < 16; i++) {
@@ -437,14 +443,15 @@ function paintCraters(ctx, d, q) {
     };
     // borda elevada de terra revolvida (levemente iluminada a noroeste)
     ring(1.12);
-    ctx.fillStyle = '#54452f'; ctx.fill();
+    ctx.fillStyle = sand ? '#a99470' : '#54452f'; ctx.fill();
     let g = ctx.createLinearGradient(x + LIGHT_DIR.x * r, y + LIGHT_DIR.y * r, x - LIGHT_DIR.x * r, y - LIGHT_DIR.y * r);
     g.addColorStop(0, 'rgba(190,168,124,0.26)'); g.addColorStop(0.5, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.3)');
     ctx.fillStyle = g; ctx.fill();
     // bacia: parede noroeste na sombra, sudeste recebendo luz
     ring(0.8);
     g = ctx.createLinearGradient(x + LIGHT_DIR.x * r * 0.7, y + LIGHT_DIR.y * r * 0.7, x - LIGHT_DIR.x * r * 0.7, y - LIGHT_DIR.y * r * 0.7);
-    g.addColorStop(0, '#17110b'); g.addColorStop(0.55, '#2c2217'); g.addColorStop(1, '#4d3e2a');
+    if (sand) { g.addColorStop(0, '#5a4c36'); g.addColorStop(0.55, '#7d6b4e'); g.addColorStop(1, '#a28e6a'); }
+    else { g.addColorStop(0, '#17110b'); g.addColorStop(0.55, '#2c2217'); g.addColorStop(1, '#4d3e2a'); }
     ctx.fillStyle = g; ctx.fill();
     radial(ctx, x + r * 0.08, y + r * 0.06, 0, r * 0.45, [[0, 'rgba(12,9,6,0.55)'], [1, 'rgba(12,9,6,0)']]);
     if (c.puddle) {
@@ -554,6 +561,37 @@ function paintShadows(ctx, d, q, scale, sc, pad) {
     if (!bbHit(fl.bb, qq)) continue;
     g.lineWidth = fl.w;
     g.beginPath(); g.moveTo(fl.x + SUN.x * 4, fl.y + SUN.y * 4); g.lineTo(fl.ex + SUN.x * 4, fl.ey + SUN.y * 4); g.stroke();
+  }
+  // costa: ouriços checos (vigas que sobem), estacas inclinadas, estacas do arame
+  if (d.coast) {
+    for (const h of d.hedgehogs) {
+      if (!bbHit(h.bb, qq)) continue;
+      const H = h.s * 1.5;
+      g.lineWidth = 2.4;
+      g.beginPath();
+      for (let k = 0; k < 3; k++) {
+        const a = h.a + (k * TAU) / 3, ex = Math.cos(a) * h.s, ey = Math.sin(a) * h.s;
+        g.moveTo(h.x - ex, h.y - ey); g.lineTo(h.x + ex + SUN.x * H, h.y + ey + SUN.y * H);
+      }
+      g.stroke();
+    }
+    g.lineWidth = 2.2;
+    g.beginPath();
+    for (const st of d.stakes) {
+      if (!bbHit(st.bb, qq)) continue;
+      const tx = st.x + Math.cos(st.a) * st.len * 0.5, ty = st.y + Math.sin(st.a) * st.len * 0.5, H = st.len * 0.8;
+      g.moveTo(st.x, st.y); g.lineTo(tx + SUN.x * H, ty + SUN.y * H);
+    }
+    g.stroke();
+    g.lineWidth = 3;
+    g.beginPath();
+    for (const w of d.barbed) {
+      if (!bbHit(w.bb, qq)) continue;
+      const p = w.pts;
+      g.moveTo(p[0].x + SUN.x * 6, p[0].y + SUN.y * 6);
+      for (let i = 1; i < p.length; i++) g.lineTo(p[i].x + SUN.x * 6, p[i].y + SUN.y * 6);
+    }
+    g.globalAlpha = 0.35; g.stroke(); g.globalAlpha = 1;
   }
   // postes e fios
   for (const p of d.poles) {
@@ -693,7 +731,9 @@ function paintBlocks(ctx, d, q) {
     ctx.translate(b.x, b.y);
     ctx.rotate(b.ang);
     const k = b.size / 2;
-    if (b.kind === 'chimney') {
+    if (b.kind === 'bunker') {
+      paintBunker(ctx, b, k);
+    } else if (b.kind === 'chimney') {
       ctx.fillStyle = '#5a3326'; ctx.fillRect(-k, -k, b.size, b.size);
       ctx.fillStyle = '#7d4836';
       for (let y = -k + 0.6, r = 0; y < k - 1; y += 3.2, r++) {
@@ -816,10 +856,273 @@ function paintPoles(ctx, d, q) {
 
 // ------------------------------------------------------------ entrada
 /** Pinta um chunk inteiro. `ctx` já transformado mundo → pixels do chunk. */
+// ------------------------------------------------------------------ costa
+/** Polígono do chão entre a curva fy(x) e o fim do chunk (faixa → mar). */
+function bandPath(ctx, q, fy, fy2 = null) {
+  const x0 = q.x0 - 8, x1 = q.x1 + 8, step = 4;
+  ctx.beginPath();
+  ctx.moveTo(x0, fy(x0));
+  for (let x = x0 + step; x <= x1 + step; x += step) ctx.lineTo(x, fy(x));
+  if (fy2) for (let x = x1 + step; x >= x0; x -= step) ctx.lineTo(x, fy2(x));
+  else { ctx.lineTo(x1 + step, q.y1 + 12); ctx.lineTo(x0, q.y1 + 12); }
+  ctx.closePath();
+}
+
+function strokeCurve(ctx, q, fy, off = 0, wob = 0, f = 0.05) {
+  ctx.beginPath();
+  for (let x = q.x0 - 8; x <= q.x1 + 12; x += 4) {
+    const y = fy(x) + off + (wob ? wob * Math.sin(x * f + off) : 0);
+    if (x === q.x0 - 8) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+}
+
+function paintCoast(ctx, d, q) {
+  if (!d.coast || q.y1 < COAST.GRASS - 60) return;
+  // manchas de areia avançando sobre o pasto (transição para o interior)
+  for (let gx = Math.floor(q.x0 / 64) - 1; gx * 64 < q.x1 + 64; gx++) {
+    const x = gx * 64 + hash2(gx, 3, 401) * 40, y = grassY(x) - 10 - hash2(gx, 4, 401) * 34, r = 26 + hash2(gx, 5, 401) * 34;
+    if (y + r < q.y0 || y - r > q.y1) continue;
+    radial(ctx, x, y, 0, r, [[0, 'rgba(172,154,112,0.45)'], [0.6, 'rgba(160,144,104,0.2)'], [1, 'rgba(160,144,104,0)']]);
+  }
+  // areia: dunas (mais acinzentada) → praia seca (dourada)
+  let g = ctx.createLinearGradient(0, COAST.GRASS, 0, COAST.SHORE);
+  g.addColorStop(0, '#a89a74'); g.addColorStop(0.22, '#b8a87f'); g.addColorStop(0.45, '#c9b68b'); g.addColorStop(1, '#ccb88e');
+  bandPath(ctx, q, grassY);
+  ctx.fillStyle = g; ctx.fill();
+  // franja de capim na borda do pasto
+  const fringe = new Path2D();
+  for (let x = Math.floor(q.x0 / 3) * 3; x < q.x1 + 3; x += 3) {
+    const h = hash2(x, 7, 402), y = grassY(x) + (h - 0.4) * 8;
+    if (y < q.y0 - 12 || y > q.y1 + 12) continue;
+    fringe.moveTo(x, y - 4 - h * 4); fringe.lineTo(x + (h - 0.5) * 5, y + 3 + h * 6);
+  }
+  ctx.lineCap = 'round'; ctx.lineWidth = 1.4;
+  ctx.strokeStyle = 'rgba(82,92,48,0.75)'; ctx.stroke(fringe);
+  // montes das dunas: lado noroeste iluminado, sudeste na sombra
+  for (const du of d.dunes) {
+    if (!bbHit(du.bb, q)) continue;
+    ctx.save();
+    ctx.translate(du.x, du.y); ctx.rotate(du.a); ctx.scale(du.rx, du.ry);
+    const gr = ctx.createRadialGradient(-0.32, -0.38, 0, 0, 0, 1);
+    gr.addColorStop(0, 'rgba(236,224,190,0.55)'); gr.addColorStop(0.45, 'rgba(214,198,158,0.22)');
+    gr.addColorStop(0.78, 'rgba(112,94,62,0.2)'); gr.addColorStop(1, 'rgba(112,94,62,0)');
+    ctx.fillStyle = gr; ctx.fillRect(-1, -1, 2, 2);
+    ctx.restore();
+  }
+  // ondulações de vento na areia seca (recortadas entre o pé das dunas e a areia molhada)
+  ctx.save();
+  bandPath(ctx, q, (x) => duneFootY(x) - 30, wetY);
+  ctx.clip();
+  const rip = new Path2D(), ripD = new Path2D();
+  for (let row = Math.floor(q.y0 / 7) - 1; row * 7 < q.y1 + 7; row++) {
+    for (let seg = Math.floor(q.x0 / 40) - 1; seg * 40 < q.x1 + 40; seg++) {
+      const h = hash2(seg, row, 403);
+      if (h > 0.62) continue;
+      const x0 = seg * 40 + h * 18, L = 16 + hash2(seg, row, 404) * 26, y = row * 7 + Math.sin(x0 * 0.05 + row) * 2;
+      const p = h < 0.3 ? rip : ripD;
+      p.moveTo(x0, y); p.quadraticCurveTo(x0 + L * 0.5, y - 2.2, x0 + L, y + 0.6);
+    }
+  }
+  ctx.lineWidth = 1.1;
+  ctx.strokeStyle = 'rgba(244,232,200,0.22)'; ctx.stroke(rip);
+  ctx.strokeStyle = 'rgba(120,100,66,0.16)'; ctx.stroke(ripD);
+  ctx.restore();
+  // grãos e conchas
+  const dark = new Path2D(), lite = new Path2D();
+  for (let gy = Math.floor(q.y0 / 6); gy * 6 < q.y1; gy++) {
+    for (let gx = Math.floor(q.x0 / 6); gx * 6 < q.x1; gx++) {
+      const h = hash2(gx, gy, 405);
+      if (h > 0.22) continue;
+      const x = (gx + hash2(gx, gy, 406)) * 6, y = (gy + hash2(gx, gy, 407)) * 6;
+      if (y < grassY(x) + 4 || y > shoreY(x)) continue;
+      (h < 0.12 ? dark : lite).rect(x, y, 0.9 + h * 4, 0.7 + h * 3);
+    }
+  }
+  ctx.fillStyle = 'rgba(110,94,66,0.35)'; ctx.fill(dark);
+  ctx.fillStyle = 'rgba(246,238,214,0.45)'; ctx.fill(lite);
+  if (q.y1 < Math.min(wetY(q.x0), wetY(q.x1)) - 40) return;
+  // areia molhada: borda suave, mais escura e brilhante perto da água
+  strokeCurve(ctx, q, wetY);
+  ctx.lineWidth = 14; ctx.strokeStyle = 'rgba(160,142,108,0.35)'; ctx.stroke();
+  g = ctx.createLinearGradient(0, COAST.SHORE - 80, 0, COAST.SHORE);
+  g.addColorStop(0, '#ab9a76'); g.addColorStop(0.7, '#968566'); g.addColorStop(1, '#85775c');
+  bandPath(ctx, q, wetY);
+  ctx.fillStyle = g; ctx.fill();
+  const sheen = new Path2D();
+  for (let row = Math.floor(q.y0 / 9); row * 9 < q.y1; row++) {
+    for (let seg = Math.floor(q.x0 / 50) - 1; seg * 50 < q.x1 + 50; seg++) {
+      const h = hash2(seg, row, 408), x = seg * 50 + h * 30, y = row * 9 + h * 4;
+      if (h > 0.5 || y < wetY(x) + 6 || y > shoreY(x) - 2) continue;
+      sheen.moveTo(x, y); sheen.lineTo(x + 14 + h * 40, y + (h - 0.25) * 2);
+    }
+  }
+  ctx.lineWidth = 2.2; ctx.strokeStyle = 'rgba(214,226,224,0.16)'; ctx.stroke(sheen);
+  // mar: cor pela profundidade
+  g = ctx.createLinearGradient(0, COAST.SHORE - 22, 0, d.H);
+  g.addColorStop(0, '#8aa293'); g.addColorStop(0.08, '#6e8f87'); g.addColorStop(0.3, '#557a7b');
+  g.addColorStop(0.62, '#41646b'); g.addColorStop(1, '#30505a');
+  bandPath(ctx, q, shoreY);
+  ctx.fillStyle = g; ctx.fill();
+  ctx.save();
+  ctx.clip();
+  // bancos de areia submersos (faixa rasa)
+  for (let k = Math.floor(q.x0 / 140) - 1; k * 140 < q.x1 + 140; k++) {
+    const x = k * 140 + hash2(k, 1, 409) * 80, y = shoreY(x) + 40 + hash2(k, 2, 409) * 70;
+    ctx.save(); ctx.translate(x, y); ctx.scale(90 + hash2(k, 3, 409) * 60, 14 + hash2(k, 4, 409) * 10);
+    const gr = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    gr.addColorStop(0, 'rgba(176,180,150,0.22)'); gr.addColorStop(1, 'rgba(176,180,150,0)');
+    ctx.fillStyle = gr; ctx.fillRect(-1, -1, 2, 2);
+    ctx.restore();
+  }
+  // cristas e cavados das ondas (paralelos à costa)
+  const crest = new Path2D(), trough = new Path2D();
+  for (let row = 0; row < 40; row++) {
+    const off = 26 + row * 11 + (row * row) * 0.12;
+    for (let seg = Math.floor(q.x0 / 36) - 1; seg * 36 < q.x1 + 36; seg++) {
+      const h = hash2(seg, row, 410);
+      if (h > 0.55) continue;
+      const x = seg * 36 + h * 20, L = 12 + hash2(seg, row, 411) * 28, y = shoreY(x) + off + (h - 0.5) * 5;
+      if (y < q.y0 - 6 || y > q.y1 + 6) continue;
+      crest.moveTo(x, y); crest.quadraticCurveTo(x + L * 0.5, y - 1.6, x + L, y);
+      trough.moveTo(x + 2, y + 2.6); trough.quadraticCurveTo(x + L * 0.5 + 2, y + 1.4, x + L + 2, y + 2.6);
+    }
+  }
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = 'rgba(214,230,226,0.16)'; ctx.stroke(crest);
+  ctx.strokeStyle = 'rgba(16,36,46,0.16)'; ctx.stroke(trough);
+  ctx.restore();
+  // espuma da arrebentação (a parte que se move é desenhada por quadro em map/surf.js)
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  strokeCurve(ctx, q, shoreY, -1);
+  ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(214,222,212,0.3)'; ctx.stroke();
+  ctx.lineWidth = 2.4; ctx.strokeStyle = 'rgba(244,246,238,0.62)'; ctx.stroke();
+}
+
+/** Objetos da praia com altura: capim, arame farpado, estacas com minas, ouriços checos. */
+function paintBeach(ctx, d, q) {
+  if (!d.coast) return;
+  // capim-das-dunas (folhas finas em leque, 3 tons em lote)
+  const pd = new Path2D(), pm = new Path2D(), pl = new Path2D();
+  for (const m of d.marram) {
+    if (!bbHit(m.bb, q)) continue;
+    for (let k = 0; k < m.n; k++) {
+      const a = -Math.PI / 2 + (hash2(m.seed, k, 412) - 0.5) * 2.6, L = m.r * (0.6 + hash2(k, m.seed, 413) * 0.6);
+      const p = k % 3 === 0 ? pd : k % 3 === 1 ? pm : pl;
+      const bx = m.x + (hash2(m.seed, k, 414) - 0.5) * m.r * 0.5;
+      p.moveTo(bx, m.y);
+      p.quadraticCurveTo(bx + Math.cos(a) * L * 0.5, m.y + Math.sin(a) * L * 0.5 - 1, bx + Math.cos(a + 0.25) * L, m.y + Math.sin(a + 0.25) * L * 0.8);
+    }
+  }
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 1.1;
+  ctx.strokeStyle = '#5c6334'; ctx.stroke(pd);
+  ctx.strokeStyle = '#8a8c52'; ctx.stroke(pm);
+  ctx.strokeStyle = '#b4ad74'; ctx.stroke(pl);
+  // arame farpado em sanfona + estacas em X
+  for (const w of d.barbed) {
+    if (!bbHit(w.bb, q)) continue;
+    const coil = new Path2D(), posts = new Path2D();
+    let acc = 0;
+    for (let i = 1; i < w.pts.length; i++) {
+      const a = w.pts[i - 1], b = w.pts[i], L = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
+      for (let u = 0; u < L; u += 3.2) {
+        const x = a.x + ux * u, y = a.y + uy * u;
+        coil.moveTo(x + 4.2, y); coil.ellipse(x, y, 4.2, 3.1, Math.atan2(uy, ux) + 0.5, 0, TAU);
+        if ((acc += 3.2) > 34) { acc = 0; posts.moveTo(x - 3, y - 3); posts.lineTo(x + 3, y + 3); posts.moveTo(x + 3, y - 3); posts.lineTo(x - 3, y + 3); }
+      }
+    }
+    ctx.lineWidth = 0.55; ctx.strokeStyle = 'rgba(38,34,30,0.85)'; ctx.stroke(coil);
+    ctx.lineWidth = 1.7; ctx.strokeStyle = '#4b3b2a'; ctx.stroke(posts);
+  }
+  // estacas de madeira inclinadas com mina Teller na ponta
+  for (const st of d.stakes) {
+    if (!bbHit(st.bb, q)) continue;
+    const c = Math.cos(st.a), sn = Math.sin(st.a);
+    const bx = st.x - c * st.len * 0.5, by = st.y - sn * st.len * 0.5, tx = st.x + c * st.len * 0.5, ty = st.y + sn * st.len * 0.5;
+    ctx.lineWidth = 3.4; ctx.strokeStyle = '#3e3020';
+    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(tx, ty); ctx.stroke();
+    ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(150,124,88,0.7)';
+    ctx.beginPath(); ctx.moveTo(bx - sn * 0.8, by + c * 0.8); ctx.lineTo(tx - sn * 0.8, ty + c * 0.8); ctx.stroke();
+    // escora curta
+    ctx.lineWidth = 2.2; ctx.strokeStyle = '#4a3a28';
+    ctx.beginPath(); ctx.moveTo(st.x, st.y); ctx.lineTo(st.x - c * 6 + sn * 5, st.y - sn * 6 - c * 5); ctx.stroke();
+    if (st.mine) {
+      ctx.beginPath(); circle(ctx, tx, ty, 3.6); ctx.fillStyle = '#4a4c38'; ctx.fill();
+      ctx.beginPath(); circle(ctx, tx - 0.6, ty - 0.6, 2.2); ctx.fillStyle = '#6a6c50'; ctx.fill();
+      ctx.beginPath(); circle(ctx, tx, ty, 0.9); ctx.fillStyle = '#2a2a22'; ctx.fill();
+    }
+  }
+  // ouriços checos: 3 vigas de aço em L cruzadas, com ferrugem
+  for (const h of d.hedgehogs) {
+    if (!bbHit(h.bb, q)) continue;
+    for (let k = 0; k < 3; k++) {
+      const a = h.a + (k * TAU) / 3, ex = Math.cos(a) * h.s, ey = Math.sin(a) * h.s;
+      ctx.lineCap = 'butt';
+      ctx.lineWidth = 3.2; ctx.strokeStyle = '#2b2a28';
+      ctx.beginPath(); ctx.moveTo(h.x - ex, h.y - ey); ctx.lineTo(h.x + ex, h.y + ey); ctx.stroke();
+      ctx.lineWidth = 1.2; ctx.strokeStyle = k === 1 ? 'rgba(160,150,136,0.55)' : 'rgba(120,112,100,0.5)';
+      ctx.beginPath(); ctx.moveTo(h.x - ex + LIGHT_DIR.x * 0.8, h.y - ey + LIGHT_DIR.y * 0.8); ctx.lineTo(h.x + ex + LIGHT_DIR.x * 0.8, h.y + ey + LIGHT_DIR.y * 0.8); ctx.stroke();
+      if (h.rust > 0.3) {
+        ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(132,66,30,0.55)';
+        const f = 0.2 + hash2(k, h.x | 0, 415) * 0.5;
+        ctx.beginPath(); ctx.moveTo(h.x + ex * f, h.y + ey * f); ctx.lineTo(h.x + ex * (f + 0.3), h.y + ey * (f + 0.3)); ctx.stroke();
+      }
+    }
+    ctx.beginPath(); circle(ctx, h.x, h.y, 2.4); ctx.fillStyle = '#3c3a36'; ctx.fill();
+    ctx.beginPath(); circle(ctx, h.x - 0.6, h.y - 0.6, 1.1); ctx.fillStyle = 'rgba(190,180,160,0.6)'; ctx.fill();
+  }
+}
+
+/** Casamata de concreto (vista de cima): teto camuflado, seteira voltada para o mar. */
+function paintBunker(ctx, b, k) {
+  // aterro de areia em volta
+  radial(ctx, 0, 0, k * 0.8, k * 1.9, [[0, 'rgba(150,132,96,0.8)'], [0.6, 'rgba(160,142,104,0.4)'], [1, 'rgba(160,142,104,0)']]);
+  ctx.fillStyle = tone(b.col, 0.62); ctx.fillRect(-k, -k, b.size, b.size);
+  ctx.fillStyle = tone(b.col, 0.95); ctx.fillRect(-k + 2, -k + 2, b.size - 4, b.size - 4);
+  // camuflagem pintada no teto (areia e oliva)
+  ctx.save();
+  ctx.beginPath(); ctx.rect(-k + 2, -k + 2, b.size - 4, b.size - 4); ctx.clip();
+  const blobs = [['rgba(170,150,104,0.75)', 7], ['rgba(96,102,64,0.7)', 6], ['rgba(120,96,70,0.55)', 4]];
+  blobs.forEach(([col, n], j) => {
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const x = (hash2(i, j, 420) - 0.5) * b.size, y = (hash2(j, i, 421) - 0.5) * b.size, r = 5 + hash2(i, j, 422) * 9;
+      ctx.moveTo(x + r, y); ctx.ellipse(x, y, r, r * 0.7, hash2(i, i, j) * 3, 0, TAU);
+    }
+    ctx.fill();
+  });
+  // rede de camuflagem (trama)
+  ctx.strokeStyle = 'rgba(40,40,28,0.1)'; ctx.lineWidth = 0.5;
+  ctx.beginPath();
+  for (let u = -k; u < k; u += 7) { ctx.moveTo(u, -k); ctx.lineTo(u + k, k); ctx.moveTo(u, k); ctx.lineTo(u + k, -k); }
+  ctx.stroke();
+  ctx.restore();
+  // cúpula de observação e respiros
+  ctx.beginPath(); circle(ctx, -k * 0.35, -k * 0.25, 6.5); ctx.fillStyle = tone(b.col, 0.55); ctx.fill();
+  ctx.beginPath(); circle(ctx, -k * 0.35 - 1, -k * 0.25 - 1, 4.6); ctx.fillStyle = tone(b.col, 1.05); ctx.fill();
+  ctx.fillStyle = '#1a1814'; ctx.fillRect(-k * 0.35 - 3, -k * 0.25 + 2.4, 6, 1.4);
+  ctx.fillStyle = tone(b.col, 0.5);
+  for (const [x, y] of [[k * 0.4, -k * 0.5], [k * 0.55, -k * 0.2]]) ctx.fillRect(x - 2, y - 2, 4, 4);
+  // seteira (lado do mar, +y local) e entrada traseira
+  const g = ctx.createLinearGradient(0, k - 9, 0, k + 1);
+  g.addColorStop(0, '#0d0c0a'); g.addColorStop(1, '#3a362e');
+  ctx.fillStyle = tone(b.col, 0.45); ctx.fillRect(-k * 0.62, k - 10, k * 1.24, 11);
+  ctx.fillStyle = g; ctx.fillRect(-k * 0.52, k - 7, k * 1.04, 5);
+  ctx.fillStyle = '#16140f'; ctx.fillRect(-6, -k - 1, 12, 7);
+  // lascas de impactos
+  ctx.fillStyle = tone(b.col, 0.7);
+  for (let i = 0; i < 9; i++) {
+    const x = (hash2(i, 9, 423) - 0.5) * b.size * 0.9, y = (hash2(i, 8, 423) - 0.5) * b.size * 0.9;
+    ctx.beginPath(); circle(ctx, x, y, 1 + hash2(i, 7, 423) * 2.2); ctx.fill();
+  }
+}
+
 export function paintChunk(ctx, d, res, q, scale, shadowCanvas, pad) {
   const cobble = pattern(ctx, res.cobble, 0.34);
   paintBase(ctx, d, q);
   paintTufts(ctx, q);
+  paintCoast(ctx, d, q);
   paintFields(ctx, d, q);
   paintRoads(ctx, d, res, q, cobble);
   paintPatches(ctx, d, q);
@@ -832,6 +1135,7 @@ export function paintChunk(ctx, d, res, q, scale, shadowCanvas, pad) {
   paintBeams(ctx, d, q);
   paintShards(ctx, d, q);
   paintBushes(ctx, d, q);
+  paintBeach(ctx, d, q);
   paintFallen(ctx, d, q);
   paintWalls(ctx, d, q);
   paintBlocks(ctx, d, q);

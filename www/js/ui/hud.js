@@ -5,9 +5,11 @@
  *  • painel de ações: Granada (com recarga), Ré (tanque selecionado: a próxima
  *    ordem de mover recua de frente para o inimigo) e limpar seleção;
  *  • canto superior direito: trocar facção controlada, reforços AT,
- *    reiniciar a cena de teste e ligar/desligar o som.
+ *    reiniciar a cena, ligar/desligar o som e voltar ao menu principal.
+ *  • Esquadrões embarcados aparecem como "A bordo · Ns" (chegada) / "Desembarcando".
  * Todos os botões têm ≥ 48 px e dão retorno visual + sonoro + vibração.
  */
+import { vibrate, settings, saveSettings } from '../settings.js';
 import { makeEmblem } from '../units/sprites.js';
 import { STATUS, FACTION_NAMES } from '../units/types.js';
 import { MG_SETUP } from '../units/types.js';
@@ -34,7 +36,7 @@ export class SquadHud {
   dirty() { this._dirty = true; }
 
   _bind() {
-    const tap = (el, fn) => el.addEventListener('click', (e) => { e.preventDefault(); fn(); try { navigator.vibrate?.(8); } catch { /* */ } });
+    const tap = (el, fn) => el.addEventListener('click', (e) => { e.preventDefault(); fn(); vibrate(8); });
     tap(this.abilityBtn, () => {
       const sq = this._abilitySquad();
       if (!sq) return;
@@ -63,27 +65,38 @@ export class SquadHud {
     const rbtn = $('btn-reinf');
     tap(rbtn, () => {
       if (rbtn.disabled) return;
-      this.units.spawnReinforcements();
+      if (this.ui.campaign) this.ui.campaign.reinforce();
+      else this.units.spawnReinforcements();
       rbtn.disabled = true;
       this._dirty = true;
       this.audio?.radio('move', this.ui.cam.x, this.ui.cam.y, this.units.player);
     });
     tap($('btn-reset'), () => {
-      this.units.spawnScene();
+      if (this.ui.campaign) this.ui.campaign.restart();
+      else this.units.spawnScene();
       rbtn.disabled = false;
       this.ui.abilityArmed = null;
       this.ui.armReverse(false);
       this.sig = '';
       this._dirty = true;
     });
+    tap($('btn-menu'), () => this.ui.onMenu?.());
     const sbtn = $('btn-sound');
     tap(sbtn, () => {
       const on = !this.audio.enabled;
       this.audio.unlock();
       this.audio.setEnabled(on);
-      sbtn.classList.toggle('off', !on);
-      sbtn.setAttribute('aria-pressed', String(on));
+      settings.sound = on; saveSettings();
+      this.syncSound();
     });
+    this.syncSound();
+  }
+
+  /** Reflete a opção de som (também alterada pelo menu OPÇÕES) no botão. */
+  syncSound() {
+    const sbtn = document.getElementById('btn-sound'), on = settings.sound;
+    sbtn.classList.toggle('off', !on);
+    sbtn.setAttribute('aria-pressed', String(on));
   }
 
   _emblem(sq) {
@@ -125,7 +138,7 @@ export class SquadHud {
         last = now;
         this.units.select([sq]);
         this.audio?.radio('select', sq.cx, sq.cy, sq.faction);
-        try { navigator.vibrate?.(8); } catch { /* */ }
+        vibrate(8);
       });
       this.bar.append(el);
       this.cards.set(sq, { el, hp: info.querySelector('.hp i'), st: info.querySelector('.st') });
@@ -150,7 +163,9 @@ export class SquadHud {
       c.el.classList.toggle('supp', sq.status === STATUS.SUPPRESSED);
       c.el.classList.toggle('pin', sq.status === STATUS.PINNED);
       let st = `${sq.aliveCount}/${sq.members.length}`;
-      if (sq.status === STATUS.PINNED) st = 'IMOBILIZADO';
+      c.el.classList.toggle('aboard', !!sq.boat);
+      if (sq.boat) st = sq.boat.state === 'approach' || sq.boat.state === 'wait' ? `A bordo · ${Math.ceil(sq.boat.eta)}s` : 'Desembarcando';
+      else if (sq.status === STATUS.PINNED) st = 'IMOBILIZADO';
       else if (sq.status === STATUS.SUPPRESSED) st = 'SUPRIMIDO';
       else if (sq.mg && sq.mg.state === 'setup') st = `Montando ${Math.round((sq.mg.t / MG_SETUP) * 100)}%`;
       else if (sq.mg && sq.mg.state === 'teardown') st = 'Desmontando';

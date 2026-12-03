@@ -552,6 +552,9 @@ export function buildFxSprites() {
     fire: radial(32, [[0, 'rgba(255,246,210,1)'], [0.3, 'rgba(255,170,60,0.9)'], [0.7, 'rgba(200,70,20,0.4)'], [1, 'rgba(0,0,0,0)']]),
     spark: radial(8, [[0, '#fff6d0'], [0.5, 'rgba(255,170,60,0.9)'], [1, 'rgba(0,0,0,0)']]),
     ring: radial(64, [[0, 'rgba(230,215,180,0)'], [0.72, 'rgba(230,215,180,0)'], [0.86, 'rgba(230,215,180,0.55)'], [1, 'rgba(230,215,180,0)']]),
+    // água: borrifo branco e anel de espuma (explosões no mar, soldados vadeando)
+    spray: puff(rng, '236,242,240', 48, 0.8),
+    foamRing: radial(64, [[0, 'rgba(240,246,244,0)'], [0.66, 'rgba(240,246,244,0.05)'], [0.84, 'rgba(244,248,246,0.7)'], [1, 'rgba(240,246,244,0)']]),
     dust: [puff(rng, '150,130,98'), puff(rng, '138,120,92'), puff(rng, '160,142,110')],
     smoke: [puff(rng, '40,38,34', 64, 0.6), puff(rng, '58,54,48', 64, 0.6), puff(rng, '88,84,78', 64, 0.5)],
     clod: [0, 1, 2].map((k) => { const c = makeCanvas(12, 12), g = c.getContext('2d'); ell(g, 6, 6, rng.range(3, 5), rng.range(2, 4), rng.range(0, 3), ['#3a2d1f', '#55432e', '#2a221a'][k]); return c; }),

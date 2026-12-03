@@ -13,6 +13,10 @@
  * "Unidades" são esquadrões ou blindados (ambos com alive/faction/cx/cy/selected):
  *   select(lista) · orderMove(lista, x, y, { reverse }) · orderAttack(lista, alvo)
  *   orderAbility(squad, x, y) · previewSlots(lista, x, y, { reverse }) · pickAt(x, y, r, facção)
+ *
+ * Desembarque anfíbio (units/landing.js): embarcações LCVP trazem esquadrões
+ * embarcados (fora da grade: não atiram nem são alvo) e os soltam em fila pela
+ * rampa, correndo para a cobertura indicada na areia (disembark()).
  */
 import { nextFrame, clamp } from './engine.js';
 import { FACTION, SQUADS, STATUS, COVER_HIT, ARMOR } from './units/types.js';
@@ -24,6 +28,8 @@ import { buildTankArt } from './units/tank-sprites.js';
 import { TankRenderer } from './units/tank-draw.js';
 import { coverSlots, assignSlots } from './units/slots.js';
 import { UnitRenderer } from './units/draw.js';
+import { LandingCraft, LandingRenderer } from './units/landing.js';
+import { buildBoatArt } from './units/boat-sprites.js';
 
 const GRID = 48;
 const MAX_SOLDIERS = 512;
@@ -52,6 +58,8 @@ export class UnitManager {
     this.vehicles = [];          // blindados (vivos e destroços)
     this.lastHit = null;         // último impacto em blindado (depuração/testes)
     this._engT = 0;
+    this.boats = [];             // embarcações de desembarque
+    this.scene = 'test';
     map.canopyFade = (x, y, r) => this.anyNear(x, y, r);
   }
 
@@ -62,6 +70,8 @@ export class UnitManager {
     this.fx.onExplode = (x, y, r, dmg, supp, src) => this._blast(x, y, r, dmg, supp, src);
     this.fx.onArmorHit = (v, sx, sy, x, y, dmg, pen, rocket) => this.hitVehicle(v, sx, sy, x, y, dmg, pen, rocket);
     this.tankArt = await buildTankArt(nextFrame);
+    this.boatArt = buildBoatArt();
+    this.boatView = new LandingRenderer(this);
     this.view = new UnitRenderer(this);
     this.tankView = new TankRenderer(this);
   }
@@ -72,7 +82,7 @@ export class UnitManager {
     const live = this.live;
     live.length = 0;
     for (const s of this.soldiers) {
-      if (!s.alive || live.length >= MAX_SOLDIERS) continue;
+      if (!s.alive || s.squad.boat || live.length >= MAX_SOLDIERS) continue;
       const i = live.length;
       live.push(s);
       const c = this._cell(s.x, s.y);
@@ -343,7 +353,7 @@ export class UnitManager {
 
   select(list) {
     for (const s of this.selected) s.selected = false;
-    this.selected = list.filter((s) => s.alive && s.faction === this.player);
+    this.selected = list.filter((s) => s.alive && !s.boat && s.faction === this.player);
     for (const s of this.selected) s.selected = true;
     this.bus.emit('unit:select', this.selected);
     return this.selected;
@@ -519,15 +529,56 @@ export class UnitManager {
     return t;
   }
 
-  /** Cena de teste: 2 esquadrões + 1 blindado de cada lado da praça central. */
-  spawnScene() {
+  // ------------------------------------------------------- desembarque
+  /** Embarcação vinda do mar pela faixa `x`, encalhando na linha d'água. */
+  spawnBoat(x, delay, rally) {
+    const by = this.map.shoreY(x) + 30;
+    const b = new LandingCraft(this, x, this.map.H + 90, -Math.PI / 2, x, by, delay, rally);
+    this.boats.push(b);
+    return b;
+  }
+
+  /** Esquadrão já a bordo de `boat` (posicionado nos assentos do poço de carga). */
+  spawnEmbarked(key, boat) {
+    const sq = new Squad(this, key, boat.x, boat.y, boat.a);
+    sq.boat = boat;
+    boat.squads.push(sq);
+    boat.placeCrew();
+    sq.update(0);
+    this.squads.push(sq);
+    this.soldiers.push(...sq.members);
+    return sq;
+  }
+
+  /** A rampa caiu: os soldados descem em fila (quem está na proa primeiro) e correm para a cobertura. */
+  disembark(sq, boat) {
+    sq.boat = null;
+    const c = Math.cos(boat.a), s = Math.sin(boat.a);
+    const order = sq.members.filter((m) => m.alive).sort((p, q) => ((q.x - boat.x) * c + (q.y - boat.y) * s) - ((p.x - boat.x) * c + (p.y - boat.y) * s));
+    order.forEach((m, k) => { m.holdT = 0.15 + k * 0.32; });
+    const r = boat.rally || boat.rampTip;
+    this.moveSquad(sq, r.x, r.y);
+    this.audio?.radio('move', sq.cx, sq.cy, sq.faction);
+    this.bus.emit('unit:landed', sq);
+  }
+
+  /** Limpa a cena (unidades, barcos, efeitos e motores). */
+  clearScene() {
     this.select([]);
     for (const v of this.vehicles) this.audio?.engineStop(v.id);
+    for (const b of this.boats) this.audio?.engineStop(b.id);
     this.vehicles.length = 0;
+    this.boats.length = 0;
     this.squads.length = 0;
     this.soldiers.length = 0;
     this.lastHit = null;
     this.fx?.clear();
+  }
+
+  /** Cena de teste: 2 esquadrões + 1 blindado de cada lado da praça central. */
+  spawnScene() {
+    this.clearScene();
+    this.scene = 'test';
     this.spawn('riflemen', 1012, 765, 0);
     this.spawn('hmg30', 1022, 850, 0, true);
     this.spawn('grenadiers', 1392, 772, Math.PI);
@@ -549,6 +600,10 @@ export class UnitManager {
   update(dt) {
     this.time += dt;
     this._rebuildGrid();
+    for (const b of this.boats) b.update(dt);
+    for (let i = this.boats.length - 1; i >= 0; i--) {
+      if (this.boats[i].gone) { this.audio?.engineStop(this.boats[i].id); this.boats.splice(i, 1); }
+    }
     for (const sq of this.squads) sq.update(dt);
     for (const v of this.vehicles) v.update(dt);
     this._vehiclePush(dt);
@@ -579,9 +634,12 @@ export class UnitManager {
     if (this.time - this._engT < 0.1) return;
     this._engT = this.time;
     for (const v of this.vehicles) if (v.alive) a.engine(v.id, v.x, v.y, v.rpm, Math.abs(v.v) / v.def.speed, v.def.engine);
+    for (const b of this.boats) if (b.state !== 'wait') a.engine(b.id, b.x, b.y, b.rpm, Math.abs(b.v) / b.vmax, 2);
+    a.surf(this.map.surf.level);
   }
 
   // ------------------------------------------------------------ camadas
+  renderBoats(ctx) { this.boatView.render(ctx); }
   renderUnder(ctx) { this.tankView.renderUnder(ctx); this.view.renderUnder(ctx); }
   renderUnits(ctx) { this.tankView.renderTanks(ctx); this.view.renderUnits(ctx); }
   renderFxLow(ctx) { this.fx.renderLow(ctx, this.time); }

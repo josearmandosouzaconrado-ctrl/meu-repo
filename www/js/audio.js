@@ -15,17 +15,28 @@
  *   com pulsação dos pistões, ronco de ruído grave e chacoalhar das esteiras),
  *   no máximo MAX_ENGINES; o giro sobe com a aceleração. Canhão, ricochete e
  *   impacto na blindagem são pré-sintetizados como os tiros.
+ * • Desembarque: motor diesel da LCVP (mesmo grafo do blindado, com chiado de
+ *   água no lugar das esteiras), rampa baixando (corrente, freio do guincho,
+ *   baque metálico e borrifo), coluna d'água e o mar quebrando na praia
+ *   (ruído em loop com ondas lentas, volume pela proximidade da câmera).
+ * • Menu principal: tecla e sino de máquina de escrever, papel deslizando
+ *   (transição do briefing) e ambiente da sala de comando (ruído grave,
+ *   artilharia distante abafada e chiado do rádio). Vão para um barramento de
+ *   interface separado: o barramento do jogo (`master`) é silenciado quando o
+ *   jogo está pausado atrás do menu.
  * • Desbloqueio no primeiro toque; suspende em segundo plano.
  */
 import { clamp } from './engine.js';
 
 const MAX_VOICES = 24;
-const CAT_LIMIT = { gun: 12, mg: 4, boom: 5, ui: 3, misc: 4, veh: 6 };
-const MAX_ENGINES = 4;
+const CAT_LIMIT = { gun: 12, mg: 4, boom: 5, ui: 3, misc: 4, veh: 6, menu: 4 };
+const MAX_ENGINES = 6;
 // motores: frequência de marcha lenta (Hz) e timbre — Sherman (Ford GAA V8) × Panzer IV (Maybach HL 120 V12)
 const ENGINES = [
   { f0: 31, o2: 'triangle', o2g: 0.45, gain: 0.34, rumble: 120 },
   { f0: 26, o2: 'square', o2g: 0.3, gain: 0.36, rumble: 95 },
+  // LCVP (Gray Marine 6-71 diesel): mais agudo e "batido"; chiado de água em vez das esteiras
+  { f0: 36, o2: 'square', o2g: 0.42, gain: 0.3, rumble: 150, water: true },
 ];
 
 // ------------------------------------------------------------ síntese offline
@@ -271,6 +282,55 @@ function impulse(ctx, seconds, decay) {
 }
 
 // Parâmetros das armas: o M1919 é mais grave e lento; a MG42 é mais aguda e seca.
+// ------------------------------------------------------------- menu
+/** Tecla de máquina de escrever: martelo no rolo (estalo seco) + mecanismo. */
+async function renderTypeKey(sr, seed) {
+  const len = 0.16, ctx = new OfflineAudioContext(1, Math.ceil(sr * len), sr);
+  const noise = noiseBuffer(ctx, len, seed);
+  let src = ctx.createBufferSource(); src.buffer = noise;
+  let f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 3200 + (seed % 7) * 140; f.Q.value = 2.2;
+  let g = ctx.createGain(); env(g.gain, 0, 1, 0.0008, 0.025);
+  src.connect(f); f.connect(g); g.connect(ctx.destination); src.start(0);
+  src = ctx.createBufferSource(); src.buffer = noise;                    // rolo de borracha (corpo)
+  f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 520;
+  g = ctx.createGain(); env(g.gain, 0.002, 0.8, 0.001, 0.05);
+  src.connect(f); f.connect(g); g.connect(ctx.destination); src.start(0);
+  src = ctx.createBufferSource(); src.buffer = noise;                    // tecla voltando
+  f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = 4;
+  g = ctx.createGain(); env(g.gain, 0.07, 0.35, 0.001, 0.04);
+  src.connect(f); f.connect(g); g.connect(ctx.destination); src.start(0);
+  return ctx.startRendering();
+}
+
+/** Sino do fim de linha (parciais inarmônicas) + alavanca do carro. */
+async function renderBell(sr) {
+  const len = 1.6, ctx = new OfflineAudioContext(1, Math.ceil(sr * len), sr);
+  const out = ctx.createGain(); out.gain.value = 0.5; out.connect(ctx.destination);
+  partials(ctx, out, 0.08, [[2093, 0.5, 1.3], [5420, 0.18, 0.5], [3871, 0.14, 0.8], [8210, 0.06, 0.25]]);
+  const noise = noiseBuffer(ctx, 0.4, 77);
+  const src = ctx.createBufferSource(); src.buffer = noise;
+  const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 1.2;
+  const g = ctx.createGain(); env(g.gain, 0, 0.5, 0.01, 0.22);
+  src.connect(f); f.connect(g); g.connect(ctx.destination); src.start(0);
+  return ctx.startRendering();
+}
+
+/** Papel deslizando / ar passando (zoom dramático no mapa). */
+async function renderSwoosh(sr, seed) {
+  const len = 1.9, ctx = new OfflineAudioContext(1, Math.ceil(sr * len), sr);
+  const noise = noiseBuffer(ctx, len, seed);
+  const src = ctx.createBufferSource(); src.buffer = noise;
+  const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.9;
+  f.frequency.setValueAtTime(320, 0); f.frequency.exponentialRampToValueAtTime(1900, 1.35); f.frequency.exponentialRampToValueAtTime(600, len);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, 0); g.gain.exponentialRampToValueAtTime(0.7, 1.3); g.gain.exponentialRampToValueAtTime(0.0001, len);
+  src.connect(f); f.connect(g); g.connect(ctx.destination); src.start(0);
+  const o = ctx.createOscillator(); o.type = 'sine';                       // pressão grave
+  o.frequency.setValueAtTime(42, 0); o.frequency.exponentialRampToValueAtTime(70, 1.4);
+  const og = ctx.createGain(); og.gain.setValueAtTime(0.0001, 0); og.gain.exponentialRampToValueAtTime(0.5, 1.35); og.gain.exponentialRampToValueAtTime(0.0001, len);
+  o.connect(og); og.connect(ctx.destination); o.start(0); o.stop(len);
+  return ctx.startRendering();
+}
+
 const SHOTS = {
   garand:   { len: 0.75, gain: 0.85, drive: 2.2, crackF: 2400, crack: 0.9, crackD: 0.035, bodyF: 900, body: 0.8, bodyD: 0.09, tailF: 700, tail: 0.32, tailD: 0.6, thumpF: 110, thump: 0.7, thumpD: 0.09 },
   kar98:    { len: 0.9, gain: 0.9, drive: 2.4, crackF: 2000, crack: 1.0, crackD: 0.04, bodyF: 700, body: 0.95, bodyD: 0.11, tailF: 600, tail: 0.38, tailD: 0.75, thumpF: 95, thump: 0.8, thumpD: 0.11, mech: 0.12, mechT: 0.55 },
@@ -281,6 +341,85 @@ const SHOTS = {
   mg42:     { len: 0.26, gain: 0.78, drive: 3.0, crackF: 2600, crack: 0.8, crackD: 0.02, bodyF: 1000, body: 0.9, bodyD: 0.045, tailF: 750, tail: 0.24, tailD: 0.2, thumpF: 120, thump: 0.6, thumpD: 0.045 },
 };
 const VARIANTS = 3;
+
+/**
+ * Rampa da LCVP baixando: corrente correndo na polia (estalos metálicos cada vez
+ * mais rápidos), chiado do freio do guincho e, no fim, o baque da chapa de aço
+ * na água (grave + parciais metálicas + borrifo). `slam` = false: só a corrente
+ * (rampa subindo).
+ */
+async function renderRamp(sr, seed, slam) {
+  const len = slam ? 2.4 : 2.0, T = 1.45, ctx = new OfflineAudioContext(1, Math.ceil(sr * len), sr);
+  const noise = noiseBuffer(ctx, len, seed);
+  const out = ctx.createGain(); out.gain.value = 0.9; out.connect(ctx.destination);
+  let s = seed;
+  const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  // elos da corrente: intervalos encurtando (a rampa acelera ao cair)
+  let t = 0.02;
+  while (t < (slam ? T : 1.8)) {
+    const src = ctx.createBufferSource(); src.buffer = noise;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2200 + rnd() * 2600; f.Q.value = 6;
+    const g = ctx.createGain(); env(g.gain, t, 0.22 + rnd() * 0.25, 0.0008, 0.025 + rnd() * 0.02);
+    src.connect(f); f.connect(g); g.connect(out); src.start(t, rnd() * 0.5);
+    t += slam ? Math.max(0.028, 0.12 * (1 - t / T) + 0.02) : 0.07 + rnd() * 0.02;
+  }
+  // freio do guincho (rangido)
+  const o = ctx.createOscillator(); o.type = 'sawtooth';
+  o.frequency.setValueAtTime(slam ? 620 : 380, 0); o.frequency.linearRampToValueAtTime(slam ? 410 : 520, slam ? T : 1.8);
+  const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1300; bp.Q.value = 5;
+  const og = ctx.createGain(); og.gain.setValueAtTime(0, 0); og.gain.linearRampToValueAtTime(0.06, 0.2); og.gain.linearRampToValueAtTime(0.0, slam ? T : 1.8);
+  o.connect(bp); bp.connect(og); og.connect(out); o.start(0); o.stop(len);
+  if (slam) {
+    // baque grave da chapa
+    const b = ctx.createOscillator(); b.type = 'sine';
+    b.frequency.setValueAtTime(70, T); b.frequency.exponentialRampToValueAtTime(34, T + 0.5);
+    const bg = ctx.createGain(); env(bg.gain, T, 1.0, 0.003, 0.55);
+    b.connect(bg); bg.connect(out); b.start(T); b.stop(len);
+    // ressonância metálica (parciais inarmônicas)
+    for (const [f, a, d] of [[212, 0.28, 0.7], [347, 0.2, 0.55], [618, 0.12, 0.4], [1031, 0.07, 0.3]]) {
+      const p = ctx.createOscillator(); p.frequency.value = f;
+      const pg = ctx.createGain(); env(pg.gain, T, a, 0.002, d);
+      p.connect(pg); pg.connect(out); p.start(T); p.stop(len);
+    }
+    // borrifo: ruído brilhante caindo de altura
+    const src = ctx.createBufferSource(); src.buffer = noise;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.8;
+    f.frequency.setValueAtTime(3200, T); f.frequency.exponentialRampToValueAtTime(900, T + 0.8);
+    const g = ctx.createGain(); env(g.gain, T + 0.01, 0.55, 0.02, 0.8);
+    src.connect(f); f.connect(g); g.connect(out); src.start(T);
+  }
+  return ctx.startRendering();
+}
+
+/** Assobio de projétil de artilharia chegando (altura caindo, efeito Doppler). */
+async function renderWhistle(sr) {
+  const len = 1.1, ctx = new OfflineAudioContext(1, Math.ceil(sr * len), sr);
+  const o = ctx.createOscillator(); o.type = 'sine';
+  o.frequency.setValueAtTime(1900, 0); o.frequency.exponentialRampToValueAtTime(520, len);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, 0); g.gain.exponentialRampToValueAtTime(0.22, len * 0.75); g.gain.exponentialRampToValueAtTime(0.0001, len);
+  const v = ctx.createOscillator(); v.frequency.value = 7;
+  const vg = ctx.createGain(); vg.gain.value = 18; v.connect(vg); vg.connect(o.frequency);
+  o.connect(g); g.connect(ctx.destination); o.start(0); v.start(0);
+  return ctx.startRendering();
+}
+
+/** Coluna d'água: estouro abafado + chiado de borrifo caindo de volta. */
+async function renderSplash(sr, seed, big) {
+  const len = big ? 1.8 : 1.1, ctx = new OfflineAudioContext(1, Math.ceil(sr * len), sr);
+  const noise = noiseBuffer(ctx, len, seed);
+  const out = ctx.createGain(); out.gain.value = 0.8; out.connect(ctx.destination);
+  let src = ctx.createBufferSource(); src.buffer = noise;
+  let f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 600;
+  let g = ctx.createGain(); env(g.gain, 0, big ? 0.9 : 0.6, 0.004, 0.25);
+  src.connect(f); f.connect(g); g.connect(out); src.start(0);
+  src = ctx.createBufferSource(); src.buffer = noise;
+  f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.7;
+  f.frequency.setValueAtTime(900, 0); f.frequency.exponentialRampToValueAtTime(3600, 0.12); f.frequency.exponentialRampToValueAtTime(1500, len);
+  g = ctx.createGain(); g.gain.setValueAtTime(0.0001, 0); g.gain.linearRampToValueAtTime(big ? 0.6 : 0.45, 0.06);
+  g.gain.exponentialRampToValueAtTime(0.0001, len);
+  src.connect(f); f.connect(g); g.connect(out); src.start(0, 0.3);
+  return ctx.startRendering();
+}
 
 // ======================================================================
 export class AudioEngine {
@@ -331,6 +470,20 @@ export class AudioEngine {
     this.bufs.ricochet = [];
     for (let v = 0; v < 3; v++) jobs.push(renderRicochet(sr, 301 + v * 17, 0.9 + v * 0.11).then((b) => { this.bufs.ricochet[v] = b; }));
     jobs.push(renderArmorHit(sr, 555).then((b) => { this.bufs.armorHit = [b]; }));
+    // desembarque
+    jobs.push(renderRamp(sr, 811, true).then((b) => { this.bufs.rampDown = [b]; }));
+    jobs.push(renderRamp(sr, 977, false).then((b) => { this.bufs.rampUp = [b]; }));
+    jobs.push(renderWhistle(sr).then((b) => { this.bufs.whistle = [b]; }));
+    this.bufs.splash = []; this.bufs.splashS = [];
+    for (let v = 0; v < 2; v++) {
+      jobs.push(renderSplash(sr, 61 + v * 19, true).then((b) => { this.bufs.splash[v] = b; }));
+      jobs.push(renderSplash(sr, 23 + v * 41, false).then((b) => { this.bufs.splashS[v] = b; }));
+    }
+    // menu principal
+    this.bufs.typeKey = [];
+    for (let v = 0; v < 3; v++) jobs.push(renderTypeKey(sr, 131 + v * 7).then((b) => { this.bufs.typeKey[v] = b; }));
+    jobs.push(renderBell(sr).then((b) => { this.bufs.bell = [b]; }));
+    jobs.push(renderSwoosh(sr, 515).then((b) => { this.bufs.swoosh = [b]; }));
     await Promise.all(jobs);
     this.ready = true;
   }
@@ -343,9 +496,13 @@ export class AudioEngine {
       const comp = ctx.createDynamicsCompressor();          // evita estourar o alto-falante
       comp.threshold.value = -16; comp.knee.value = 10; comp.ratio.value = 10;
       comp.attack.value = 0.003; comp.release.value = 0.22;
-      const master = (this.master = ctx.createGain());
-      master.gain.value = 0.8;
-      master.connect(comp); comp.connect(ctx.destination);
+      const main = (this.main = ctx.createGain());           // saída final
+      main.gain.value = 0.8;
+      main.connect(comp); comp.connect(ctx.destination);
+      const master = (this.master = ctx.createGain());       // barramento do jogo
+      master.gain.value = this.gameMuted ? 0 : 1;
+      master.connect(main);
+      this.uiBus = ctx.createGain(); this.uiBus.gain.value = 0.9; this.uiBus.connect(main);
       this.near = ctx.createGain(); this.near.connect(master);
       const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1500; lp.Q.value = 0.5;
       this.far = ctx.createGain(); this.far.connect(lp); lp.connect(master);
@@ -359,6 +516,12 @@ export class AudioEngine {
       for (let i = 0; i < 256; i++) { const x = i / 127.5 - 1; this.radioCurve[i] = Math.tanh(x * 3); }
     }
     if (this.ctx.state !== 'running' && this.enabled && !document.hidden) this.ctx.resume();
+  }
+
+  /** Silencia o barramento do jogo (motores, mar…) enquanto o menu está aberto. */
+  setGameMuted(m) {
+    this.gameMuted = m;
+    if (this.master) this.master.gain.setTargetAtTime(m ? 0 : 1, this.ctx.currentTime, 0.12);
   }
 
   get live() { return this.ctx && this.ctx.state === 'running' && this.ready && this.enabled; }
@@ -500,6 +663,66 @@ export class AudioEngine {
     this.voices.push({ cat, gain: g, out, end });
   }
 
+  // ------------------------------------------------------- menu principal
+  _ui(name, gain, rate = 1, pan = 0, delay = 0, filter = 0) {
+    if (!this.live || !this.bufs[name]) return;
+    if (!this._alloc('menu', gain)) return;
+    const ctx = this.ctx, out = ctx.createGain(), p = ctx.createStereoPanner();
+    out.gain.value = gain; p.pan.value = pan;
+    if (filter) {
+      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = filter;
+      out.connect(f); f.connect(p);
+    } else out.connect(p);
+    p.connect(this.uiBus);
+    const b = this.bufs[name];
+    const end = this._play(b[(Math.random() * b.length) | 0], out, ctx.currentTime + delay, rate);
+    this.voices.push({ cat: 'menu', gain, out, end });
+  }
+  /** Toque num item do menu: duas teclas rápidas. */
+  menuKey() {
+    this._ui('typeKey', 0.55, 0.95 + Math.random() * 0.1, -0.15);
+    this._ui('typeKey', 0.4, 1.0 + Math.random() * 0.1, -0.1, 0.07 + Math.random() * 0.03);
+  }
+  menuBell() { this._ui('bell', 0.5, 1, 0.1); }
+  menuSwoosh() { this._ui('swoosh', 0.75, 1, 0); }
+
+  /**
+   * Ambiente da sala de comando (chamado pelo laço do menu): ruído grave da
+   * sala, baques distantes da artilharia (bufs de explosão bem abafados) e
+   * chiados curtos do rádio SCR-536. Um único grafo contínuo + one-shots raros.
+   */
+  menuAmbience(on, dt = 0) {
+    if (!this.live) return;
+    const ctx = this.ctx;
+    if (!this.roomV) {
+      const out = ctx.createGain(); out.gain.value = 0; out.connect(this.uiBus);
+      const nz = ctx.createBufferSource(); nz.buffer = this.noise; nz.loop = true;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 140;
+      nz.connect(lp); lp.connect(out); nz.start();
+      // chiado do rádio: ruído em banda com portão aleatório
+      const st = ctx.createGain(); st.gain.value = 0;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1900; bp.Q.value = 1.1;
+      const sp = ctx.createStereoPanner(); sp.pan.value = 0.45;
+      nz.connect(bp); bp.connect(st); st.connect(sp); sp.connect(this.uiBus);
+      this.roomV = { out, st, boomT: 2.5, radioT: 5 };
+    }
+    const R = this.roomV, t = ctx.currentTime;
+    R.out.gain.setTargetAtTime(on ? 0.22 : 0, t, on ? 0.8 : 0.2);
+    if (!on) { R.st.gain.setTargetAtTime(0, t, 0.05); return; }
+    if ((R.boomT -= dt) <= 0) {                     // artilharia ao longe
+      R.boomT = 3.5 + Math.random() * 6;
+      this._ui('boomS', 0.22 + Math.random() * 0.2, 0.6 + Math.random() * 0.2, (Math.random() - 0.5) * 1.2, 0, 220);
+    }
+    if ((R.radioT -= dt) <= 0) {                    // rádio chiando sobre a mesa
+      R.radioT = 6 + Math.random() * 8;
+      const g = R.st.gain;
+      g.cancelScheduledValues(t); g.setValueAtTime(0, t);
+      let k = t;
+      for (let i = 0; i < 6; i++) { k += 0.04 + Math.random() * 0.12; g.linearRampToValueAtTime(Math.random() * 0.05, k); }
+      g.linearRampToValueAtTime(0, k + 0.1);
+    }
+  }
+
   ping(x, y) { this._oneShot('ping', 'misc', x, y, 0.5, 1 + (Math.random() - 0.5) * 0.04); }
   mgSetup(x, y) { this._oneShot('clank', 'misc', x, y, 0.55, 0.8); }
   throwSound(x, y) { this._oneShot('toss', 'misc', x, y, 0.6, 1.1); }
@@ -526,6 +749,42 @@ export class AudioEngine {
     this._oneShot('boom', 'boom', x, y, 0.95, 0.86, 0.5);
   }
 
+  // ------------------------------------------------------------ desembarque
+  /** Rampa da embarcação caindo na água (corrente + baque + borrifo). */
+  rampDown(x, y) { this._oneShot('rampDown', 'veh', x, y, 1.0, 0.97 + Math.random() * 0.06); }
+  /** Assobio de chegada (o projétil cai `lead` s depois). */
+  whistle(x, y) { this._oneShot('whistle', 'misc', x, y, 0.55, 0.92 + Math.random() * 0.16); }
+  /** Rampa subindo (só a corrente e o guincho). */
+  rampUp(x, y) { this._oneShot('rampUp', 'veh', x, y, 0.6, 1); }
+  /** Coluna d'água (projétil no mar, rampa, barco encalhando). */
+  splash(x, y, size = 1) { this._oneShot(size >= 0.8 ? 'splash' : 'splashS', 'boom', x, y, 0.55 + 0.5 * size, 0.94 + Math.random() * 0.12); }
+
+  /**
+   * Ambiente do mar quebrando na praia: ruído em loop (grave + chiado) com
+   * modulação lenta de ondas; `level` 0..1 = quanto da costa está na tela.
+   * Um único grafo criado na primeira vez; depois só rampas de ganho.
+   */
+  surf(level) {
+    if (!this.live) return;
+    if (!this.surfV) {
+      const ctx = this.ctx, t = ctx.currentTime;
+      const out = ctx.createGain(); out.gain.value = 0; out.connect(this.master);
+      const nz = ctx.createBufferSource(); nz.buffer = this.noise; nz.loop = true;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520;
+      const hp = ctx.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 2600; hp.Q.value = 0.6;
+      const wave = ctx.createGain(); wave.gain.value = 0.5;
+      const lfo = ctx.createOscillator(); lfo.frequency.value = 0.11;           // ondas a cada ~9 s
+      const lg = ctx.createGain(); lg.gain.value = 0.45; lfo.connect(lg); lg.connect(wave.gain);
+      const hg = ctx.createGain(); hg.gain.value = 0.35;
+      nz.connect(lp); lp.connect(wave);
+      nz.connect(hp); hp.connect(hg); hg.connect(wave);
+      wave.connect(out);
+      nz.start(t); lfo.start(t);
+      this.surfV = { out };
+    }
+    this.surfV.out.gain.setTargetAtTime(0.32 * level, this.ctx.currentTime, 0.6);
+  }
+
   /**
    * Motor contínuo do blindado `id` (chamado a ~10 Hz). rpm 0..1 sobe o giro
    * (altura, brilho do filtro e volume); speed 0..1 controla o chacoalhar das
@@ -548,8 +807,13 @@ export class AudioEngine {
     e.lp.frequency.setTargetAtTime((240 + rpm * 1150) * (sp.far ? 0.55 : 1), t, 0.15);
     e.bp.frequency.setTargetAtTime(P.rumble * (1 + rpm * 0.8), t, 0.15);
     e.out.gain.setTargetAtTime(P.gain * sp.gain * (0.35 + 0.65 * rpm), t, 0.12);
-    e.clat.gain.setTargetAtTime(Math.min(1, speed * 1.3) * 0.5 * sp.gain, t, 0.1);
-    e.links.frequency.setTargetAtTime(2 + speed * 24, t, 0.1);       // batida dos elos
+    if (P.water) { // embarcação: chiado da água no casco e batida das ondas na proa
+      e.clat.gain.setTargetAtTime((0.12 + speed * 0.6) * sp.gain, t, 0.15);
+      e.links.frequency.setTargetAtTime(0.7 + speed * 1.6, t, 0.2);
+    } else {
+      e.clat.gain.setTargetAtTime(Math.min(1, speed * 1.3) * 0.5 * sp.gain, t, 0.1);
+      e.links.frequency.setTargetAtTime(2 + speed * 24, t, 0.1);       // batida dos elos
+    }
     e.pan.pan.setTargetAtTime(sp.pan, t, 0.1);
   }
 
@@ -585,10 +849,10 @@ export class AudioEngine {
     const ng = ctx.createGain(); ng.gain.value = 0.9;
     nz.connect(bp); bp.connect(ng); ng.connect(mix);
     // chacoalhar metálico das esteiras (fora do passa-baixa), pulsado pela batida dos elos
-    const cb = ctx.createBiquadFilter(); cb.type = 'bandpass'; cb.frequency.value = kind ? 1900 : 1400; cb.Q.value = 1.6;
+    const cb = ctx.createBiquadFilter(); cb.type = 'bandpass'; cb.frequency.value = P.water ? 900 : kind ? 1900 : 1400; cb.Q.value = P.water ? 0.5 : 1.6;
     const clat = ctx.createGain(); clat.gain.value = 0;
     const cam = ctx.createGain(); cam.gain.value = 0.5;
-    const links = ctx.createOscillator(); links.type = 'square'; links.frequency.value = 2;
+    const links = ctx.createOscillator(); links.type = P.water ? 'sine' : 'square'; links.frequency.value = 2;
     const lkg = ctx.createGain(); lkg.gain.value = 0.5; links.connect(lkg); lkg.connect(cam.gain);
     nz.connect(cb); cb.connect(cam); cam.connect(clat); clat.connect(pan);
     const srcs = [o1, o2, lfo, nz, links];

@@ -6,12 +6,15 @@
  * Blindados: projéteis de canhão (traço luminoso), sopro do disparo (clarão,
  * fumaça, poeira levantada), ricochete (faíscas desviadas), impacto na blindagem,
  * poeira das esteiras, fumaça do escape e do motor danificado.
+ * Água: explosão no mar vira coluna d'água + anel de espuma (sem cratera),
+ * balas levantam borrifos e soldados vadeando deixam ondulações.
  */
+import { vibrate } from '../settings.js';
 import { ParticleSystem, SUN, TAU, clamp } from '../engine.js';
 import { COVER } from '../map/cover.js';
 
 // índices dos sprites em cada sistema de partículas
-const G_DUST = 0, G_CLOD = 3, G_RING = 6;
+const G_DUST = 0, G_CLOD = 3, G_RING = 6, G_SPRAY = 7, G_FOAM = 8;
 const F_FIRE = 0, F_SPARK = 1, F_GLOW = 2;
 const TRACER_SPEED = 950;
 const TRACER_LEN = 26;
@@ -31,7 +34,7 @@ export class FxSystem {
     this.map = map;
     this.S = spr;
     this.audio = audio;
-    this.ground = new ParticleSystem(300, [...spr.dust, ...spr.clod, spr.ring]);
+    this.ground = new ParticleSystem(320, [...spr.dust, ...spr.clod, spr.ring, spr.spray, spr.foamRing]);
     this.air = new ParticleSystem(200, spr.smoke);
     this.fire = new ParticleSystem(180, [spr.fire, spr.spark, spr.glow], { additive: true });
     this.tracers = Array.from({ length: 96 }, () => ({ alive: false, x0: 0, y0: 0, x1: 0, y1: 0, L: 1, t: 0, f: 0 }));
@@ -56,6 +59,10 @@ export class FxSystem {
   /** Impacto de bala: poeira no chão, lascas de pedra na cobertura pesada. */
   impact(x, y, hit, coverV) {
     if (rnd() > 0.35 + this.density * 0.5) return;
+    if (!hit && this.map.isWater(x, y)) { // bala na água: borrifo fino
+      this.ground.spawn(x, y, range(-6, 6), range(-6, 6), range(0.35, 0.55), 2, range(7, 11), 0.7, G_SPRAY, 4, 0, 0);
+      return;
+    }
     if (hit) {
       this.ground.spawn(x, y, range(-12, 12), range(-12, 12), 0.35, 3, 7, 0.55, G_CLOD + 2, 4);
       return;
@@ -103,6 +110,13 @@ export class FxSystem {
   explode(x, y, radius, dmg, supp, src, big = true) {
     const dens = this.density;
     const R = radius;
+    if (this.map.isWater(x, y)) { // no mar: coluna d'água, sem cratera nem fogo
+      this.splash(x, y, R, big);
+      this.audio?.explosion(x, y, big ? 0.8 : 0.55);
+      this.audio?.splash(x, y, big ? 1 : 0.7);
+      if (this.onExplode) this.onExplode(x, y, R, dmg, supp, src);
+      return;
+    }
     this.fire.spawn(x, y, 0, 0, 0.22, R * 2.2, R * 3.4, 0.9, F_GLOW, 0);
     const nf = Math.round(3 + 5 * dens);
     for (let k = 0; k < nf; k++) {
@@ -138,7 +152,7 @@ export class FxSystem {
     this.map.stampDecal(x, y, R * 0.62, this.S.crater, rnd() * TAU);
     this._craterCover(x, y, R * 0.42);
     this.audio?.explosion(x, y, big ? 1 : 0.7);
-    try { if (amp > 2) navigator.vibrate?.(Math.round(amp * 6)); } catch { /* sem vibração */ }
+    if (amp > 2) vibrate(Math.round(amp * 6));
     if (this.onExplode) this.onExplode(x, y, R, dmg, supp, src);
   }
 
@@ -234,6 +248,28 @@ export class FxSystem {
     }
     this.map.stampDecal(x, y, 6, this.S.crater, rnd() * TAU);
     this.audio?.explosion(x, y, 0.45);
+  }
+
+  /** Coluna d'água: borrifo branco subindo e caindo + anel de espuma que se abre. */
+  splash(x, y, R, big) {
+    const dens = this.density, n = Math.round((big ? 10 : 6) + (big ? 14 : 8) * dens);
+    for (let k = 0; k < n; k++) {
+      const a = rnd() * TAU, v = range(20, big ? 150 : 90);
+      this.ground.spawn(x, y, Math.cos(a) * v, Math.sin(a) * v - range(10, 50), range(0.7, big ? 1.6 : 1.1), R * 0.35, R * range(0.9, 1.6), 0.85, G_SPRAY, 2.4, 0, 0);
+    }
+    this.ground.spawn(x, y, 0, 0, big ? 1.3 : 0.9, R * 0.3, R * (big ? 3.2 : 2.4), 0.8, G_FOAM, 0);
+    this.ground.spawn(x, y, 0, 0, big ? 2.2 : 1.4, R * 0.6, R * 1.6, 0.6, G_SPRAY, 0);
+    if (big) {
+      const cam = this.e.camera, d = Math.hypot(x - cam.x, y - cam.y);
+      const amp = 3.5 * clamp(1 - d / (700 / Math.max(0.6, cam.zoom)), 0, 1);
+      if (amp > 0.3) cam.shake(amp, 0.3);
+    }
+  }
+
+  /** Ondulação de quem vadeia na faixa rasa. */
+  wade(x, y) {
+    this.ground.spawn(x, y, 0, 0, 0.9, 3, 14, 0.4, G_FOAM, 0);
+    if (rnd() < 0.5) this.ground.spawn(x + range(-3, 3), y + range(-3, 3), range(-10, 10), range(-10, 10), 0.4, 2, 6, 0.5, G_SPRAY, 3);
   }
 
   /** Poeira leve levantada pelas esteiras (k = 0..1 pela velocidade). */
