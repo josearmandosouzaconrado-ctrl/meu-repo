@@ -137,6 +137,7 @@ export class UnitRenderer {
     ctx.beginPath();
     let any = false;
     for (const sq of m.selected) {
+      if (sq.isVehicle) continue;
       for (const sol of sq.members) {
         if (!sol.alive || sol.arrived) continue;
         ctx.moveTo(sol.x, sol.y);
@@ -152,6 +153,7 @@ export class UnitRenderer {
       ctx.stroke();
       ctx.setLineDash([]);
       for (const sq of m.selected) {
+        if (sq.isVehicle) continue;
         for (const sol of sq.members) {
           if (!sol.alive || sol.arrived) continue;
           const r = 9 + Math.sin(time * 8 + sol.id) * 0.8;
@@ -281,6 +283,7 @@ export class UnitRenderer {
     if (z > 0.55) {
       ctx.globalAlpha = 0.95;
       for (const sq of m.selected) {
+        if (sq.isVehicle) continue;
         for (const sol of sq.members) {
           if (!sol.alive || !sol.arrived) continue;
           const px = (sol.x - cam.x - cam.ox) * z + hw, py = (sol.y - cam.y - cam.oy) * z + hh;
@@ -293,19 +296,23 @@ export class UnitRenderer {
 
   /**
    * Prévia de posicionamento: "fantasmas" dos soldados nas posições de cobertura
-   * escolhidas, com a cor da cobertura (verde/amarelo/vermelho) sob cada um.
+   * escolhidas, com a cor da cobertura (verde/amarelo/vermelho) sob cada um, e
+   * dos blindados na orientação final (de ré: frente voltada para trás).
    */
   renderGhosts(ctx, slots, alpha, time) {
     if (!slots || !slots.length) return;
+    for (const g of slots) if (g.tank) this.m.tankView.ghost(ctx, g, alpha);
     this._xf();
     const s = this.s, atlas = this.m.atlas;
     ctx.setTransform(s, 0, 0, s, this.ox, this.oy);
     for (const g of slots) {
+      if (g.tank) continue;
       const r = 12 + Math.sin(time * 7 + g.x) * 0.8;
       ctx.globalAlpha = alpha * 0.8;
       ctx.drawImage(this.destPip[g.v > 2 ? 2 : g.v], g.x - r, g.y - r, r * 2, r * 2);
     }
     for (const g of slots) {
+      if (g.tank) continue;
       this._rot(ctx, g.x, g.y, g.a);
       ctx.globalAlpha = alpha * 0.7;
       ctx.drawImage(atlas[g.faction][g.kit].stand.l[this.mip], -HALF, -HALF, SIZE, SIZE);
@@ -316,6 +323,7 @@ export class UnitRenderer {
     ctx.globalAlpha = alpha;
     const cam = e.camera, z = cam.zoom, hw = cam.viewW / 2, hh = cam.viewH / 2;
     for (const g of slots) {
+      if (g.tank) continue;
       const sx = (g.x - cam.x - cam.ox) * z + hw, sy = (g.y - cam.y - cam.oy) * z + hh;
       ctx.drawImage(this.coverPip[g.v > 2 ? 2 : g.v], sx - 6, sy - 16 - 10 * z, 12, 16);
     }

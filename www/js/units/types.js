@@ -19,8 +19,9 @@ export const WEAPONS = {
   mp40: { name: 'MP40', kind: 'burst', range: 150, burst: [4, 6], burstInt: 0.11, rof: [1.0, 1.6], dmg: 12, acc: 0.48, accFar: 0.14, supp: 0.006, sound: 'mp40', clip: 6, muzzle: 6.4, tracer: 0.15, moveFire: true },
   m1919: { name: 'M1919 .30', kind: 'burst', mg: true, range: 330, burst: [14, 22], burstInt: 0.11, rof: [0.9, 1.4], dmg: 9, acc: 0.3, accFar: 0.14, supp: 0.024, sound: 'm1919', muzzle: 9.6, tracer: 0.34 },
   mg42: { name: 'MG42', kind: 'burst', mg: true, range: 330, burst: [20, 30], burstInt: 0.05, rof: [1.0, 1.5], dmg: 8, acc: 0.26, accFar: 0.12, supp: 0.031, sound: 'mg42', muzzle: 9.8, tracer: 0.25 },
-  bazooka: { name: 'Bazuca M1A1', kind: 'rocket', range: 270, rof: [6.0, 7.0], dmg: 90, splash: 32, acc: 0.36, accFar: 0.18, supp: 0.3, sound: 'rocket', muzzle: 9.2, speed: 360 },
-  pschreck: { name: 'Panzerschreck', kind: 'rocket', range: 280, rof: [6.5, 7.5], dmg: 100, splash: 34, acc: 0.38, accFar: 0.18, supp: 0.3, sound: 'rocket', muzzle: 9.2, speed: 340 },
+  // foguetes AT: accVeh/accVehFar = acerto contra blindados (alvo grande); vdmg/pen = dano e penetração na blindagem
+  bazooka: { name: 'Bazuca M1A1', kind: 'rocket', range: 270, rof: [6.0, 7.0], dmg: 90, splash: 32, acc: 0.36, accFar: 0.18, supp: 0.3, sound: 'rocket', muzzle: 9.2, speed: 360, accVeh: 0.78, accVehFar: 0.5, vdmg: 110, pen: 0.95 },
+  pschreck: { name: 'Panzerschreck', kind: 'rocket', range: 280, rof: [6.5, 7.5], dmg: 100, splash: 34, acc: 0.38, accFar: 0.18, supp: 0.3, sound: 'rocket', muzzle: 9.2, speed: 340, accVeh: 0.8, accVehFar: 0.52, vdmg: 125, pen: 1.05 },
 };
 
 /**
@@ -75,3 +76,47 @@ export const STATUS = { NORMAL: 0, SUPPRESSED: 1, PINNED: 2 };
 export const COVER_HIT = [1.0, 0.7, 0.45];   // modificador de acerto: aberto, leve, pesada
 export const COVER_SUPP = [1.0, 0.75, 0.5];  // modificador de supressão
 export const SOLDIER_HP = 100;
+
+// ====================================================================== blindados
+/** Exagero de escala dos blindados (acompanha o UNIT_SCALE da infantaria). */
+export const VEH_SCALE = 1.15;
+const M = 10 * VEH_SCALE; // metros → unidades do mundo
+
+/**
+ * Canhões principais. acc/accFar contra blindados; HE contra infantaria
+ * (raio/dano/supressão da explosão). pen > 1 reduz a chance de ricochete.
+ */
+export const TANK_GUNS = {
+  m3: { name: 'M3 75 mm', range: 300, rof: [5.0, 5.8], dmg: 150, pen: 1.0, acc: 0.82, accFar: 0.58, he: { radius: 24, dmg: 70, supp: 0.5, spread: 16 }, sound: 'cannon75', speed: 1500 },
+  kwk40: { name: 'KwK 40 L/48', range: 320, rof: [5.6, 6.4], dmg: 160, pen: 1.2, acc: 0.86, accFar: 0.62, he: { radius: 22, dmg: 65, supp: 0.45, spread: 15 }, sound: 'kwk40', speed: 1650 },
+};
+
+/**
+ * armor: chance-base de ricochete por setor (frente/lateral/traseira), multiplicada
+ * por (2 − penetração da arma). Traseira: dano ×1,5 e chance de danificar o motor.
+ * Medidas reais em metros (convertidas por VEH_SCALE): comprimento/largura do
+ * casco, posição do anel da torre e distância do pivô até a boca do canhão.
+ */
+export const VEHICLES = {
+  sherman: {
+    faction: 0, name: 'M4 Sherman', icon: 'tank', hp: 640, speed: 40, accel: 24, turn: 0.95, turretRate: 0.75, reverse: 0.5,
+    len: 5.84 * M, wid: 2.62 * M, turretX: 0.15 * M, gunLen: 3.05 * M,
+    tread: 4.8, pitch: 1.73, coaxPos: [15.0, 3.1], exhaust: [[-35, -6], [-35, 6]],
+    gun: 'm3', coax: 'm1919', armor: { front: 0.7, side: 0.13, rear: 0 }, engine: 0,
+  },
+  panzer4: {
+    faction: 1, name: 'Panzer IV Ausf. H', icon: 'tank', hp: 600, speed: 36, accel: 21, turn: 0.85, turretRate: 0.55, reverse: 0.5,
+    len: 5.89 * M, wid: 2.88 * M, skirt: 3.29 * M, turretX: 0.05 * M, gunLen: 4.05 * M,
+    tread: 4.6, pitch: 1.38, coaxPos: [11.6, -2.6], exhaust: [[-37, 0], [-36, 8.4]],
+    gun: 'kwk40', coax: 'mg42', armor: { front: 0.75, side: 0.15, rear: 0 }, engine: 1,
+  },
+};
+
+export const ARMOR = {
+  frontArc: 0.87,    // |ângulo| < 50° em relação à frente do casco
+  rearArc: 2.27,     // |ângulo| > 130°
+  rearMul: 1.5,      // dano crítico na traseira
+  engineChance: 0.55,
+  engineSpeed: 0.45, // velocidade máx. com motor danificado
+  maxRicochet: 0.92,
+};

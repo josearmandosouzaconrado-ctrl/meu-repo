@@ -3,6 +3,9 @@
  * fixa (nenhuma alocação no loop): traçantes, impactos, granadas em arco,
  * foguetes de bazuca/Panzerschreck e explosões (partículas, clarão, onda de
  * choque, tremor de câmera, cratera carimbada no chão e dano/supressão).
+ * Blindados: projéteis de canhão (traço luminoso), sopro do disparo (clarão,
+ * fumaça, poeira levantada), ricochete (faíscas desviadas), impacto na blindagem,
+ * poeira das esteiras, fumaça do escape e do motor danificado.
  */
 import { ParticleSystem, SUN, TAU, clamp } from '../engine.js';
 import { COVER } from '../map/cover.js';
@@ -33,8 +36,10 @@ export class FxSystem {
     this.fire = new ParticleSystem(180, [spr.fire, spr.spark, spr.glow], { additive: true });
     this.tracers = Array.from({ length: 96 }, () => ({ alive: false, x0: 0, y0: 0, x1: 0, y1: 0, L: 1, t: 0, f: 0 }));
     this.grenades = Array.from({ length: 10 }, () => ({ alive: false, x0: 0, y0: 0, x1: 0, y1: 0, x: 0, y: 0, h: 0, t: 0, dur: 1, fuse: 1, H: 20, rot: 0, stick: false, ab: null, src: null, landed: false }));
-    this.rockets = Array.from({ length: 8 }, () => ({ alive: false, x: 0, y: 0, dx: 0, dy: 0, d: 0, L: 0, w: null, src: null, smokeT: 0 }));
+    this.rockets = Array.from({ length: 8 }, () => ({ alive: false, x: 0, y: 0, dx: 0, dy: 0, d: 0, L: 0, w: null, src: null, smokeT: 0, vt: null, sx: 0, sy: 0 }));
+    this.shells = Array.from({ length: 12 }, () => ({ alive: false, x0: 0, y0: 0, x1: 0, y1: 0, dx: 0, dy: 0, d: 0, L: 0, speed: 0, gun: null, src: null, vt: null, sx: 0, sy: 0, visual: false, ap: false }));
     this.onExplode = null; // (x, y, radius, dmg, supp, srcSoldier) → dano tratado pelo gerenciador
+    this.onArmorHit = null; // (veículo, xDoAtirador, yDoAtirador, x, y, dano, penetração, foguete)
     this._v = { x0: 0, y0: 0, x1: 0, y1: 0 };
   }
 
@@ -75,12 +80,14 @@ export class FxSystem {
   }
 
   // ------------------------------------------------------------ foguetes
-  rocket(x0, y0, x1, y1, w, src) {
+  /** @param vt blindado visado (acerto previsto) ou null */
+  rocket(x0, y0, x1, y1, w, src, vt = null) {
     const r = free(this.rockets);
     if (!r) return;
     const L = Math.max(1, Math.hypot(x1 - x0, y1 - y0));
     r.alive = true; r.x = x0; r.y = y0; r.dx = (x1 - x0) / L; r.dy = (y1 - y0) / L;
     r.d = 0; r.L = L; r.w = w; r.src = src; r.smokeT = 0;
+    r.vt = vt; r.sx = src ? src.x : x0; r.sy = src ? src.y : y0;
     // sopro traseiro (backblast) e clarão na boca
     const n = Math.round(4 + 6 * this.density);
     for (let k = 0; k < n; k++) {
@@ -147,6 +154,109 @@ export class FxSystem {
     }
   }
 
+  // ------------------------------------------------------------ blindados
+  /**
+   * Projétil do canhão (traço luminoso). vt = blindado atingido se chegar dentro do
+   * casco; ap = perfurante (contra blindado): se errar, só levanta terra.
+   */
+  shell(x0, y0, x1, y1, gun, src, vt, ap, visual = false) {
+    const s = free(this.shells);
+    if (!s) return;
+    const L = Math.max(1, Math.hypot(x1 - x0, y1 - y0));
+    s.alive = true; s.visual = visual; s.ap = ap;
+    s.x0 = x0; s.y0 = y0; s.x1 = x1; s.y1 = y1; s.dx = (x1 - x0) / L; s.dy = (y1 - y0) / L;
+    s.d = 0; s.L = L; s.speed = gun ? gun.speed : 1300; s.gun = gun; s.src = src; s.vt = vt;
+    s.sx = src ? src.x : x0; s.sy = src ? src.y : y0;
+  }
+
+  /** Sopro do canhão: clarão, fumaça em leque para a frente e poeira levantada no chão. */
+  muzzleBlast(x, y, a) {
+    const dens = this.density, c = Math.cos(a), s = Math.sin(a);
+    this.fire.spawn(x + c * 6, y + s * 6, c * 40, s * 40, 0.14, 18, 34, 1, F_FIRE, 0);
+    this.fire.spawn(x + c * 14, y + s * 14, c * 70, s * 70, 0.1, 10, 22, 0.9, F_FIRE, 0);
+    this.fire.spawn(x, y, 0, 0, 0.2, 40, 70, 0.7, F_GLOW, 0);
+    const n = Math.round(4 + 7 * dens);
+    for (let k = 0; k < n; k++) {
+      const da = range(-0.55, 0.55), v = range(40, 130), aa = a + da;
+      this.air.spawn(x + c * range(4, 16), y + s * range(4, 16), Math.cos(aa) * v, Math.sin(aa) * v, range(1.6, 2.8), range(8, 12), range(30, 46), 0.5, 1 + (k & 1), 1.4, 0.8, -4);
+    }
+    const nd = Math.round(3 + 6 * dens);
+    for (let k = 0; k < nd; k++) {
+      const aa = rnd() * TAU, v = range(60, 140);
+      this.ground.spawn(x - c * 10, y - s * 10, Math.cos(aa) * v, Math.sin(aa) * v, range(0.9, 1.5), 10, range(26, 38), 0.38, G_DUST + (k % 3), 2.4, 0.5);
+    }
+    this.ground.spawn(x - c * 10, y - s * 10, 0, 0, 0.35, 10, 70, 0.55, G_RING, 0);
+    const cam = this.e.camera, d = Math.hypot(x - cam.x, y - cam.y);
+    const amp = 3.2 * clamp(1 - d / (700 / Math.max(0.6, cam.zoom)), 0, 1);
+    if (amp > 0.3) cam.shake(amp, 0.25);
+  }
+
+  /** Ricochete: chuva de faíscas na direção desviada + traço do projétil saindo. */
+  ricochet(x, y, a) {
+    const n = Math.round(8 + 10 * this.density);
+    for (let k = 0; k < n; k++) {
+      const aa = a + range(-0.6, 0.6), v = range(180, 420);
+      this.fire.spawn(x, y, Math.cos(aa) * v, Math.sin(aa) * v, range(0.2, 0.45), 2.6, 0.8, 1, F_SPARK, 3.2);
+    }
+    this.fire.spawn(x, y, 0, 0, 0.12, 14, 26, 0.95, F_GLOW, 0);
+    this.fire.spawn(x, y, 0, 0, 0.06, 6, 12, 1, F_FIRE, 0);
+    this.shell(x, y, x + Math.cos(a) * 220, y + Math.sin(a) * 220, null, null, null, true, true);
+  }
+
+  /** Impacto que penetra/explode na blindagem (carga oca ou perfurante). */
+  armorBlast(x, y, rocket) {
+    const dens = this.density;
+    this.fire.spawn(x, y, 0, 0, 0.2, 20, rocket ? 56 : 40, 0.95, F_GLOW, 0);
+    for (let k = 0; k < (rocket ? 4 : 2); k++) this.fire.spawn(x, y, range(-40, 40), range(-40, 40), range(0.2, 0.35), 8, rocket ? 22 : 16, 1, F_FIRE, 3);
+    const n = Math.round(6 + 10 * dens);
+    for (let k = 0; k < n; k++) {
+      const aa = rnd() * TAU, v = range(120, 320);
+      this.fire.spawn(x, y, Math.cos(aa) * v, Math.sin(aa) * v, range(0.25, 0.55), 2.4, 0.8, 1, F_SPARK, 2.6);
+    }
+    for (let k = 0; k < Math.round(2 + 3 * dens); k++) {
+      this.air.spawn(x, y, range(-12, 12), range(-12, 12), range(2, 3.2), 8, range(26, 40), 0.65, k % 2, 0.6, 0.9, -6);
+    }
+    const cam = this.e.camera, d = Math.hypot(x - cam.x, y - cam.y);
+    const amp = 2.5 * clamp(1 - d / (700 / Math.max(0.6, cam.zoom)), 0, 1);
+    if (amp > 0.3) cam.shake(amp, 0.2);
+  }
+
+  /** Projétil perfurante que erra: terra levantada e pequena cratera (sem estilhaços). */
+  groundHit(x, y) {
+    const dens = this.density;
+    for (let k = 0; k < Math.round(4 + 6 * dens); k++) {
+      const aa = rnd() * TAU, v = range(80, 220), sz = range(3, 5.5);
+      this.ground.spawn(x, y, Math.cos(aa) * v, Math.sin(aa) * v, range(0.4, 0.7), sz, sz, 1, G_CLOD + (k % 3), 3);
+    }
+    for (let k = 0; k < Math.round(2 + 4 * dens); k++) {
+      const aa = rnd() * TAU, v = range(20, 70);
+      this.ground.spawn(x, y, Math.cos(aa) * v, Math.sin(aa) * v, range(1.2, 1.8), 8, range(20, 30), 0.6, G_DUST + (k % 3), 2.2, 0.5);
+    }
+    this.map.stampDecal(x, y, 6, this.S.crater, rnd() * TAU);
+    this.audio?.explosion(x, y, 0.45);
+  }
+
+  /** Poeira leve levantada pelas esteiras (k = 0..1 pela velocidade). */
+  tankDust(x, y, vx, vy, k) {
+    this.ground.spawn(x + range(-2, 2), y + range(-2, 2), vx + range(-6, 6), vy + range(-6, 6), range(1.3, 2.0), 7, range(18, 26) * (0.7 + 0.4 * k), 0.16 + 0.12 * k, G_DUST + ((rnd() * 3) | 0), 1.2, 0.7);
+  }
+
+  exhaust(x, y, vx, vy, rpm) {
+    this.air.spawn(x, y, vx + range(-4, 4), vy + range(-4, 4), range(1.0, 1.6), 3, range(10, 16), 0.18 + 0.3 * rpm, rpm > 0.55 ? 0 : 1, 1.2, 0.8, -5);
+  }
+
+  /** Fumaça preta (motor danificado / destroço) e chamas no destroço. */
+  engineSmoke(x, y, burning) {
+    this.air.spawn(x, y, range(-5, 5), range(-5, 5), range(2.4, 3.6), 6, range(26, 40), 0.55, 0, 0.6, 0.9, -9);
+    if (burning && rnd() < 0.7) this.fire.spawn(x + range(-3, 3), y + range(-3, 3), range(-6, 6), range(-12, -2), range(0.35, 0.6), range(6, 9), range(10, 16), 0.85, F_FIRE, 1.2);
+  }
+
+  /** Bala de arma leve contra blindagem: faíscas sem dano. */
+  armorSpark(x, y) {
+    if (rnd() > 0.4 + this.density * 0.5) return;
+    for (let k = 0; k < 2; k++) this.fire.spawn(x, y, range(-90, 90), range(-90, 90), 0.15, 2, 0.6, 1, F_SPARK, 6);
+  }
+
   // ----------------------------------------------------------- simulação
   update(dt, wind) {
     for (const t of this.tracers) if (t.alive && (t.t += dt) * TRACER_SPEED > t.L + TRACER_LEN) t.alive = false;
@@ -187,9 +297,34 @@ export class FxSystem {
         this.air.spawn(r.x - r.dx * 8, r.y - r.dy * 8, range(-6, 6), range(-6, 6), range(0.8, 1.3), 5, range(14, 20), 0.45, 2, 1.5, 0.6, -3);
       }
       const blocked = !this.map.nav.walkableAt(r.x, r.y) && this.map.cover.tall[((r.y / this.map.cover.cell) | 0) * this.map.cover.cols + ((r.x / this.map.cover.cell) | 0)];
+      // carga oca no blindado: o resultado (ricochete/penetração) é decidido pelo gerenciador
+      if (r.vt && r.vt.alive && r.vt.contains(r.x, r.y, 2) && this.onArmorHit) {
+        r.alive = false;
+        this.onArmorHit(r.vt, r.sx, r.sy, r.x, r.y, r.w.vdmg, r.w.pen, true);
+        continue;
+      }
       if (r.d >= r.L || blocked) {
         r.alive = false;
         this.explode(r.x, r.y, r.w.splash, r.w.dmg * 0.45, r.w.supp, r.src, false);
+      }
+    }
+
+    const cov = this.map.cover;
+    for (const s of this.shells) {
+      if (!s.alive) continue;
+      const step = s.speed * dt;
+      s.d += step;
+      const x = s.x0 + s.dx * Math.min(s.d, s.L), y = s.y0 + s.dy * Math.min(s.d, s.L);
+      if (s.visual) { if (s.d >= s.L + 40) s.alive = false; continue; }
+      const ci = (x / cov.cell) | 0, cj = (y / cov.cell) | 0;
+      const wall = s.d > 30 && ci >= 0 && cj >= 0 && ci < cov.cols && cj < cov.rows && cov.tall[cj * cov.cols + ci];
+      if (s.vt && s.vt.alive && s.d > 20 && s.vt.contains(x, y, 2) && this.onArmorHit) {
+        s.alive = false;
+        this.onArmorHit(s.vt, s.sx, s.sy, x, y, s.gun.dmg, s.gun.pen, false);
+      } else if (s.d >= s.L || wall) {
+        s.alive = false;
+        if (s.ap) this.groundHit(x, y);                     // perfurante que errou
+        else this.explode(x, y, s.gun.he.radius, s.gun.he.dmg, s.gun.he.supp, s.src, false); // HE contra infantaria
       }
     }
 
@@ -224,6 +359,23 @@ export class FxSystem {
         if (!any) break;
         ctx.strokeStyle = pass ? `rgba(255,250,225,0.95)` : `rgba(${TRACER_COL[f]},0.45)`;
         ctx.lineWidth = pass ? 0.7 : 2.4;
+        ctx.stroke();
+      }
+    }
+    // projéteis de canhão: traço quente e longo
+    let anyShell = false;
+    for (const s of this.shells) if (s.alive) { anyShell = true; break; }
+    if (anyShell) {
+      for (let pass = 0; pass < 2; pass++) {
+        ctx.beginPath();
+        for (const s of this.shells) {
+          if (!s.alive) continue;
+          const head = Math.min(s.L, s.d), tail = Math.max(0, head - (s.visual ? 22 : 46));
+          ctx.moveTo(s.x0 + s.dx * tail, s.y0 + s.dy * tail);
+          ctx.lineTo(s.x0 + s.dx * head, s.y0 + s.dy * head);
+        }
+        ctx.strokeStyle = pass ? 'rgba(255,248,220,0.95)' : 'rgba(255,170,70,0.5)';
+        ctx.lineWidth = pass ? 1.1 : 3.6;
         ctx.stroke();
       }
     }
@@ -281,5 +433,6 @@ export class FxSystem {
     for (const p of this.tracers) p.alive = false;
     for (const p of this.grenades) p.alive = false;
     for (const p of this.rockets) p.alive = false;
+    for (const p of this.shells) p.alive = false;
   }
 }

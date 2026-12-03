@@ -7,7 +7,7 @@ pensado para rodar a 60 FPS no Redmi 13C (Helio G85). Diretrizes obrigatórias e
 ## Estado atual
 
 Motor de câmera tática, mapa de batalha (vilarejo europeu destruído) e o sistema
-de esquadrões de infantaria com áudio procedural:
+de esquadrões de infantaria e blindados com áudio procedural:
 
 - **Câmera**: pinça com 2 dedos (zoom ancorado nos dedos), arrastar com 2 dedos,
   inércia, zoom suave pelos botões laterais (segure para zoom contínuo), botão "mão"
@@ -51,6 +51,47 @@ de esquadrões de infantaria com áudio procedural:
   limite de vozes, pan estéreo pela posição na tela, atenuação por distância/zoom,
   reverb por convolução, compressor no master, desbloqueio no 1º toque.
 
+### Blindados (M4 Sherman × Panzer IV Ausf. H)
+
+- **Sprites pré-renderizados em alta resolução** (4 px por unidade de mundo, mipmaps
+  1/2 e 1/4): chassi e torre em sprites separados, com sombras próprias projetadas
+  na direção do sol. Esteiras texturizadas (borracha em V no Sherman, elos de aço
+  no Panzer) em 4 quadros que "rolam" com a velocidade. Placas, rebites, solda,
+  escotilhas, periscópios, ferramentas no casco, cabo de reboque e camuflagem
+  procedural. **Estrela branca** no Sherman, **Balkenkreuz** e Schürzen no Panzer IV.
+  Também há versões queimadas para os destroços.
+- **Torre independente** do chassi, com velocidade de giro própria (a do Panzer IV é
+  mais lenta). O tiro sai quando a mira se alinha. O cano recua, com clarão, onda de
+  fumaça, traçante do projétil e metralhadora coaxial contra infantaria.
+- **Rastros**: as esteiras carimbam marcas sutis e permanentes na camada do chão
+  (`map.stampTrack`). Um rastro recente mais escuro desvanece em 16 s. Andando, o
+  tanque levanta poeira leve e solta fumaça do escape (partículas em pool).
+- **Blindagem direcional (estilo CoH)**: o ângulo do impacto em relação ao chassi
+  define a zona: **frente** (±50°), **lateral** ou **traseira** (últimos ±50°).
+  - Frente: alta chance de **ricochete**, com faíscas, som metálico agudo e
+    desvio do projétil.
+  - Lateral: dano normal.
+  - Traseira: dano ×1,5 e 55% de chance de **danificar o motor** (velocidade
+    máxima ×0,45, mais fumaça).
+
+  Um anel colorido (verde, amarelo e vermelho) mostra as zonas quando o tanque ou
+  um esquadrão antitanque está selecionado.
+- **Bazuca e Panzerschreck** agora têm prioridade contra blindados e passam pela
+  mesma regra de blindagem. Tiros de fuzil só fazem faísca.
+- **Áudio**:
+  - Motor contínuo por tanque, com rotação que sobe ao acelerar, pistões, ronco
+    grave e chiado das esteiras.
+  - Estampido do canhão de 75 mm (M3 e KwK 40).
+  - Ricochete metálico, impacto de bazuca/Panzerschreck na blindagem e explosão
+    do tanque.
+
+| Gesto (blindados) | Ação |
+|---|---|
+| Tocar no tanque | seleciona (aparece o botão **Ré**) |
+| Tocar/arrastar no chão | mover (rota tracejada até o destino) |
+| Soltar sobre um inimigo | atacar: a torre gira e acompanha o alvo |
+| Botão **Ré** → tocar no chão | recua mantendo a frente (mais blindada) voltada ao inimigo; rota azul |
+
 ### Controles (só toque)
 
 | Gesto | Ação |
@@ -93,19 +134,22 @@ www/
   js/map/cover.js       grade de cobertura
   js/map/atmosphere.js  fumaça, fogo, poeira, nuvens, vinheta
   js/map/nav.js         A* em grade com orçamento por passo
-  js/units.js           gerenciador da infantaria: grade espacial, ordens, cena de teste
+  js/units.js           gerenciador de unidades: grade espacial, ordens, blindagem, cena de teste
   js/units/types.js     armas, esquadrões, habilidades, supressão
   js/units/sprites.js   sprites de soldados e efeitos (offscreen)
   js/units/squad.js     simulação de soldados/esquadrões
   js/units/slots.js     posições de cobertura das ordens de mover
-  js/units/fx.js        traçantes, granadas, foguetes, explosões
+  js/units/fx.js        traçantes, granadas, foguetes, projéteis de canhão, explosões
+  js/units/tank.js      simulação dos tanques: direção, torre, tiro, rastros
+  js/units/tank-sprites.js  arte procedural do Sherman e do Panzer IV (offscreen)
+  js/units/tank-draw.js renderização dos tanques, anel de blindagem, HUD e avisos
   js/units/draw.js      renderização das unidades e HUD dos esquadrões
   js/audio.js           áudio procedural (Web Audio API)
   js/ui.js              entrada touch, seleção, ordens, prévia de cobertura, minimapa
   js/ui/hud.js          cartões dos esquadrões e botões de ação (DOM)
 ```
 
-Próximas etapas previstas no `CLAUDE.md`: veículos blindados e `ai.js` (IA estratégica).
+Próxima etapa prevista no `CLAUDE.md`: `ai.js` (IA estratégica).
 
 ## Rodar
 

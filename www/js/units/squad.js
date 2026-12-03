@@ -206,6 +206,8 @@ export class Soldier {
     this.mx = this.x + c * mz[0] - s * mz[1];
     this.my = this.y + s * mz[0] + c * mz[1];
 
+    if (t.isVehicle) { this._fireAtVehicle(t, d, late); return; }
+
     let p = (w.acc + (w.accFar - w.acc) * clamp(d / w.range, 0, 1)) * COVER_HIT[t.cover] * ACC_MUL[sq.status];
     if (this.moving) p *= 0.5;
     if (t.prone > 0.5) p *= 0.7;
@@ -230,6 +232,38 @@ export class Soldier {
     tsq.addSupp(w.supp * COVER_SUPP[t.cover]);
     if (rnd() < w.tracer) mgr.fx.tracer(this.mx, this.my, ix, iy, this.faction);
     mgr.fx.impact(ix, iy, hit, t.cover);
+  }
+
+  /**
+   * Disparo contra blindado. Foguetes AT: alvo grande (acerto maior), antecipam o
+   * movimento do tanque e o resultado na blindagem é decidido no impacto
+   * (UnitManager.hitVehicle). Armas leves: só faíscas e um "ping" — sem dano.
+   */
+  _fireAtVehicle(t, d, late) {
+    const w = this.weapon, sq = this.squad, mgr = sq.mgr;
+    if (w.kind === 'rocket') {
+      const lead = d / w.speed;
+      let ix = t.x + Math.cos(t.a) * t.v * lead, iy = t.y + Math.sin(t.a) * t.v * lead, vt = null;
+      const p = (w.accVeh + (w.accVehFar - w.accVeh) * clamp(d / w.range, 0, 1)) * ACC_MUL[sq.status] * (this.moving ? 0.5 : 1) * (Math.abs(t.v) > 6 ? 0.8 : 1);
+      if (rnd() < p) {
+        vt = t;
+        const lx = range(-0.25, 0.25) * t.def.len, ly = range(-0.25, 0.25) * t.def.wid, ca = Math.cos(t.a), sa = Math.sin(t.a);
+        ix += lx * ca - ly * sa; iy += lx * sa + ly * ca;
+      } else {
+        const a = rnd() * TAU, r = range(t.halfL + 6, t.halfL + 30);
+        ix += Math.cos(a) * r; iy += Math.sin(a) * r;
+      }
+      mgr.fx.rocket(this.mx, this.my, ix, iy, w, this, vt);
+      return;
+    }
+    mgr.audio?.shot(w.sound, this.x, this.y, this.id, mgr.time - late);
+    const hit = rnd() < 0.7;
+    const ix = t.x + range(-0.4, 0.4) * t.def.len, iy = t.y + range(-0.4, 0.4) * t.def.wid;
+    if (rnd() < w.tracer) mgr.fx.tracer(this.mx, this.my, ix, iy, this.faction);
+    if (hit) {
+      mgr.fx.armorSpark(ix, iy);
+      if (rnd() < 0.08) mgr.audio?.bulletPing(ix, iy);
+    } else mgr.fx.impact(ix + range(-10, 10), iy + range(-10, 10), false, 0);
   }
 }
 

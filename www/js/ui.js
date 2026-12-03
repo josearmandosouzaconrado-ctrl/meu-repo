@@ -12,6 +12,8 @@
  *  • Soltar sobre um inimigo             → ordem de ataque (marcador vermelho).
  *  • Segurar parado sem seleção          → inspeção dos pontos de cobertura.
  *  • Botão de habilidade (Granada)       → próximo toque escolhe o alvo.
+ *  • Tanque selecionado + botão Ré       → próxima ordem de mover é feita de ré
+ *                                          (frente blindada voltada para o inimigo).
  *  • 2 dedos                             → arrastar câmera + pinça (zoom ancorado).
  *  • Botões laterais                     → zoom +/−, modo "mão", centralizar.
  * Mouse (testes no PC): roda = zoom, botão direito/meio = arrastar.
@@ -24,6 +26,7 @@ const COVER_COLORS = ['#e8483a', '#f4c430', '#3fd46a']; // aberto, leve, pesada
 const COVER_LABELS = ['CAMPO ABERTO', 'COBERTURA LEVE', 'COBERTURA PESADA'];
 const ATTACK_COLOR = '#ff3355';
 const ABILITY_COLOR = '#ffb020';
+const REVERSE_COLOR = '#7fc7ff';
 const DRAG_THRESHOLD = 10;
 const HOLD_INSPECT = 0.28;
 const TOUCH_R = 26;  // raio de toque em px (alvo ≥ 48 dp)
@@ -65,10 +68,11 @@ export class UI {
     this.mode = 'idle'; // idle | pending | command | box | inspect | ability | pan | pinch | blocked
     this.panMode = false;
     this.abilityArmed = null; // esquadrão que vai lançar granada no próximo toque
+    this.reverseArmed = false; // próxima ordem de mover dos tanques: marcha à ré
     this.time = 0;
     this.preview = { active: false, sx: 0, sy: 0, fx: 0, fy: 0, wx: 0, wy: 0, v: 0, ok: true, t: 0, alpha: 0, mouse: false, orders: false, enemy: null, ability: false };
     this.box = { active: false, wx0: 0, wy0: 0, x0: 0, y0: 0, x1: 0, y1: 0, alpha: 0 };
-    this.ghosts = { list: null, x: 1e9, y: 1e9, t: 0 };
+    this.ghosts = { list: null, x: 1e9, y: 1e9, t: 0, rev: false };
     this._res = { x: 0, y: 0, v: 0, ok: true };
     this.indicators = Array.from({ length: 10 }, () => ({ alive: false, kind: 'move', wx: 0, wy: 0, t: 0, v: 0, ok: true, sq: null }));
     this.vel = { x: 0, y: 0, t: 0 };
@@ -204,6 +208,11 @@ export class UI {
     this.labelBad = label('POSIÇÃO INVÁLIDA', COVER_COLORS[0], warn);
     this.labelAttack = label('ATACAR', ATTACK_COLOR, cross);
     this.labelAbility = label('LANÇAR GRANADA', ABILITY_COLOR, nade);
+    const back = (g, x, y, col) => {
+      g.beginPath(); g.moveTo(x, y + 7); g.lineTo(x - 6, y); g.lineTo(x - 2.2, y); g.lineTo(x - 2.2, y - 7); g.lineTo(x + 2.2, y - 7); g.lineTo(x + 2.2, y); g.lineTo(x + 6, y); g.closePath();
+      g.fillStyle = col; g.fill();
+    };
+    this.labelReverse = label('MARCHA À RÉ', REVERSE_COLOR, back);
   }
 
   // ------------------------------------------------------------ entrada
@@ -220,11 +229,24 @@ export class UI {
     }, { passive: false });
   }
 
-  /** Esquadrão sob o dedo (raio fixo em px de tela → alvo de toque grande). */
+  /** Unidade (esquadrão ou blindado) sob o dedo (raio fixo em px de tela → alvo de toque grande). */
   _squadAt(sx, sy, faction) {
     if (!this.units) return null;
     const w = this.cam.screenToWorld(sx, sy);
-    return this.units.squadAt(w.x, w.y, TOUCH_R / this.cam.zoom, faction);
+    return this.units.pickAt(w.x, w.y, TOUCH_R / this.cam.zoom, faction);
+  }
+
+  get _hasTank() {
+    if (!this.units) return false;
+    for (const s of this.units.selected) if (s.isVehicle && s.alive) return true;
+    return false;
+  }
+
+  /** Botão Ré: arma/desarma a marcha à ré para a próxima ordem de mover. */
+  armReverse(on = !this.reverseArmed) {
+    this.reverseArmed = on && this._hasTank;
+    this.ghosts.x = 1e9;
+    this.hud?.dirty();
   }
 
   get _hasSel() { return !!this.units && this.units.selected.length > 0; }
@@ -410,9 +432,11 @@ export class UI {
     }
     this._indicator('move', p.wx, p.wy, p.v, p.ok);
     if (p.ok) {
-      U.orderMove(sel, p.wx, p.wy);
+      const reverse = this.reverseArmed && this._hasTank;
+      U.orderMove(sel, p.wx, p.wy, { reverse });
       this.audio?.radio('move', sel[0].cx, sel[0].cy, sel[0].faction);
       this._vibrate(12);
+      if (this.reverseArmed) this.armReverse(false);
     } else {
       this.audio?.radio('error', p.wx, p.wy, sel[0].faction);
       this._vibrate([18, 40, 18]);
@@ -452,10 +476,11 @@ export class UI {
     // posições de cada soldado (recalculadas no máximo ~8x/s ou ao mover o dedo)
     const g = this.ghosts;
     g.t -= dt;
-    if (this.units && p.orders && !p.ability && !p.enemy && p.ok && (g.t <= 0 || Math.hypot(p.wx - g.x, p.wy - g.y) > 10)) {
-      if (Math.hypot(p.wx - g.x, p.wy - g.y) > 3) {
-        g.list = this.units.previewSlots(this.units.selected, p.wx, p.wy);
-        g.x = p.wx; g.y = p.wy;
+    const rev = this.reverseArmed && this._hasTank;
+    if (this.units && p.orders && !p.ability && !p.enemy && p.ok && (g.t <= 0 || g.rev !== rev || Math.hypot(p.wx - g.x, p.wy - g.y) > 10)) {
+      if (Math.hypot(p.wx - g.x, p.wy - g.y) > 3 || g.rev !== rev) {
+        g.list = this.units.previewSlots(this.units.selected, p.wx, p.wy, { reverse: rev });
+        g.x = p.wx; g.y = p.wy; g.rev = rev;
       }
       g.t = 0.12;
     }
@@ -554,6 +579,21 @@ export class UI {
       for (const sq of this.units.squads) {
         g.fillStyle = sq.selected ? '#eaffb0' : sq.faction === this.units.player ? '#7fd34e' : '#ff5a3c';
         for (const s of sq.members) if (s.alive) g.fillRect(s.x * sx - r, s.y * sy - r, r * 2, r * 2);
+      }
+      // blindados: casco orientado + cano (destroços em cinza)
+      for (const v of this.units.vehicles) {
+        const c = Math.cos(v.a), sn = Math.sin(v.a), L = 4.2 * m.dpr, W = 2.6 * m.dpr;
+        g.setTransform(c, sn, -sn, c, v.x * sx, v.y * sy);
+        g.fillStyle = !v.alive ? '#8a8578' : 'rgba(0,0,0,0.6)';
+        g.fillRect(-L - 0.8, -W - 0.8, L * 2 + 1.6, W * 2 + 1.6);
+        g.fillStyle = !v.alive ? '#5a564c' : v.selected ? '#eaffb0' : v.faction === this.units.player ? '#7fd34e' : '#ff5a3c';
+        g.fillRect(-L, -W, L * 2, W * 2);
+        if (v.alive) {
+          const ca = Math.cos(v.tr), sa = Math.sin(v.tr);
+          g.transform(ca, sa, -sa, ca, 0, 0);
+          g.fillRect(0, -0.6 * m.dpr, L * 1.6, 1.2 * m.dpr);
+        }
+        g.setTransform(1, 0, 0, 1, 0, 0);
       }
     }
     const v = this.cam.viewRect(0, m.v);
@@ -699,7 +739,8 @@ export class UI {
     } else {
       ctx.drawImage(this.invalidSpr, tx - 14, ty - 14, 28, 28);
     }
-    this._label(ctx, p.ok ? this.labelSpr[p.v] : this.labelBad, p);
+    const rev = p.ok && this.reverseArmed && this._hasTank;
+    this._label(ctx, rev ? this.labelReverse : p.ok ? this.labelSpr[p.v] : this.labelBad, p);
   }
 
   /** Rótulo acima do dedo (o polegar cobre o ponto tocado). */

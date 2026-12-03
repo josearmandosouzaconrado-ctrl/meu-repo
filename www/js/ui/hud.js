@@ -2,7 +2,8 @@
  * ui/hud.js — HUD em DOM dos esquadrões (fora do canvas, atualizado a 10 Hz):
  *  • barra de cartões dos esquadrões do jogador (toque = selecionar,
  *    toque duplo = centralizar a câmera), com saúde e estado;
- *  • painel de ações: Granada (com recarga) e limpar seleção;
+ *  • painel de ações: Granada (com recarga), Ré (tanque selecionado: a próxima
+ *    ordem de mover recua de frente para o inimigo) e limpar seleção;
  *  • canto superior direito: trocar facção controlada, reforços AT,
  *    reiniciar a cena de teste e ligar/desligar o som.
  * Todos os botões têm ≥ 48 px e dão retorno visual + sonoro + vibração.
@@ -21,6 +22,7 @@ export class SquadHud {
     this.bar = $('squadbar');
     this.abilityBtn = $('btn-ability');
     this.clearBtn = $('btn-clear');
+    this.reverseBtn = $('btn-reverse');
     this.cards = new Map();
     this.sig = '';
     this.t = 0;
@@ -40,11 +42,18 @@ export class SquadHud {
       this.ui.armAbility(sq);
       this.audio?.radio('select', sq.cx, sq.cy, sq.faction);
     });
-    tap(this.clearBtn, () => { this.units.select([]); this.ui.abilityArmed = null; });
+    tap(this.reverseBtn, () => {
+      const t = this._tank();
+      if (!t) return;
+      this.ui.armReverse();
+      this.audio?.radio(this.ui.reverseArmed ? 'select' : 'error', t.cx, t.cy, t.faction);
+    });
+    tap(this.clearBtn, () => { this.units.select([]); this.ui.abilityArmed = null; this.ui.armReverse(false); });
     const fbtn = $('btn-faction');
     tap(fbtn, () => {
       this.units.setPlayer(1 - this.units.player);
       this.ui.abilityArmed = null;
+      this.ui.armReverse(false);
       fbtn.querySelector('b').textContent = FACTION_NAMES[this.units.player];
       fbtn.classList.toggle('axis', this.units.player === 1);
       this.sig = '';
@@ -63,6 +72,7 @@ export class SquadHud {
       this.units.spawnScene();
       rbtn.disabled = false;
       this.ui.abilityArmed = null;
+      this.ui.armReverse(false);
       this.sig = '';
       this._dirty = true;
     });
@@ -84,6 +94,11 @@ export class SquadHud {
 
   _abilitySquad() {
     for (const sq of this.units.selected) if (sq.ability && sq.alive) return sq;
+    return null;
+  }
+
+  _tank() {
+    for (const s of this.units.selected) if (s.isVehicle && s.alive) return s;
     return null;
   }
 
@@ -123,9 +138,11 @@ export class SquadHud {
     this._dirty = false;
     const U = this.units;
     const list = U.squads.filter((s) => s.alive && s.faction === U.player);
+    for (const v of U.vehicles) if (v.alive && v.faction === U.player) list.push(v);
     const sig = list.map((s) => s.id).join(',');
     if (sig !== this.sig) { this.sig = sig; this._rebuild(list); }
     for (const [sq, c] of this.cards) {
+      if (sq.isVehicle) { this._vehicleCard(sq, c); continue; }
       let hp = 0;
       for (const m of sq.members) hp += m.alive ? m.hp : 0;
       c.hp.style.width = Math.round((hp / (sq.members.length * 100)) * 100) + '%';
@@ -153,6 +170,25 @@ export class SquadHud {
       ab.classList.toggle('blocked', asq.status === STATUS.PINNED);
       ab.querySelector('span').textContent = cd > 0 ? `${Math.ceil(asq.abilityCd)}s` : asq.ability.short;
     }
+    // marcha à ré (só com tanque selecionado)
+    const tank = this._tank();
+    if (!tank && this.ui.reverseArmed) this.ui.reverseArmed = false;
+    this.reverseBtn.hidden = !tank;
+    this.reverseBtn.classList.toggle('on', this.ui.reverseArmed);
+    this.reverseBtn.setAttribute('aria-pressed', String(this.ui.reverseArmed));
     this.clearBtn.hidden = U.selected.length === 0;
+  }
+
+  _vehicleCard(t, c) {
+    c.hp.style.width = Math.round((t.hp / t.def.hp) * 100) + '%';
+    c.el.classList.toggle('sel', t.selected);
+    c.el.classList.toggle('pin', t.engineDamaged);
+    c.el.classList.toggle('supp', false);
+    let st = `Blindagem ${Math.round((t.hp / t.def.hp) * 100)}%`;
+    if (t.engineDamaged) st = 'MOTOR DANIFICADO';
+    else if (t.reverse && !t.arrived) st = 'Em marcha à ré';
+    else if (t.forced) st = 'Atacando';
+    else if (!t.arrived) st = 'Em movimento';
+    if (c.st.textContent !== st) c.st.textContent = st;
   }
 }

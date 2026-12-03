@@ -12,7 +12,7 @@
 import { makeCanvas, nextFrame, clamp } from './engine.js';
 import { generateMap } from './map/generate.js';
 import { createResources, makeTreeSprite, paintChunk } from './map/painters.js';
-import { CoverGrid } from './map/cover.js';
+import { CoverGrid, COVER } from './map/cover.js';
 import { NavGrid } from './map/nav.js';
 import { Atmosphere } from './map/atmosphere.js';
 
@@ -33,7 +33,10 @@ export class BattleMap {
     this.cover = new CoverGrid(this.W, this.H, 16);
     this.cover.build(this.data);
     this.nav = new NavGrid(this.cover);
+    this.vnav = new NavGrid(this._vehicleGrid()); // blindados: obstáculos dilatados (casco largo)
     this.decals = [];            // crateras novas, carimbadas no chão pré-renderizado
+    this.tracks = [];            // marcas de esteira (anel limitado: as mais antigas somem no re-bake)
+    this.trackHead = 0;
     this.canopyFade = null;      // (x, y, r) => bool — unidades sob a copa
     this.cols = Math.ceil(this.W / CH);
     this.rows = Math.ceil(this.H / CH);
@@ -176,9 +179,34 @@ export class BattleMap {
     this._applyDecals(i, 2, h, 'c');
   }
 
+  /**
+   * Grade de navegação dos blindados: qualquer célula vizinha (3×3) de um
+   * obstáculo também bloqueia — o centro do tanque fica a ≥ 1,5 célula das
+   * paredes, então o casco passa nas ruas mas não atravessa casas/muros.
+   */
+  _vehicleGrid() {
+    const c = this.cover, cols = c.cols, rows = c.rows, src = c.data, data = new Uint8Array(src.length);
+    for (let j = 0; j < rows; j++) {
+      for (let i = 0; i < cols; i++) {
+        let v = src[j * cols + i];
+        if (v !== COVER.BLOCKED) {
+          for (let dj = -1; dj <= 1 && v !== COVER.BLOCKED; dj++) {
+            for (let di = -1; di <= 1; di++) {
+              const ii = i + di, jj = j + dj;
+              if (ii < 0 || jj < 0 || ii >= cols || jj >= rows || src[jj * cols + ii] === COVER.BLOCKED) { v = COVER.BLOCKED; break; }
+            }
+          }
+        }
+        data[j * cols + i] = v;
+      }
+    }
+    return { cols, rows, cell: c.cell, data };
+  }
+
   update(dt) {
     this.atmo.update(dt);
     this.nav.update(2500); // A* com orçamento fixo de nós por passo
+    this.vnav.update(1500);
   }
 
   // ------------------------------------------------------------- decalques
@@ -216,7 +244,8 @@ export class BattleMap {
 
   _applyDecals(i, scale, holder, key) {
     const cx = i % this.cols, cy = (i / this.cols) | 0;
-    const list = this.decals.filter((d) => d.x + d.r > cx * CH && d.x - d.r < (cx + 1) * CH && d.y + d.r > cy * CH && d.y - d.r < (cy + 1) * CH);
+    const inside = (d) => d.x + d.r > cx * CH && d.x - d.r < (cx + 1) * CH && d.y + d.r > cy * CH && d.y - d.r < (cy + 1) * CH;
+    const list = this.tracks.filter(inside).concat(this.decals.filter(inside)); // rastros por baixo das crateras
     if (!list.length) return;
     this._stampInto(this._writable(holder, key, CH * scale), i, scale, list);
   }
@@ -235,6 +264,25 @@ export class BattleMap {
       if (h) this._stampInto(this._writable(h, 'c', CH * 2), i, 2, [d]);
     });
     if (this.onDecal) this.onDecal();
+  }
+
+  /**
+   * Marca de esteira: carimbada uma vez nos LODs do chão (custo fixo, nada por
+   * quadro). Não suja o minimapa. Guarda no máximo MAX_TRACKS marcas para
+   * reaplicar quando um chunk de alta resolução é refeito; as mais antigas
+   * somem nesse momento (desvanecimento natural dos rastros antigos).
+   */
+  stampTrack(x, y, r, img, a) {
+    const MAX_TRACKS = 1600;
+    let d;
+    if (this.tracks.length < MAX_TRACKS) { d = { x, y, r, img, a }; this.tracks.push(d); }
+    else { d = this.tracks[this.trackHead]; d.x = x; d.y = y; d.r = r; d.img = img; d.a = a; this.trackHead = (this.trackHead + 1) % MAX_TRACKS; }
+    this._chunksOf(x, y, r, (i) => {
+      this._stampInto(this._writable(this.base, i, CH), i, 1, [d]);
+      this._stampInto(this._writable(this.lo, i, CH / 2), i, 0.5, [d]);
+      const h = this.hi.get(i);
+      if (h) this._stampInto(this._writable(h, 'c', CH * 2), i, 2, [d]);
+    });
   }
 
   coverAt(x, y) { return this.cover.at(x, y); }

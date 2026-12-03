@@ -11,12 +11,22 @@
  * • Limite de vozes total e por categoria; rajadas reutilizam a voz do atirador.
  * • Espacialização pela câmera: pan estéreo pela posição na tela, atenuação por
  *   distância e pelo zoom (mais longe = mais abafado).
+ * • Blindados: motor contínuo sintetizado ao vivo (dente-de-serra + onda quadrada
+ *   com pulsação dos pistões, ronco de ruído grave e chacoalhar das esteiras),
+ *   no máximo MAX_ENGINES; o giro sobe com a aceleração. Canhão, ricochete e
+ *   impacto na blindagem são pré-sintetizados como os tiros.
  * • Desbloqueio no primeiro toque; suspende em segundo plano.
  */
 import { clamp } from './engine.js';
 
-const MAX_VOICES = 22;
-const CAT_LIMIT = { gun: 12, mg: 4, boom: 5, ui: 3, misc: 4 };
+const MAX_VOICES = 24;
+const CAT_LIMIT = { gun: 12, mg: 4, boom: 5, ui: 3, misc: 4, veh: 6 };
+const MAX_ENGINES = 4;
+// motores: frequência de marcha lenta (Hz) e timbre — Sherman (Ford GAA V8) × Panzer IV (Maybach HL 120 V12)
+const ENGINES = [
+  { f0: 31, o2: 'triangle', o2g: 0.45, gain: 0.34, rumble: 120 },
+  { f0: 26, o2: 'square', o2g: 0.3, gain: 0.36, rumble: 95 },
+];
 
 // ------------------------------------------------------------ síntese offline
 function noiseBuffer(ctx, seconds, seed = 1) {
@@ -144,6 +154,108 @@ async function renderClick(sr, seed, f0, len = 0.12) {
   return ctx.startRendering();
 }
 
+/** Sinos inarmônicos (clang metálico) com decaimentos próprios. */
+function partials(ctx, out, t0, list, glide = 1) {
+  for (const [f, a, d] of list) {
+    const o = ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(f, t0);
+    if (glide !== 1) o.frequency.exponentialRampToValueAtTime(f * glide, t0 + d);
+    const g = ctx.createGain(); env(g.gain, t0, a, 0.0015, d);
+    o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + d + 0.05);
+  }
+}
+
+/**
+ * Canhão de 75 mm: estalo supersônico, sopro grave, baque sub-grave com queda
+ * de altura, cauda longa filtrada, ecos do vilarejo e o "clang" da culatra.
+ */
+async function renderCannon(sr, o, seed) {
+  const len = 2.9, ctx = new OfflineAudioContext(1, Math.ceil(sr * len), sr);
+  const noise = noiseBuffer(ctx, len, seed);
+  const out = ctx.createGain(); out.gain.value = 0.85; out.connect(ctx.destination);
+  const sh = ctx.createWaveShaper(), curve = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; curve[i] = Math.tanh(x * 3.2) / Math.tanh(3.2); }
+  sh.curve = curve; sh.connect(out);
+  const echo = ctx.createDelay(1.5); echo.delayTime.value = o.echo;
+  const eg = ctx.createGain(); eg.gain.value = 0.32;
+  const elp = ctx.createBiquadFilter(); elp.type = 'lowpass'; elp.frequency.value = 900;
+  echo.connect(elp); elp.connect(eg); eg.connect(out); eg.connect(echo);   // eco com realimentação
+  const layer = (type, f, q, peak, att, dec, toEcho) => {
+    const src = ctx.createBufferSource(); src.buffer = noise;
+    const flt = ctx.createBiquadFilter(); flt.type = type; flt.frequency.value = f; flt.Q.value = q;
+    const g = ctx.createGain(); env(g.gain, 0, peak, att, dec);
+    src.connect(flt); flt.connect(g); g.connect(sh); if (toEcho) g.connect(echo); src.start(0);
+    return flt;
+  };
+  layer('highpass', o.crackF, 0.7, 1.0, 0.0005, 0.05, false);
+  layer('bandpass', o.blastF, 0.6, 1.35, 0.002, 0.38, true);
+  const tail = layer('lowpass', 1000, 0.5, 0.75, 0.02, 2.3, true);
+  tail.frequency.setValueAtTime(1000, 0); tail.frequency.exponentialRampToValueAtTime(110, 2.2);
+  for (const [f0, f1, a, d] of [[o.thump, o.thump * 0.4, 1.5, 0.65], [o.thump * 1.8, o.thump * 0.7, 0.8, 0.16]]) {
+    const osc = ctx.createOscillator(); osc.type = 'sine';
+    osc.frequency.setValueAtTime(f0, 0); osc.frequency.exponentialRampToValueAtTime(f1, d);
+    const g = ctx.createGain(); env(g.gain, 0, a, 0.002, d);
+    osc.connect(g); g.connect(sh); osc.start(0); osc.stop(len);
+  }
+  // culatra abrindo e estojo caindo
+  const mech = ctx.createGain(); mech.gain.value = 0.28; mech.connect(ctx.destination);
+  partials(ctx, mech, o.breech, [[1730, 0.4, 0.12], [2650, 0.3, 0.1], [4100, 0.18, 0.06]]);
+  partials(ctx, mech, o.breech + 0.55, [[2950, 0.25, 0.25], [4420, 0.18, 0.2], [6100, 0.1, 0.12]]);
+  return ctx.startRendering();
+}
+
+/** Ricochete: "clang" agudo na chapa + assobio que cai de altura (projétil desviado). */
+async function renderRicochet(sr, seed, k) {
+  const len = 1.0, ctx = new OfflineAudioContext(1, Math.ceil(sr * len), sr);
+  const noise = noiseBuffer(ctx, len, seed);
+  const out = ctx.createGain(); out.gain.value = 0.8; out.connect(ctx.destination);
+  partials(ctx, out, 0, [[1240 * k, 0.32, 0.32], [1880 * k, 0.26, 0.28], [2930 * k, 0.2, 0.22], [4170 * k, 0.12, 0.16], [620 * k, 0.22, 0.18]]);
+  // assobio: seno com queda de altura e trêmulo rápido
+  const wh = ctx.createOscillator(); wh.type = 'sine';
+  wh.frequency.setValueAtTime(3600 * k, 0.015); wh.frequency.exponentialRampToValueAtTime(1500 * k, 0.6);
+  const vib = ctx.createOscillator(); vib.frequency.value = 34;
+  const vg = ctx.createGain(); vg.gain.value = 55 * k;
+  vib.connect(vg); vg.connect(wh.frequency);
+  const wg = ctx.createGain(); env(wg.gain, 0.015, 0.3, 0.02, 0.6);
+  wh.connect(wg); wg.connect(out); wh.start(0); vib.start(0); wh.stop(len); vib.stop(len);
+  // sopro de ar e faísca inicial
+  const src = ctx.createBufferSource(); src.buffer = noise;
+  const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2.5;
+  bp.frequency.setValueAtTime(6000 * k, 0); bp.frequency.exponentialRampToValueAtTime(1600 * k, 0.55);
+  const ng = ctx.createGain(); env(ng.gain, 0, 0.35, 0.003, 0.55);
+  src.connect(bp); bp.connect(ng); ng.connect(out); src.start(0);
+  const src2 = ctx.createBufferSource(); src2.buffer = noise;
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3500;
+  const hg = ctx.createGain(); env(hg.gain, 0, 0.7, 0.0005, 0.025);
+  src2.connect(hp); hp.connect(hg); hg.connect(out); src2.start(0);
+  return ctx.startRendering();
+}
+
+/** Carga oca / perfurante entrando na blindagem: estrondo + chapa grossa ressoando. */
+async function renderArmorHit(sr, seed) {
+  const len = 1.7, ctx = new OfflineAudioContext(1, Math.ceil(sr * len), sr);
+  const noise = noiseBuffer(ctx, len, seed);
+  const out = ctx.createGain(); out.gain.value = 0.85; out.connect(ctx.destination);
+  const sh = ctx.createWaveShaper(), curve = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; curve[i] = Math.tanh(x * 2.6); }
+  sh.curve = curve; sh.connect(out);
+  partials(ctx, out, 0, [[312, 0.38, 0.9], [478, 0.3, 0.75], [823, 0.24, 0.55], [1291, 0.16, 0.4], [1874, 0.1, 0.28]], 0.985);
+  let src = ctx.createBufferSource(); src.buffer = noise;
+  let f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.7;
+  f.frequency.setValueAtTime(1600, 0); f.frequency.exponentialRampToValueAtTime(120, 1.0);
+  let g = ctx.createGain(); env(g.gain, 0, 1.1, 0.003, 1.0);
+  src.connect(f); f.connect(g); g.connect(sh); src.start(0);
+  src = ctx.createBufferSource(); src.buffer = noise;
+  f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 2200;
+  g = ctx.createGain(); env(g.gain, 0, 0.8, 0.0006, 0.045);
+  src.connect(f); f.connect(g); g.connect(sh); src.start(0);
+  const o = ctx.createOscillator(); o.type = 'sine';
+  o.frequency.setValueAtTime(88, 0); o.frequency.exponentialRampToValueAtTime(34, 0.45);
+  g = ctx.createGain(); env(g.gain, 0, 1.0, 0.002, 0.45);
+  o.connect(g); g.connect(sh); o.start(0); o.stop(len);
+  return ctx.startRendering();
+}
+
 function impulse(ctx, seconds, decay) {
   const n = Math.floor(ctx.sampleRate * seconds), b = ctx.createBuffer(2, n, ctx.sampleRate);
   for (let c = 0; c < 2; c++) {
@@ -177,6 +289,7 @@ export class AudioEngine {
     this.ready = false;
     this.enabled = true;
     this.voices = [];
+    this.engines = new Map(); // id do blindado → grafo do motor (ao vivo)
     this.emitters = new Map();
     this.bufs = {};
     this.offset = 0;
@@ -212,6 +325,12 @@ export class AudioEngine {
     jobs.push(renderClick(sr, 5, 2400, 0.14).then((b) => { this.bufs.clank = [b]; }));     // tripé/ferrolho
     jobs.push(renderClick(sr, 9, 1600, 0.08).then((b) => { this.bufs.tink = [b]; }));      // granada no chão
     jobs.push(renderClick(sr, 13, 900, 0.1).then((b) => { this.bufs.toss = [b]; }));       // arremesso
+    // blindados: M3 75 mm (Sherman) mais grave e "redondo"; KwK 40 L/48 mais seco e cortante
+    jobs.push(renderCannon(sr, { crackF: 1700, blastF: 260, thump: 60, echo: 0.42, breech: 0.6 }, 71).then((b) => { this.bufs.cannon75 = [b]; }));
+    jobs.push(renderCannon(sr, { crackF: 2500, blastF: 340, thump: 70, echo: 0.38, breech: 0.55 }, 83).then((b) => { this.bufs.kwk40 = [b]; }));
+    this.bufs.ricochet = [];
+    for (let v = 0; v < 3; v++) jobs.push(renderRicochet(sr, 301 + v * 17, 0.9 + v * 0.11).then((b) => { this.bufs.ricochet[v] = b; }));
+    jobs.push(renderArmorHit(sr, 555).then((b) => { this.bufs.armorHit = [b]; }));
     await Promise.all(jobs);
     this.ready = true;
   }
@@ -233,7 +352,9 @@ export class AudioEngine {
       const rev = ctx.createConvolver(); rev.buffer = impulse(ctx, 1.8, 3.2);
       this.revSend = ctx.createGain(); this.revSend.gain.value = 0.32;
       this.revSend.connect(rev); rev.connect(master);
-      this.noise = noiseBuffer(ctx, 1.5, 4242);           // ruído reutilizável (rádio)
+      this.noise = noiseBuffer(ctx, 1.5, 4242);           // ruído reutilizável (rádio, motores)
+      this.engineCurve = new Float32Array(256);
+      for (let i = 0; i < 256; i++) { const x = i / 127.5 - 1; this.engineCurve[i] = Math.tanh(x * 2.2); }
       this.radioCurve = new Float32Array(256);
       for (let i = 0; i < 256; i++) { const x = i / 127.5 - 1; this.radioCurve[i] = Math.tanh(x * 3); }
     }
@@ -369,13 +490,13 @@ export class AudioEngine {
     this.emitters.set(emitter, v);
   }
 
-  _oneShot(name, cat, x, y, gain, rate = 1) {
+  _oneShot(name, cat, x, y, gain, rate = 1, delay = 0) {
     if (!this.live || !this.bufs[name]) return;
     const sp = this._spatial(x, y, this._sp), g = gain * sp.gain;
     if (!this._alloc(cat, g)) return;
     const out = this._chain(sp, g);
     const b = this.bufs[name];
-    const end = this._play(b[(Math.random() * b.length) | 0], out, this.ctx.currentTime, rate);
+    const end = this._play(b[(Math.random() * b.length) | 0], out, this.ctx.currentTime + delay, rate);
     this.voices.push({ cat, gain: g, out, end });
   }
 
@@ -387,6 +508,92 @@ export class AudioEngine {
 
   explosion(x, y, size = 1) {
     this._oneShot(size >= 1 ? 'boom' : 'boomS', 'boom', x, y, 1.0 * size + 0.2, 0.92 + Math.random() * 0.14);
+  }
+
+  // ------------------------------------------------------------- blindados
+  /** Estampido do canhão principal ('cannon75' | 'kwk40'). */
+  cannon(kind, x, y) { this._oneShot(kind, 'veh', x, y, 1.2, 0.97 + Math.random() * 0.06); }
+  /** Ricochete metálico agudo. */
+  ricochet(x, y) { this._oneShot('ricochet', 'veh', x, y, 0.95, 0.94 + Math.random() * 0.12); }
+  /** Impacto de bazuca/Panzerschreck (carga oca) ou perfurante na blindagem. */
+  armorHit(x, y, rocket) { this._oneShot('armorHit', 'veh', x, y, rocket ? 1.05 : 0.9, rocket ? 0.94 : 1.12); }
+  /** Bala de fuzil batendo na chapa. */
+  bulletPing(x, y) { this._oneShot('ricochet', 'misc', x, y, 0.16, 1.7 + Math.random() * 0.4); }
+  /** Blindado destruído: explosão + munição detonando logo depois. */
+  tankExplosion(x, y) {
+    this._oneShot('boom', 'boom', x, y, 1.35, 0.7);
+    this._oneShot('armorHit', 'veh', x, y, 0.8, 0.8, 0.08);
+    this._oneShot('boom', 'boom', x, y, 0.95, 0.86, 0.5);
+  }
+
+  /**
+   * Motor contínuo do blindado `id` (chamado a ~10 Hz). rpm 0..1 sobe o giro
+   * (altura, brilho do filtro e volume); speed 0..1 controla o chacoalhar das
+   * esteiras. kind: 0 = Sherman, 1 = Panzer IV. Parâmetros mudam com rampas
+   * suaves (setTargetAtTime) — nenhum nó é criado depois que o motor existe.
+   */
+  engine(id, x, y, rpm, speed, kind) {
+    if (!this.live) return;
+    let e = this.engines.get(id);
+    if (!e) {
+      if (this.engines.size >= MAX_ENGINES) return;
+      e = this._engineVoice(kind);
+      this.engines.set(id, e);
+    }
+    const t = this.ctx.currentTime, P = ENGINES[kind], sp = this._spatial(x, y, this._sp);
+    const f = P.f0 * (1 + rpm * 1.35);
+    e.o1.frequency.setTargetAtTime(f, t, 0.12);
+    e.o2.frequency.setTargetAtTime(f * 2.01, t, 0.12);
+    e.lfo.frequency.setTargetAtTime(f * 0.5, t, 0.12);              // pulsos dos pistões
+    e.lp.frequency.setTargetAtTime((240 + rpm * 1150) * (sp.far ? 0.55 : 1), t, 0.15);
+    e.bp.frequency.setTargetAtTime(P.rumble * (1 + rpm * 0.8), t, 0.15);
+    e.out.gain.setTargetAtTime(P.gain * sp.gain * (0.35 + 0.65 * rpm), t, 0.12);
+    e.clat.gain.setTargetAtTime(Math.min(1, speed * 1.3) * 0.5 * sp.gain, t, 0.1);
+    e.links.frequency.setTargetAtTime(2 + speed * 24, t, 0.1);       // batida dos elos
+    e.pan.pan.setTargetAtTime(sp.pan, t, 0.1);
+  }
+
+  engineStop(id) {
+    const e = this.engines.get(id);
+    if (!e) return;
+    this.engines.delete(id);
+    const t = this.ctx.currentTime;
+    e.out.gain.setTargetAtTime(0, t, 0.08);
+    e.clat.gain.setTargetAtTime(0, t, 0.05);
+    for (const n of e.srcs) try { n.stop(t + 0.6); } catch { /* já parou */ }
+  }
+
+  _engineVoice(kind) {
+    const ctx = this.ctx, P = ENGINES[kind], t = ctx.currentTime;
+    const out = ctx.createGain(); out.gain.value = 0;
+    const pan = ctx.createStereoPanner();
+    out.connect(pan); pan.connect(this.near); pan.connect(this.revSend);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 1.4; lp.frequency.value = 300;
+    const sh = ctx.createWaveShaper(); sh.curve = this.engineCurve;
+    const mix = ctx.createGain(); mix.gain.value = 0.55;
+    mix.connect(sh); sh.connect(lp); lp.connect(out);
+    // dente-de-serra + 2º harmônico, com modulação de amplitude dos pistões
+    const am = ctx.createGain(); am.gain.value = 0.6; am.connect(mix);
+    const o1 = ctx.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = P.f0; o1.connect(am);
+    const o2 = ctx.createOscillator(); o2.type = P.o2; o2.frequency.value = P.f0 * 2;
+    const g2 = ctx.createGain(); g2.gain.value = P.o2g; o2.connect(g2); g2.connect(am);
+    const lfo = ctx.createOscillator(); lfo.frequency.value = P.f0 / 2;
+    const lg = ctx.createGain(); lg.gain.value = 0.4; lfo.connect(lg); lg.connect(am.gain);
+    // ronco grave de ruído (escape)
+    const nz = ctx.createBufferSource(); nz.buffer = this.noise; nz.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = P.rumble; bp.Q.value = 0.9;
+    const ng = ctx.createGain(); ng.gain.value = 0.9;
+    nz.connect(bp); bp.connect(ng); ng.connect(mix);
+    // chacoalhar metálico das esteiras (fora do passa-baixa), pulsado pela batida dos elos
+    const cb = ctx.createBiquadFilter(); cb.type = 'bandpass'; cb.frequency.value = kind ? 1900 : 1400; cb.Q.value = 1.6;
+    const clat = ctx.createGain(); clat.gain.value = 0;
+    const cam = ctx.createGain(); cam.gain.value = 0.5;
+    const links = ctx.createOscillator(); links.type = 'square'; links.frequency.value = 2;
+    const lkg = ctx.createGain(); lkg.gain.value = 0.5; links.connect(lkg); lkg.connect(cam.gain);
+    nz.connect(cb); cb.connect(cam); cam.connect(clat); clat.connect(pan);
+    const srcs = [o1, o2, lfo, nz, links];
+    for (const n of srcs) n.start(t);
+    return { out, pan, lp, bp, o1, o2, lfo, clat, links, srcs };
   }
 
   // ------------------------------------------------------ rádio e vozes (ao vivo)

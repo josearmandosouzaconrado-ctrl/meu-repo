@@ -1,21 +1,27 @@
 /*
- * units.js — ponto de entrada do sistema de infantaria (Aliados × Eixo).
+ * units.js — ponto de entrada do sistema de unidades (Aliados × Eixo):
+ * infantaria e blindados (M4 Sherman × Panzer IV Ausf. H).
  *
- * UnitManager reúne a simulação (units/squad.js), as posições de cobertura
- * (units/slots.js), os efeitos (units/fx.js) e a renderização (units/draw.js).
+ * UnitManager reúne a simulação (units/squad.js, units/tank.js), as posições de
+ * cobertura (units/slots.js), os efeitos (units/fx.js) e a renderização
+ * (units/draw.js, units/tank-draw.js). Blindagem direcional: hitVehicle().
  * Mantém uma grade espacial uniforme reconstruída a cada passo: seleção,
  * separação, busca de alvos, dano de explosões e copas translúcidas consultam
  * só as células vizinhas — nunca O(n²) sobre todas as unidades.
  *
- * Interface de ordens (usada pela ui.js e, no futuro, pela ai.js do mesmo jeito):
- *   select(squads) · orderMove(squads, x, y) · orderAttack(squads, alvo)
- *   orderAbility(squad, x, y) · previewSlots(squads, x, y)
+ * Interface de ordens (usada pela ui.js e, no futuro, pela ai.js do mesmo jeito).
+ * "Unidades" são esquadrões ou blindados (ambos com alive/faction/cx/cy/selected):
+ *   select(lista) · orderMove(lista, x, y, { reverse }) · orderAttack(lista, alvo)
+ *   orderAbility(squad, x, y) · previewSlots(lista, x, y, { reverse }) · pickAt(x, y, r, facção)
  */
-import { nextFrame } from './engine.js';
-import { FACTION, SQUADS, STATUS, COVER_HIT } from './units/types.js';
+import { nextFrame, clamp } from './engine.js';
+import { FACTION, SQUADS, STATUS, COVER_HIT, ARMOR } from './units/types.js';
 import { buildSoldierAtlas, buildFxSprites, UNIT_SCALE } from './units/sprites.js';
 import { FxSystem } from './units/fx.js';
-import { Squad } from './units/squad.js';
+import { Squad, angDiff } from './units/squad.js';
+import { Tank } from './units/tank.js';
+import { buildTankArt } from './units/tank-sprites.js';
+import { TankRenderer } from './units/tank-draw.js';
 import { coverSlots, assignSlots } from './units/slots.js';
 import { UnitRenderer } from './units/draw.js';
 
@@ -41,7 +47,11 @@ export class UnitManager {
     this.next = new Int32Array(MAX_SOLDIERS);
     this.live = [];
     this._mz = [0, 0];
+    this._pt = [0, 0];
     this._hitSq = new Map();
+    this.vehicles = [];          // blindados (vivos e destroços)
+    this.lastHit = null;         // último impacto em blindado (depuração/testes)
+    this._engT = 0;
     map.canopyFade = (x, y, r) => this.anyNear(x, y, r);
   }
 
@@ -50,7 +60,10 @@ export class UnitManager {
     this.fxSpr = buildFxSprites();
     this.fx = new FxSystem(this.e, this.map, this.fxSpr, this.audio);
     this.fx.onExplode = (x, y, r, dmg, supp, src) => this._blast(x, y, r, dmg, supp, src);
+    this.fx.onArmorHit = (v, sx, sy, x, y, dmg, pen, rocket) => this.hitVehicle(v, sx, sy, x, y, dmg, pen, rocket);
+    this.tankArt = await buildTankArt(nextFrame);
     this.view = new UnitRenderer(this);
+    this.tankView = new TankRenderer(this);
   }
 
   // ------------------------------------------------------------ grade
@@ -96,6 +109,10 @@ export class UnitManager {
         }
       }
     }
+    for (const v of this.vehicles) {
+      const R = r + v.halfL, dx = v.x - x, dy = v.y - y;
+      if (dx * dx + dy * dy < R * R) return true;
+    }
     return false;
   }
 
@@ -126,7 +143,9 @@ export class UnitManager {
   /** Alvo de um soldado: integrante mais próximo do esquadrão-alvo com linha de tiro; senão o inimigo visível mais próximo. */
   pickTarget(s, sq, range) {
     const r2 = range * range;
-    if (sq && sq.alive) {
+    if (sq && sq.alive && sq.isVehicle) {
+      if ((sq.x - s.x) ** 2 + (sq.y - s.y) ** 2 < r2 && this._los(s, sq)) return sq;
+    } else if (sq && sq.alive) {
       let best = null, bd = r2;
       for (const t of sq.members) {
         if (!t.alive) continue;
@@ -135,7 +154,28 @@ export class UnitManager {
       }
       if (best) return best;
     }
+    // equipes antitanque priorizam blindados
+    if (s.weapon && s.weapon.kind === 'rocket') {
+      const v = this.nearestVehicle(s.x, s.y, range, s.faction, s);
+      if (v) return v;
+    }
     return this.nearestEnemy(s.x, s.y, range, s.faction, s);
+  }
+
+  /** Blindado inimigo vivo mais próximo com linha de tiro (lista curta: poucos veículos). */
+  nearestVehicle(x, y, range, faction, from = null) {
+    let best = null, bd = range * range;
+    for (const v of this.vehicles) {
+      if (!v.alive || v.faction === faction) continue;
+      const d2 = (v.x - x) ** 2 + (v.y - y) ** 2;
+      if (d2 < bd && (!from || this.map.cover.los(from.x, from.y, v.x, v.y))) { bd = d2; best = v; }
+    }
+    return best;
+  }
+
+  /** Alvo de um tanque: blindado inimigo primeiro; senão o soldado inimigo visível mais próximo. */
+  tankTarget(t, range) {
+    return this.nearestVehicle(t.px, t.py, range, t.faction, t) || this.nearestEnemy(t.px, t.py, range, t.faction, t);
   }
 
   nearestEnemy(x, y, range, faction, from = null) {
@@ -192,6 +232,96 @@ export class UnitManager {
     for (const [sq, f] of hit) sq.addSupp(supp * f);
   }
 
+  // ---------------------------------------------- blindagem direcional (CoH)
+  /**
+   * Impacto de projétil/foguete num blindado. O setor é o ângulo do atirador em
+   * relação à frente do casco: frente (<50°), traseira (>130°) ou lateral.
+   * Chance de ricochete = blindagem do setor × (2 − penetração); frente alta,
+   * lateral baixa, traseira nula. Traseira: dano ×1,5 e chance de danificar o motor.
+   */
+  hitVehicle(v, sx, sy, x, y, dmg, pen, rocket) {
+    const rel = Math.abs(angDiff(v.a, Math.atan2(sy - v.y, sx - v.x)));
+    const zone = rel < ARMOR.frontArc ? 'front' : rel > ARMOR.rearArc ? 'rear' : 'side';
+    const chance = clamp(v.def.armor[zone] * (2 - pen), 0, ARMOR.maxRicochet);
+    const res = { key: v.key, zone, chance, ricochet: false, engine: false, dmg: 0, t: this.time, rocket };
+    this.lastHit = res;
+    if (Math.random() < chance) {
+      res.ricochet = true;
+      // reflete a trajetória na normal da placa atingida
+      let dx = x - sx, dy = y - sy;
+      const L = Math.hypot(dx, dy) || 1, c = Math.cos(v.a), s = Math.sin(v.a);
+      dx /= L; dy /= L;
+      let nx = c, ny = s;
+      if (zone === 'rear') { nx = -c; ny = -s; } else if (zone === 'side') { const side = Math.sign(-(sx - v.x) * s + (sy - v.y) * c) || 1; nx = -s * side; ny = c * side; }
+      const dot = dx * nx + dy * ny;
+      const out = Math.atan2(dy - 2 * dot * ny, dx - 2 * dot * nx) + (Math.random() - 0.5) * 0.5;
+      this.fx.ricochet(x, y, out);
+      this.audio?.ricochet(x, y);
+      this.tankView.popup('ric', v);
+      v.hitT = 0.15;
+    } else {
+      const dd = dmg * (zone === 'rear' ? ARMOR.rearMul : 1) * (0.9 + Math.random() * 0.2);
+      res.dmg = dd;
+      this.fx.armorBlast(x, y, rocket);
+      this.audio?.armorHit(x, y, rocket);
+      if (zone === 'rear' && !v.engineDamaged && Math.random() < ARMOR.engineChance) { v.engineDamaged = true; res.engine = true; }
+      v.damage(dd);
+      if (v.alive) {
+        this.tankView.popup(zone === 'rear' ? 'rear' : 'pen', v);
+        if (res.engine) this.tankView.popup('engine', v);
+      }
+    }
+    this.bus.emit('vehicle:hit', res);
+    return res;
+  }
+
+  onVehicleDestroyed(v) {
+    this.tankView.popup('kill', v);
+    this.fx.explode(v.x, v.y, 30, 70, 0.6, v, true);
+    this.fx.armorBlast(v.px, v.py, true);
+    this.audio?.engineStop(v.id);
+    this.audio?.tankExplosion(v.x, v.y);
+    this.bus.emit('vehicle:destroyed', v);
+  }
+
+  /** Marca permanente da esteira na camada do chão (map.js). */
+  stampTrack(t, x, y, a) {
+    const A = this.tankArt[t.key].track;
+    this.map.stampTrack(x, y, A.r, A.img, a);
+  }
+
+  /** Blindados empurram soldados para fora do casco; tanques não se sobrepõem. */
+  _vehiclePush(dt) {
+    const nav = this.map.nav, vnav = this.map.vnav;
+    for (const v of this.vehicles) {
+      const c = Math.cos(v.a), s = Math.sin(v.a);
+      this._scan(v.x, v.y, v.halfL + 8, (sol) => {
+        const dx = sol.x - v.x, dy = sol.y - v.y, lx = dx * c + dy * s, ly = -dx * s + dy * c;
+        if (Math.abs(lx) > v.halfL + 5 || Math.abs(ly) > v.halfW + 5) return false;
+        // sai pelo lado mais próximo (lateral ou frente/trás)
+        const ex = v.halfL + 5 - Math.abs(lx), ey = v.halfW + 5 - Math.abs(ly);
+        let nlx = lx, nly = ly;
+        if (ey < ex) nly = Math.sign(ly || 1) * (v.halfW + 5); else nlx = Math.sign(lx || 1) * (v.halfL + 5);
+        const k = Math.min(1, dt * 12);
+        const tx = v.x + nlx * c - nly * s, ty = v.y + nlx * s + nly * c;
+        const nx = sol.x + (tx - sol.x) * k, ny = sol.y + (ty - sol.y) * k;
+        if (nav.walkableAt(nx, ny)) { sol.x = nx; sol.y = ny; }
+        return false;
+      });
+    }
+    const V = this.vehicles;
+    for (let i = 0; i < V.length; i++) {
+      for (let j = i + 1; j < V.length; j++) {
+        const a = V[i], b = V[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), min = (a.halfL + b.halfL) * 0.72;
+        if (d >= min || d < 1e-3) continue;
+        const push = (min - d) * Math.min(1, dt * 4), ux = dx / d, uy = dy / d;
+        const wa = !a.alive ? 0 : !b.alive ? 1 : 0.5, wb = 1 - wa;
+        if (a.alive && vnav.walkableAt(a.x - ux * push * wa, a.y - uy * push * wa)) { a.x -= ux * push * wa; a.y -= uy * push * wa; }
+        if (b.alive && vnav.walkableAt(b.x + ux * push * wb, b.y + uy * push * wb)) { b.x += ux * push * wb; b.y += uy * push * wb; }
+      }
+    }
+  }
+
   onDeath(s) {
     this.bus.emit('unit:death', s);
   }
@@ -230,8 +360,20 @@ export class UnitManager {
     return best;
   }
 
+  /** Unidade sob o toque: blindado (casco inteiro é alvo) ou esquadrão. */
+  pickAt(wx, wy, r, faction = null) {
+    let best = null, bd = Infinity;
+    for (const v of this.vehicles) {
+      if (!v.alive || (faction !== null && v.faction !== faction) || !v.contains(wx, wy, r * 0.5)) continue;
+      const d = Math.hypot(v.x - wx, v.y - wy);
+      if (d < bd) { bd = d; best = v; }
+    }
+    return best || this.squadAt(wx, wy, r, faction);
+  }
+
   squadsInRect(x0, y0, x1, y1, faction) {
     const out = new Set();
+    for (const v of this.vehicles) if (v.alive && v.faction === faction && v.x >= x0 && v.x <= x1 && v.y >= y0 && v.y <= y1) out.add(v);
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, r = Math.hypot(x1 - x0, y1 - y0) / 2 + 1;
     this._scan(cx, cy, r, (t) => {
       if (t.faction === faction && t.x >= x0 && t.x <= x1 && t.y >= y0 && t.y <= y1) out.add(t.squad);
@@ -242,7 +384,7 @@ export class UnitManager {
 
   /** Calcula as posições de cobertura de vários esquadrões para um ponto (sem aplicar). */
   _plan(squads, x, y) {
-    const live = squads.filter((s) => s.alive);
+    const live = squads.filter((s) => s.alive && !s.isVehicle);
     if (!live.length) return [];
     let gx = 0, gy = 0;
     for (const s of live) { gx += s.cx; gy += s.cy; }
@@ -271,22 +413,69 @@ export class UnitManager {
     sq.applyMove(assignSlots(sq.members, plan.slots), plan.heading);
   }
 
-  orderMove(squads, x, y) {
-    const plans = this._plan(squads, x, y);
+  /** Célula livre mais próxima na grade de veículos (anéis até ~5 células). */
+  _vnavResolve(x, y, out) {
+    const nav = this.map.vnav, c = nav.cell;
+    out.x = x; out.y = y; out.ok = true;
+    if (nav.walkableAt(x, y)) return out;
+    const i0 = Math.floor(x / c), j0 = Math.floor(y / c);
+    let bd = Infinity;
+    for (let r = 1; r <= 5 && bd === Infinity; r++) {
+      for (let dj = -r; dj <= r; dj++) {
+        for (let di = -r; di <= r; di++) {
+          if (Math.max(Math.abs(di), Math.abs(dj)) !== r || !nav.walkable(i0 + di, j0 + dj)) continue;
+          const px = (i0 + di + 0.5) * c, py = (j0 + dj + 0.5) * c, d = (px - x) ** 2 + (py - y) ** 2;
+          if (d < bd) { bd = d; out.x = px; out.y = py; }
+        }
+      }
+    }
+    out.ok = bd !== Infinity;
+    return out;
+  }
+
+  /** Destinos dos blindados: lado a lado; atrás do ponto se acompanham infantaria. */
+  _vehiclePlan(veh, x, y, withInf, reverse) {
+    if (!veh.length) return [];
+    let gx = 0, gy = 0;
+    for (const v of veh) { gx += v.x; gy += v.y; }
+    gx /= veh.length; gy /= veh.length;
+    const heading = Math.hypot(x - gx, y - gy) > 4 ? Math.atan2(y - gy, x - gx) : veh[0].a;
+    const px = -Math.sin(heading), py = Math.cos(heading), hx = Math.cos(heading), hy = Math.sin(heading);
+    const list = veh.slice().sort((a, b) => (a.x * px + a.y * py) - (b.x * px + b.y * py));
+    const back = withInf ? 56 : 0, res = { x: 0, y: 0, ok: true }, out = [];
+    list.forEach((t, k) => {
+      const off = (k - (list.length - 1) / 2) * 64;
+      this._vnavResolve(x + px * off - hx * back, y + py * off - hy * back, res);
+      if (!res.ok) return;
+      out.push({ tank: t, key: t.key, faction: t.faction, x: res.x, y: res.y, a: t.finalHeading(res.x, res.y, reverse), reverse: t.wantsReverse(res.x, res.y, reverse) });
+    });
+    return out;
+  }
+
+  orderMove(list, x, y, opts = {}) {
+    const inf = list.filter((s) => !s.isVehicle), veh = list.filter((s) => s.isVehicle && s.alive);
+    const plans = this._plan(inf, x, y);
     for (const p of plans) {
       p.sq.forced = null;
       p.sq.applyMove(assignSlots(p.sq.members, p.slots), p.heading);
     }
-    this.bus.emit('unit:order', { kind: 'move', squads, x, y });
+    for (const g of this._vehiclePlan(veh, x, y, plans.length > 0, !!opts.reverse)) {
+      g.tank.forced = null;
+      g.tank.goTo(g.x, g.y, !!opts.reverse);
+    }
+    this.bus.emit('unit:order', { kind: opts.reverse ? 'reverse' : 'move', squads: list, x, y });
     return plans;
   }
 
-  previewSlots(squads, x, y) {
+  previewSlots(list, x, y, opts = {}) {
     const out = [];
-    for (const p of this._plan(squads, x, y)) {
+    const plans = this._plan(list, x, y);
+    for (const p of plans) {
       const asg = assignSlots(p.sq.members, p.slots);
       for (const [m, s] of asg) out.push({ x: s.x, y: s.y, v: s.v, kit: m.kit, faction: m.faction, a: p.heading });
     }
+    const veh = list.filter((s) => s.isVehicle && s.alive);
+    for (const g of this._vehiclePlan(veh, x, y, plans.length > 0, !!opts.reverse)) out.push(g);
     return out;
   }
 
@@ -294,6 +483,7 @@ export class UnitManager {
     for (const sq of squads) {
       if (!sq.alive) continue;
       sq.forced = target; sq.target = target; sq.chaseT = 0;
+      if (sq.isVehicle) { sq.scanT = 0; continue; }
       sq.pendingThrow = null;
     }
     this.bus.emit('unit:order', { kind: 'attack', squads, target });
@@ -321,23 +511,36 @@ export class UnitManager {
     return sq;
   }
 
-  /** Cena de teste: 2 esquadrões de cada lado da praça central. */
+  /** Coloca um blindado na célula livre mais próxima da grade de veículos. */
+  spawnVehicle(key, x, y, a) {
+    const p = this._vnavResolve(x, y, { x: 0, y: 0, ok: true });
+    const t = new Tank(this, key, p.x, p.y, a);
+    this.vehicles.push(t);
+    return t;
+  }
+
+  /** Cena de teste: 2 esquadrões + 1 blindado de cada lado da praça central. */
   spawnScene() {
     this.select([]);
+    for (const v of this.vehicles) this.audio?.engineStop(v.id);
+    this.vehicles.length = 0;
     this.squads.length = 0;
     this.soldiers.length = 0;
+    this.lastHit = null;
     this.fx?.clear();
     this.spawn('riflemen', 1012, 765, 0);
     this.spawn('hmg30', 1022, 850, 0, true);
     this.spawn('grenadiers', 1392, 772, Math.PI);
     this.spawn('mg42', 1392, 850, Math.PI, true);
+    this.spawnVehicle('sherman', 905, 805, 0);
+    this.spawnVehicle('panzer4', 1500, 805, Math.PI);
     this._rebuildGrid();
   }
 
   /** Equipes antitanque (Bazuca / Panzerschreck) entram pelas laterais do vilarejo. */
   spawnReinforcements() {
-    const a = this.spawn('bazooka', 880, 800, 0);
-    const b = this.spawn('pschreck', 1520, 800, Math.PI);
+    const a = this.spawn('bazooka', 905, 730, 0);
+    const b = this.spawn('pschreck', 1500, 730, Math.PI);
     this._rebuildGrid();
     return [a, b];
   }
@@ -347,12 +550,14 @@ export class UnitManager {
     this.time += dt;
     this._rebuildGrid();
     for (const sq of this.squads) sq.update(dt);
+    for (const v of this.vehicles) v.update(dt);
+    this._vehiclePush(dt);
     // remove esquadrões eliminados (os corpos continuam em `soldiers`)
     let gone = false;
     for (let i = this.squads.length - 1; i >= 0; i--) {
       if (!this.squads[i].alive) { this.squads.splice(i, 1); gone = true; }
     }
-    if (gone && this.selected.some((s) => !s.alive)) this.select(this.selected);
+    if ((gone || this.vehicles.length) && this.selected.some((s) => !s.alive)) this.select(this.selected);
     this.fx.update(dt, this.map.atmo.wind);
     // corpos: depois de caírem, são carimbados no terreno pré-renderizado
     let stamped = 0;
@@ -366,15 +571,22 @@ export class UnitManager {
     if (stamped) this.soldiers = this.soldiers.filter((s) => !s.stamped);
   }
 
-  /** Mantém o relógio do áudio alinhado com o tempo da simulação. */
-  frame() { this.audio?.sync(this.time); }
+  /** Mantém o relógio do áudio alinhado com a simulação; motores dos blindados a ~10 Hz. */
+  frame() {
+    const a = this.audio;
+    if (!a) return;
+    a.sync(this.time);
+    if (this.time - this._engT < 0.1) return;
+    this._engT = this.time;
+    for (const v of this.vehicles) if (v.alive) a.engine(v.id, v.x, v.y, v.rpm, Math.abs(v.v) / v.def.speed, v.def.engine);
+  }
 
   // ------------------------------------------------------------ camadas
-  renderUnder(ctx) { this.view.renderUnder(ctx); }
-  renderUnits(ctx) { this.view.renderUnits(ctx); }
+  renderUnder(ctx) { this.tankView.renderUnder(ctx); this.view.renderUnder(ctx); }
+  renderUnits(ctx) { this.tankView.renderTanks(ctx); this.view.renderUnits(ctx); }
   renderFxLow(ctx) { this.fx.renderLow(ctx, this.time); }
   renderFxHigh(ctx) { this.fx.renderHigh(ctx); }
-  renderHud(ctx) { this.view.renderHud(ctx); }
+  renderHud(ctx) { this.view.renderHud(ctx); this.tankView.renderHud(ctx); }
 }
 
 export { FACTION, STATUS };

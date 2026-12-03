@@ -593,6 +593,15 @@ export function makeEmblem(icon, faction, size = 64) {
     rrect(g, 12, 20, 30, 6, 2, '#efe6c8'); rrect(g, 40, 21.5, 12, 3, 1, '#efe6c8');
     g.lineWidth = 3;
     g.beginPath(); g.moveTo(28, 26); g.lineTo(18, 46); g.moveTo(28, 26); g.lineTo(38, 46); g.moveTo(28, 26); g.lineTo(28, 44); g.stroke();
+  } else if (icon === 'tank') {
+    // blindado visto de cima: esteiras, casco, torre e cano
+    g.save(); g.translate(31, 33); g.rotate(-0.5);
+    rrect(g, -17, -13, 34, 5.5, 2.5, '#efe6c8'); rrect(g, -17, 7.5, 34, 5.5, 2.5, '#efe6c8');
+    rrect(g, -15, -8.5, 30, 17, 2, 'rgba(239,230,200,0.75)');
+    g.beginPath(); g.arc(-1, 0, 7.5, 0, TAU); g.fillStyle = '#efe6c8'; g.fill();
+    rrect(g, 4, -1.6, 21, 3.2, 1.2, '#efe6c8');
+    g.beginPath(); g.arc(-1, 0, 7.5, 0, TAU); g.lineWidth = 1.4; g.strokeStyle = 'rgba(40,40,30,0.55)'; g.stroke();
+    g.restore();
   } else {
     g.save(); g.translate(32, 32); g.rotate(-0.35);
     rrect(g, -22, -3.5, 40, 7, 3, '#efe6c8');

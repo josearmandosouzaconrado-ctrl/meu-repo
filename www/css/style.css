@@ -181,7 +181,7 @@ html, body {
 #squadbar {
   position: fixed;
   left: calc(190px + var(--safe-l));
-  right: calc(150px + var(--safe-r));
+  right: calc(204px + var(--safe-r)); /* espaço para Granada · Ré · limpar */
   bottom: calc(10px + var(--safe-b));
   display: flex;
   justify-content: center;
@@ -258,12 +258,20 @@ html, body {
 }
 #btn-ability.on { background: #8a6312; border-color: #ffcc55; box-shadow: 0 0 0 2px #ffb020, 0 2px 8px rgba(0,0,0,.4); animation: pulse .7s infinite alternate; }
 #btn-ability.blocked { opacity: .45; }
+#btn-reverse { grid-template-rows: 1fr auto; padding-top: 6px !important; }
+#btn-reverse span { font: 800 11px/1 system-ui, sans-serif; padding-bottom: 6px; }
+#btn-reverse.on { background: #17496b; border-color: #7fc7ff; color: #e6f5ff; box-shadow: 0 0 0 2px #7fc7ff, 0 2px 8px rgba(0,0,0,.4); animation: pulseRev .7s infinite alternate; }
+@keyframes pulseRev { to { box-shadow: 0 0 0 5px rgba(127,199,255,.35), 0 2px 8px rgba(0,0,0,.4); } }
 @keyframes pulse { to { box-shadow: 0 0 0 5px rgba(255,176,32,.35), 0 2px 8px rgba(0,0,0,.4); } }
 
 @media (max-height: 420px) {
   #legend { display: none; }
   #minimap { width: 138px; height: 92px; }
-  #squadbar { left: calc(158px + var(--safe-l)); }
+  #squadbar { left: calc(158px + var(--safe-l)); right: calc(188px + var(--safe-r)); gap: 6px; }
+  .card { min-width: 112px; height: 52px; padding-right: 8px; }
+  .card canvas { width: 40px; height: 40px; }
+  #actions button { width: 56px; height: 56px; }
+  #btn-clear { width: 48px !important; height: 48px !important; }
   #side { gap: 7px; }
   #side button { width: 48px; height: 48px; }
 }
