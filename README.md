@@ -221,15 +221,31 @@ python3 -m http.server 8080 -d www
 
 No PC: roda do mouse = zoom, botão direito/meio = arrastar, botão esquerdo = toque.
 
-### Empacotar para Android (Capacitor)
+### APK Android (GitHub Actions)
+
+O workflow [`.github/workflows/android-apk.yml`](.github/workflows/android-apk.yml)
+gera o APK a cada push (ou manualmente em **Actions → APK Android → Run workflow**):
+
+1. instala o Capacitor 7 (`package.json`, `capacitor.config.json`, webDir `www`);
+2. gera o projeto `android/` (não versionado), trava **paisagem**
+   (`sensorLandscape`), liga tela cheia e define a versão;
+3. compila `assembleDebug` e publica o arquivo **`LinhaDeFrente.apk`**:
+   - na Release **`android-latest`** (aba *Releases* do repositório) — abra pelo
+     celular, baixe e instale (permita "instalar apps desconhecidos");
+   - e como artefato do workflow (aba *Actions*, 30 dias).
+
+O APK é assinado com a chave de depuração (bom para testes/sideload). Para a
+Play Store será preciso uma chave de release (keystore em *secrets* + `assembleRelease`).
+
+### Gerar localmente (Android Studio)
 
 ```bash
-npm init -y
-npm i @capacitor/core @capacitor/cli @capacitor/android
-npx cap init "Linha de Frente" com.exemplo.linhadefrente --web-dir www
-npx cap add android
-npx cap sync android
+npm install
+npx cap add android      # uma vez
+npx cap sync android     # após mudar www/
+npx cap open android     # compila/instala pelo Android Studio
 ```
 
 Em `android/app/src/main/AndroidManifest.xml`, na `<activity>` principal, adicione
-`android:screenOrientation="sensorLandscape"` para travar em paisagem.
+`android:screenOrientation="sensorLandscape"` para travar em paisagem (o workflow
+já faz isso).

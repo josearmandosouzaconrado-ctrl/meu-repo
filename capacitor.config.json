@@ -1,0 +1,9 @@
+{
+  "appId": "com.linhadefrente.jogo",
+  "appName": "Linha de Frente",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#120c07",
+    "allowMixedContent": false
+  }
+}
