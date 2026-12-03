@@ -13,6 +13,7 @@ import { makeCanvas, nextFrame, clamp } from './engine.js';
 import { generateMap } from './map/generate.js';
 import { createResources, makeTreeSprite, paintChunk } from './map/painters.js';
 import { CoverGrid } from './map/cover.js';
+import { NavGrid } from './map/nav.js';
 import { Atmosphere } from './map/atmosphere.js';
 
 export { COVER } from './map/cover.js';
@@ -31,6 +32,9 @@ export class BattleMap {
     this.H = this.data.H;
     this.cover = new CoverGrid(this.W, this.H, 16);
     this.cover.build(this.data);
+    this.nav = new NavGrid(this.cover);
+    this.decals = [];            // crateras novas, carimbadas no chão pré-renderizado
+    this.canopyFade = null;      // (x, y, r) => bool — unidades sob a copa
     this.cols = Math.ceil(this.W / CH);
     this.rows = Math.ceil(this.H / CH);
     this.base = new Array(this.cols * this.rows); // 1 px por unidade
@@ -96,7 +100,9 @@ export class BattleMap {
     if (m.type === 'hi') {
       this.pending.delete(m.i);
       if (this.hi.size >= HI_CAP) this._evictHi();
-      this.hi.set(m.i, { c: m.bmp, used: this.frameNo });
+      const h = { c: m.bmp, used: this.frameNo };
+      this.hi.set(m.i, h);
+      this._applyDecals(m.i, 2, h, 'c');
     } else if (m.type === 'hi-fail') {
       this.pending.delete(m.i);
     }
@@ -165,17 +171,78 @@ export class BattleMap {
       c = makeCanvas(CH * 2, CH * 2);
     }
     this._bake(i, 2, c);
-    this.hi.set(i, { c, used: this.frameNo });
+    const h = { c, used: this.frameNo };
+    this.hi.set(i, h);
+    this._applyDecals(i, 2, h, 'c');
   }
 
-  update(dt) { this.atmo.update(dt); }
+  update(dt) {
+    this.atmo.update(dt);
+    this.nav.update(2500); // A* com orçamento fixo de nós por passo
+  }
+
+  // ------------------------------------------------------------- decalques
+  /** Garante um canvas gravável em holder[key] (ImageBitmap → canvas). */
+  _writable(holder, key, px) {
+    const img = holder[key];
+    if (img && img.getContext) return img;
+    const c = makeCanvas(px, px);
+    c.getContext('2d', { alpha: false }).drawImage(img, 0, 0, px, px);
+    if (img && img.close) img.close();
+    holder[key] = c;
+    return c;
+  }
+
+  _stampInto(canvas, i, scale, list) {
+    const cx = i % this.cols, cy = (i / this.cols) | 0;
+    const g = canvas.getContext('2d');
+    g.setTransform(scale, 0, 0, scale, -cx * CH * scale, -cy * CH * scale);
+    for (const d of list) {
+      if (d.a) {
+        const c = Math.cos(d.a) * scale, s = Math.sin(d.a) * scale;
+        g.setTransform(c, s, -s, c, (d.x - cx * CH) * scale, (d.y - cy * CH) * scale);
+        g.drawImage(d.img, -d.r, -d.r, d.r * 2, d.r * 2);
+        g.setTransform(scale, 0, 0, scale, -cx * CH * scale, -cy * CH * scale);
+      } else g.drawImage(d.img, d.x - d.r, d.y - d.r, d.r * 2, d.r * 2);
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  _chunksOf(x, y, r, fn) {
+    const i0 = clamp(Math.floor((x - r) / CH), 0, this.cols - 1), i1 = clamp(Math.floor((x + r) / CH), 0, this.cols - 1);
+    const j0 = clamp(Math.floor((y - r) / CH), 0, this.rows - 1), j1 = clamp(Math.floor((y + r) / CH), 0, this.rows - 1);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) fn(j * this.cols + i, i, j);
+  }
+
+  _applyDecals(i, scale, holder, key) {
+    const cx = i % this.cols, cy = (i / this.cols) | 0;
+    const list = this.decals.filter((d) => d.x + d.r > cx * CH && d.x - d.r < (cx + 1) * CH && d.y + d.r > cy * CH && d.y - d.r < (cy + 1) * CH);
+    if (!list.length) return;
+    this._stampInto(this._writable(holder, key, CH * scale), i, scale, list);
+  }
+
+  /**
+   * Carimba uma cratera/queimadura permanente no terreno (todos os LODs).
+   * Custo único por explosão; nada é redesenhado por quadro.
+   */
+  stampDecal(x, y, r, img, a = 0) {
+    const d = { x, y, r, img, a };
+    this.decals.push(d);
+    this._chunksOf(x, y, r, (i) => {
+      this._stampInto(this._writable(this.base, i, CH), i, 1, [d]);
+      this._stampInto(this._writable(this.lo, i, CH / 2), i, 0.5, [d]);
+      const h = this.hi.get(i);
+      if (h) this._stampInto(this._writable(h, 'c', CH * 2), i, 2, [d]);
+    });
+    if (this.onDecal) this.onDecal();
+  }
 
   coverAt(x, y) { return this.cover.at(x, y); }
 
   renderGround(ctx) {
     const e = this.engine, cam = e.camera, ps = e.pixelScale, s = ps * cam.zoom;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const ox = e.width * 0.5 * ps - cam.x * s, oy = e.height * 0.5 * ps - cam.y * s;
+    const ox = e.width * 0.5 * ps - (cam.x + cam.ox) * s, oy = e.height * 0.5 * ps - (cam.y + cam.oy) * s;
     const v = cam.viewRect(0, this._v);
     const cx0 = clamp(Math.floor(v.x0 / CH), 0, this.cols - 1), cx1 = clamp(Math.floor(v.x1 / CH), 0, this.cols - 1);
     const cy0 = clamp(Math.floor(v.y0 / CH), 0, this.rows - 1), cy1 = clamp(Math.floor(v.y1 / CH), 0, this.rows - 1);
@@ -214,8 +281,13 @@ export class BattleMap {
     for (const t of this.trees) {
       const R = t.sprite.R;
       if (t.x + R < v.x0 || t.x - R > v.x1 || t.y + R < v.y0 || t.y - R > v.y1) continue;
+      // copa fica translúcida quando há soldados embaixo
+      const target = this.canopyFade && this.canopyFade(t.x, t.y, t.r) ? 0.38 : 1;
+      t.alpha = t.alpha === undefined ? 1 : t.alpha + (target - t.alpha) * 0.15;
+      ctx.globalAlpha = t.alpha;
       ctx.drawImage(t.sprite.canvas, t.x - R, t.y - R, R * 2, R * 2);
     }
+    ctx.globalAlpha = 1;
   }
 
   /** Visão geral do mapa (minimapa), desenhada uma única vez. */

@@ -182,7 +182,17 @@ export class Camera {
     this.viewW = 1; this.viewH = 1;
     this.bounds = { x: 0, y: 0, w: 1, h: 1 };
     this.moved = true;
+    this.ox = 0; this.oy = 0;            // deslocamento do tremor (só visual)
+    this.shakeT = 0; this.shakeDur = 1; this.shakeAmp = 0;
     this._p = { x: 0, y: 0 };
+  }
+
+  /** Tremor de câmera (explosões). Amplitude em px de tela. */
+  shake(amp, dur = 0.35) {
+    const current = this.shakeT > 0 ? (this.shakeAmp * this.shakeT) / this.shakeDur : 0;
+    if (amp < current) return;
+    this.shakeAmp = amp;
+    this.shakeT = this.shakeDur = dur;
   }
 
   setBounds(x, y, w, h) { this.bounds = { x, y, w, h }; this._limits(); this.clampPos(); }
@@ -282,6 +292,13 @@ export class Camera {
     } else {
       this.anchor = null;
     }
+    if (this.shakeT > 0) {
+      this.shakeT = Math.max(0, this.shakeT - dt);
+      const a = (this.shakeAmp * this.shakeT) / this.shakeDur / this.zoom;
+      this.ox = (Math.random() * 2 - 1) * a;
+      this.oy = (Math.random() * 2 - 1) * a;
+      this.moved = true;
+    } else if (this.ox || this.oy) { this.ox = this.oy = 0; }
     if (this.goal) {
       const k = damp(7, dt);
       this.x += (this.goal.x - this.x) * k;
@@ -457,7 +474,7 @@ export class Engine {
   /** Transformação mundo → pixels do canvas. */
   worldTransform(ctx = this.ctx) {
     const c = this.camera, s = this.pixelScale * c.zoom;
-    ctx.setTransform(s, 0, 0, s, this.width * 0.5 * this.pixelScale - c.x * s, this.height * 0.5 * this.pixelScale - c.y * s);
+    ctx.setTransform(s, 0, 0, s, this.width * 0.5 * this.pixelScale - (c.x + c.ox) * s, this.height * 0.5 * this.pixelScale - (c.y + c.oy) * s);
   }
 
   /** Transformação em px CSS de tela (HUD desenhado no canvas). */

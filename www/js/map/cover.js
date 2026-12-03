@@ -15,6 +15,7 @@ export class CoverGrid {
     this.cols = Math.ceil(w / cell);
     this.rows = Math.ceil(h / cell);
     this.data = new Uint8Array(this.cols * this.rows);
+    this.tall = new Uint8Array(this.cols * this.rows); // paredes altas: bloqueiam linha de tiro
   }
 
   /** Aplica `fn(x, y)` aos centros de célula dentro do retângulo, mantendo o maior valor. */
@@ -41,6 +42,17 @@ export class CoverGrid {
 
   build(d) {
     const { BLOCKED: B, HEAVY: H, LIGHT: L } = COVER;
+    const c = this.cell;
+    const markTall = (x0, y0, x1, y1, fn) => {
+      const i0 = Math.max(0, Math.floor(x0 / c)), i1 = Math.min(this.cols - 1, Math.floor(x1 / c));
+      const j0 = Math.max(0, Math.floor(y0 / c)), j1 = Math.min(this.rows - 1, Math.floor(y1 / c));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (fn((i + 0.5) * c, (j + 0.5) * c)) this.tall[j * this.cols + i] = 1;
+    };
+    for (const w of d.walls) {
+      if (w.h < 28) continue; // muros baixos: cobertura, mas não bloqueiam o tiro
+      markTall(w.bb.x0, w.bb.y0, w.bb.x1, w.bb.y1, (x, y) => distToSeg(x, y, w.ax, w.ay, w.bx, w.by) <= w.t / 2 + 1);
+    }
+    for (const b of d.blocks) markTall(b.bb.x0, b.bb.y0, b.bb.x1, b.bb.y1, (x, y) => pointInPoly(x, y, b.poly));
     for (const w of d.walls) {
       const R = w.t / 2 + 20;
       this._area(w.bb.x0 - R, w.bb.y0 - R, w.bb.x1 + R, w.bb.y1 + R, (x, y) => {
@@ -77,6 +89,24 @@ export class CoverGrid {
         return dd <= fl.w * 0.5 ? B : dd <= 18 ? L : 0;
       });
     }
+  }
+
+  /**
+   * Linha de tiro livre? Paredes altas e torres bloqueiam; os primeiros/últimos
+   * 14 u são ignorados (quem está colado num muro atira por cima/pela janela).
+   */
+  los(x0, y0, x1, y1) {
+    const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy);
+    if (L < 30) return true;
+    const n = Math.ceil(L / 6), c = this.cell;
+    for (let k = 1; k < n; k++) {
+      const d = (k / n) * L;
+      if (d < 14 || d > L - 14) continue;
+      const x = x0 + (dx * d) / L, y = y0 + (dy * d) / L;
+      const i = Math.floor(x / c), j = Math.floor(y / c);
+      if (i >= 0 && j >= 0 && i < this.cols && j < this.rows && this.tall[j * this.cols + i]) return false;
+    }
+    return true;
   }
 
   getCell(i, j) {

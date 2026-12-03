@@ -1,0 +1,480 @@
+/*
+ * audio.js — motor de áudio 100% procedural (Web Audio API, nenhum arquivo).
+ *
+ * • Tiros e explosões são sintetizados UMA vez (OfflineAudioContext com
+ *   osciladores, ruído, filtros e envelopes) em algumas variações; cada disparo
+ *   é só um AudioBufferSourceNode barato com leve variação de altura/volume.
+ * • Rádio/vozes de confirmação são sintetizados ao vivo (osciladores + filtros
+ *   de formantes + distorção de rádio), pois são raros.
+ * • Mixer: vozes → [perto | longe(passa-baixa)] → master → DynamicsCompressor
+ *   → saída, com envio para reverb (ConvolverNode com resposta gerada).
+ * • Limite de vozes total e por categoria; rajadas reutilizam a voz do atirador.
+ * • Espacialização pela câmera: pan estéreo pela posição na tela, atenuação por
+ *   distância e pelo zoom (mais longe = mais abafado).
+ * • Desbloqueio no primeiro toque; suspende em segundo plano.
+ */
+import { clamp } from './engine.js';
+
+const MAX_VOICES = 22;
+const CAT_LIMIT = { gun: 12, mg: 4, boom: 5, ui: 3, misc: 4 };
+
+// ------------------------------------------------------------ síntese offline
+function noiseBuffer(ctx, seconds, seed = 1) {
+  const n = Math.floor(ctx.sampleRate * seconds), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+  let s = seed >>> 0;
+  for (let i = 0; i < n; i++) { s = (s * 1664525 + 1013904223) >>> 0; d[i] = (s / 4294967296) * 2 - 1; }
+  return b;
+}
+
+/** Envelope exponencial: ataque curto e decaimento. */
+function env(param, t0, peak, attack, decay, floor = 0.0001) {
+  param.setValueAtTime(floor, t0);
+  param.linearRampToValueAtTime(peak, t0 + attack);
+  param.exponentialRampToValueAtTime(floor, t0 + attack + decay);
+}
+
+/**
+ * Receita de tiro: estalo (ruído agudo), corpo (ruído médio), baque (seno
+ * com queda de altura) e cauda (ruído grave e longo).
+ */
+async function renderShot(sr, o, seed) {
+  const len = o.len;
+  const ctx = new OfflineAudioContext(1, Math.ceil(sr * len), sr);
+  const noise = noiseBuffer(ctx, len, seed);
+  const out = ctx.createGain(); out.gain.value = o.gain; out.connect(ctx.destination);
+  const sh = ctx.createWaveShaper();
+  const curve = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) { const x = (i / 511.5) - 1; curve[i] = Math.tanh(x * o.drive) / Math.tanh(o.drive); }
+  sh.curve = curve; sh.connect(out);
+  const layer = (type, f, q, peak, att, dec) => {
+    const src = ctx.createBufferSource(); src.buffer = noise;
+    const flt = ctx.createBiquadFilter(); flt.type = type; flt.frequency.value = f; flt.Q.value = q;
+    const g = ctx.createGain(); env(g.gain, 0, peak, att, dec);
+    src.connect(flt); flt.connect(g); g.connect(sh); src.start(0);
+    return flt;
+  };
+  layer('highpass', o.crackF, 0.7, o.crack, 0.0008, o.crackD);           // estalo supersônico
+  layer('bandpass', o.bodyF, 0.9, o.body, 0.002, o.bodyD);               // corpo/detonação
+  const tail = layer('lowpass', o.tailF, 0.5, o.tail, 0.01, o.tailD);    // cauda/eco
+  tail.frequency.setValueAtTime(o.tailF, 0);
+  tail.frequency.exponentialRampToValueAtTime(o.tailF * 0.35, o.tailD);
+  const osc = ctx.createOscillator(); osc.type = 'sine';
+  osc.frequency.setValueAtTime(o.thumpF, 0); osc.frequency.exponentialRampToValueAtTime(o.thumpF * 0.45, o.thumpD);
+  const og = ctx.createGain(); env(og.gain, 0, o.thump, 0.001, o.thumpD);
+  osc.connect(og); og.connect(sh); osc.start(0); osc.stop(len);
+  if (o.mech) {                                                          // ruído mecânico (ferrolho/mecanismo)
+    const src = ctx.createBufferSource(); src.buffer = noise;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 3200; f.Q.value = 4;
+    const g = ctx.createGain(); env(g.gain, o.mechT, o.mech, 0.001, 0.02);
+    src.connect(f); f.connect(g); g.connect(out); src.start(0);
+  }
+  return ctx.startRendering();
+}
+
+async function renderPing(sr) {
+  const len = 0.7, ctx = new OfflineAudioContext(1, Math.ceil(sr * len), sr);
+  for (const [f, a] of [[2630, 0.22], [3960, 0.12], [5410, 0.06]]) {
+    const o = ctx.createOscillator(); o.frequency.value = f;
+    const g = ctx.createGain(); env(g.gain, 0.0, a, 0.002, 0.6);
+    o.connect(g); g.connect(ctx.destination); o.start(0); o.stop(len);
+  }
+  return ctx.startRendering();
+}
+
+async function renderExplosion(sr, seed, big) {
+  const len = big ? 2.4 : 1.6, ctx = new OfflineAudioContext(1, Math.ceil(sr * len), sr);
+  const noise = noiseBuffer(ctx, len, seed);
+  const out = ctx.createGain(); out.gain.value = 0.9; out.connect(ctx.destination);
+  const sh = ctx.createWaveShaper(), curve = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; curve[i] = Math.tanh(x * 2.5); }
+  sh.curve = curve; sh.connect(out);
+  // estalo inicial
+  let src = ctx.createBufferSource(); src.buffer = noise;
+  let f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1500;
+  let g = ctx.createGain(); env(g.gain, 0, 0.9, 0.001, 0.05);
+  src.connect(f); f.connect(g); g.connect(sh); src.start(0);
+  // estrondo grave filtrado (passa-baixa caindo)
+  src = ctx.createBufferSource(); src.buffer = noise;
+  f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.8;
+  f.frequency.setValueAtTime(big ? 900 : 1300, 0); f.frequency.exponentialRampToValueAtTime(90, len * 0.8);
+  g = ctx.createGain(); env(g.gain, 0, 1.2, 0.004, len * 0.75);
+  src.connect(f); f.connect(g); g.connect(sh); src.start(0);
+  // sub-grave
+  const o = ctx.createOscillator(); o.type = 'sine';
+  o.frequency.setValueAtTime(big ? 72 : 95, 0); o.frequency.exponentialRampToValueAtTime(28, 0.6);
+  g = ctx.createGain(); env(g.gain, 0, 1.0, 0.003, 0.7);
+  o.connect(g); g.connect(sh); o.start(0); o.stop(len);
+  // detritos caindo (estalos curtos aleatórios)
+  let s = seed;
+  const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  for (let k = 0; k < (big ? 22 : 12); k++) {
+    const t = 0.25 + rnd() * (len * 0.55);
+    src = ctx.createBufferSource(); src.buffer = noise;
+    f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900 + rnd() * 3000; f.Q.value = 3;
+    g = ctx.createGain(); env(g.gain, t, 0.05 + rnd() * 0.12, 0.001, 0.03 + rnd() * 0.05);
+    src.connect(f); f.connect(g); g.connect(out); src.start(0, rnd() * 0.5);
+  }
+  return ctx.startRendering();
+}
+
+async function renderWhoosh(sr, seed) {
+  const len = 0.9, ctx = new OfflineAudioContext(1, Math.ceil(sr * len), sr);
+  const noise = noiseBuffer(ctx, len, seed);
+  let src = ctx.createBufferSource(); src.buffer = noise;
+  let f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.4;
+  f.frequency.setValueAtTime(500, 0); f.frequency.exponentialRampToValueAtTime(2400, 0.12); f.frequency.exponentialRampToValueAtTime(700, len);
+  let g = ctx.createGain(); env(g.gain, 0, 0.9, 0.01, len - 0.02);
+  src.connect(f); f.connect(g); g.connect(ctx.destination); src.start(0);
+  src = ctx.createBufferSource(); src.buffer = noise;                     // "pop" do disparo
+  f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700;
+  g = ctx.createGain(); env(g.gain, 0, 1.0, 0.002, 0.12);
+  src.connect(f); f.connect(g); g.connect(ctx.destination); src.start(0);
+  return ctx.startRendering();
+}
+
+async function renderClick(sr, seed, f0, len = 0.12) {
+  const ctx = new OfflineAudioContext(1, Math.ceil(sr * len), sr);
+  const noise = noiseBuffer(ctx, len, seed);
+  const src = ctx.createBufferSource(); src.buffer = noise;
+  const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = f0; f.Q.value = 5;
+  const g = ctx.createGain(); env(g.gain, 0, 0.9, 0.001, len * 0.5);
+  src.connect(f); f.connect(g); g.connect(ctx.destination); src.start(0);
+  const g2 = ctx.createGain(); env(g2.gain, len * 0.45, 0.5, 0.001, len * 0.4);
+  f.connect(g2); g2.connect(ctx.destination);
+  return ctx.startRendering();
+}
+
+function impulse(ctx, seconds, decay) {
+  const n = Math.floor(ctx.sampleRate * seconds), b = ctx.createBuffer(2, n, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const d = b.getChannelData(c);
+    let s = 7 + c * 99;
+    for (let i = 0; i < n; i++) {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      const t = i / n;
+      d[i] = ((s / 4294967296) * 2 - 1) * Math.pow(1 - t, decay) * (i < 400 ? i / 400 : 1);
+    }
+  }
+  return b;
+}
+
+// Parâmetros das armas: o M1919 é mais grave e lento; a MG42 é mais aguda e seca.
+const SHOTS = {
+  garand:   { len: 0.75, gain: 0.85, drive: 2.2, crackF: 2400, crack: 0.9, crackD: 0.035, bodyF: 900, body: 0.8, bodyD: 0.09, tailF: 700, tail: 0.32, tailD: 0.6, thumpF: 110, thump: 0.7, thumpD: 0.09 },
+  kar98:    { len: 0.9, gain: 0.9, drive: 2.4, crackF: 2000, crack: 1.0, crackD: 0.04, bodyF: 700, body: 0.95, bodyD: 0.11, tailF: 600, tail: 0.38, tailD: 0.75, thumpF: 95, thump: 0.8, thumpD: 0.11, mech: 0.12, mechT: 0.55 },
+  carbine:  { len: 0.5, gain: 0.7, drive: 2.0, crackF: 3000, crack: 0.7, crackD: 0.025, bodyF: 1300, body: 0.6, bodyD: 0.06, tailF: 900, tail: 0.22, tailD: 0.4, thumpF: 140, thump: 0.45, thumpD: 0.06 },
+  thompson: { len: 0.35, gain: 0.7, drive: 2.0, crackF: 1800, crack: 0.5, crackD: 0.02, bodyF: 600, body: 0.9, bodyD: 0.06, tailF: 500, tail: 0.25, tailD: 0.28, thumpF: 120, thump: 0.6, thumpD: 0.06 },
+  mp40:     { len: 0.33, gain: 0.68, drive: 2.0, crackF: 2100, crack: 0.5, crackD: 0.018, bodyF: 750, body: 0.85, bodyD: 0.05, tailF: 600, tail: 0.22, tailD: 0.26, thumpF: 135, thump: 0.5, thumpD: 0.05 },
+  m1919:    { len: 0.42, gain: 0.8, drive: 2.6, crackF: 1700, crack: 0.7, crackD: 0.03, bodyF: 520, body: 1.0, bodyD: 0.08, tailF: 420, tail: 0.3, tailD: 0.34, thumpF: 85, thump: 0.9, thumpD: 0.08 },
+  mg42:     { len: 0.26, gain: 0.78, drive: 3.0, crackF: 2600, crack: 0.8, crackD: 0.02, bodyF: 1000, body: 0.9, bodyD: 0.045, tailF: 750, tail: 0.24, tailD: 0.2, thumpF: 120, thump: 0.6, thumpD: 0.045 },
+};
+const VARIANTS = 3;
+
+// ======================================================================
+export class AudioEngine {
+  constructor() {
+    this.ctx = null;
+    this.ready = false;
+    this.enabled = true;
+    this.voices = [];
+    this.emitters = new Map();
+    this.bufs = {};
+    this.offset = 0;
+    this.listener = { x: 0, y: 0, zoom: 1, w: 800, h: 450 };
+    const unlock = () => this.unlock();
+    window.addEventListener('pointerdown', unlock, { capture: true });
+    window.addEventListener('keydown', unlock, { capture: true });
+    document.addEventListener('visibilitychange', () => {
+      if (!this.ctx) return;
+      if (document.hidden) this.ctx.suspend(); else if (this.enabled) this.ctx.resume();
+    });
+    // pré-síntese não exige gesto do usuário (OfflineAudioContext)
+    this._prep = this._prepare().catch((e) => console.warn('áudio: síntese falhou', e));
+  }
+
+  async _prepare() {
+    if (typeof OfflineAudioContext === 'undefined') return;
+    const sr = 32000, jobs = [];
+    for (const [k, o] of Object.entries(SHOTS)) {
+      this.bufs[k] = [];
+      for (let v = 0; v < VARIANTS; v++) {
+        const oo = { ...o, crackF: o.crackF * (1 + (v - 1) * 0.07), bodyF: o.bodyF * (1 + (v - 1) * 0.05) };
+        jobs.push(renderShot(sr, oo, 17 + v * 31 + k.length).then((b) => { this.bufs[k][v] = b; }));
+      }
+    }
+    jobs.push(renderPing(sr).then((b) => { this.bufs.ping = [b]; }));
+    this.bufs.boom = []; this.bufs.boomS = [];
+    for (let v = 0; v < 2; v++) {
+      jobs.push(renderExplosion(sr, 1234 + v * 777, true).then((b) => { this.bufs.boom[v] = b; }));
+      jobs.push(renderExplosion(sr, 4321 + v * 555, false).then((b) => { this.bufs.boomS[v] = b; }));
+    }
+    jobs.push(renderWhoosh(sr, 99).then((b) => { this.bufs.whoosh = [b]; }));
+    jobs.push(renderClick(sr, 5, 2400, 0.14).then((b) => { this.bufs.clank = [b]; }));     // tripé/ferrolho
+    jobs.push(renderClick(sr, 9, 1600, 0.08).then((b) => { this.bufs.tink = [b]; }));      // granada no chão
+    jobs.push(renderClick(sr, 13, 900, 0.1).then((b) => { this.bufs.toss = [b]; }));       // arremesso
+    await Promise.all(jobs);
+    this.ready = true;
+  }
+
+  unlock() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = (this.ctx = new AC({ latencyHint: 'interactive' }));
+      const comp = ctx.createDynamicsCompressor();          // evita estourar o alto-falante
+      comp.threshold.value = -16; comp.knee.value = 10; comp.ratio.value = 10;
+      comp.attack.value = 0.003; comp.release.value = 0.22;
+      const master = (this.master = ctx.createGain());
+      master.gain.value = 0.8;
+      master.connect(comp); comp.connect(ctx.destination);
+      this.near = ctx.createGain(); this.near.connect(master);
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1500; lp.Q.value = 0.5;
+      this.far = ctx.createGain(); this.far.connect(lp); lp.connect(master);
+      const rev = ctx.createConvolver(); rev.buffer = impulse(ctx, 1.8, 3.2);
+      this.revSend = ctx.createGain(); this.revSend.gain.value = 0.32;
+      this.revSend.connect(rev); rev.connect(master);
+      this.noise = noiseBuffer(ctx, 1.5, 4242);           // ruído reutilizável (rádio)
+      this.radioCurve = new Float32Array(256);
+      for (let i = 0; i < 256; i++) { const x = i / 127.5 - 1; this.radioCurve[i] = Math.tanh(x * 3); }
+    }
+    if (this.ctx.state !== 'running' && this.enabled && !document.hidden) this.ctx.resume();
+  }
+
+  get live() { return this.ctx && this.ctx.state === 'running' && this.ready && this.enabled; }
+
+  setEnabled(on) {
+    this.enabled = on;
+    if (!this.ctx) return;
+    if (on) this.ctx.resume(); else this.ctx.suspend();
+  }
+
+  // -------------------------------------------------------- espacialização
+  setListener(cam) {
+    const L = this.listener;
+    L.x = cam.x; L.y = cam.y; L.zoom = cam.zoom; L.w = cam.viewW; L.h = cam.viewH;
+  }
+
+  /** Relógio: tempo de simulação → tempo do áudio (rajadas regulares). */
+  sync(simTime) {
+    if (!this.ctx) return;
+    const target = this.ctx.currentTime + 0.05 - simTime;
+    if (Math.abs(target - this.offset) > 0.12) this.offset = target;
+    else this.offset += (target - this.offset) * 0.05;
+  }
+
+  _when(simTime) {
+    const now = this.ctx.currentTime;
+    return simTime === undefined ? now : Math.max(now, simTime + this.offset);
+  }
+
+  /** pan, ganho e "distância" a partir da posição na tela. */
+  _spatial(x, y, out) {
+    const L = this.listener, z = L.zoom;
+    const sx = (x - L.x) * z, sy = (y - L.y) * z;
+    const hw = L.w * 0.5, hh = L.h * 0.5;
+    out.pan = clamp(sx / (hw * 1.15), -0.9, 0.9);
+    const n = Math.hypot(sx / hw, sy / hh);                    // 1 = borda da tela
+    const zoomAtt = 0.55 + 0.45 * clamp((z - 0.35) / 1.4, 0, 1); // câmera alta = mais distante
+    out.gain = zoomAtt / (1 + Math.max(0, n - 0.6) * 1.4);
+    out.far = n > 1.15 || z < 0.55;
+    return out;
+  }
+
+  // ----------------------------------------------------------- vozes
+  _prune() {
+    const now = this.ctx.currentTime;
+    const v = this.voices;
+    for (let i = v.length - 1; i >= 0; i--) {
+      if (v[i].end >= now) continue;
+      if (v[i].key !== undefined && this.emitters.get(v[i].key) === v[i]) this.emitters.delete(v[i].key);
+      v.splice(i, 1);
+    }
+  }
+
+  /** Reserva uma voz respeitando os limites; rouba a mais fraca se valer a pena. */
+  _alloc(cat, gain) {
+    this._prune();
+    let inCat = 0, weakest = null;
+    for (const v of this.voices) {
+      if (v.cat === cat) inCat++;
+      if (!weakest || v.gain < weakest.gain) weakest = v;
+    }
+    if (inCat >= CAT_LIMIT[cat]) {
+      let wc = null;
+      for (const v of this.voices) if (v.cat === cat && (!wc || v.gain < wc.gain)) wc = v;
+      if (!wc || wc.gain >= gain) return false;
+      this._kill(wc);
+    } else if (this.voices.length >= MAX_VOICES) {
+      if (!weakest || weakest.gain >= gain) return false;
+      this._kill(weakest);
+    }
+    return true;
+  }
+
+  _kill(v) {
+    try { v.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.015); } catch { /* já parou */ }
+    v.end = 0;
+    if (v.key !== undefined) this.emitters.delete(v.key);
+    const i = this.voices.indexOf(v);
+    if (i >= 0) this.voices.splice(i, 1);
+  }
+
+  _chain(sp, gain) {
+    const ctx = this.ctx, out = ctx.createGain(), pan = ctx.createStereoPanner();
+    out.gain.value = gain;
+    pan.pan.value = sp.pan;
+    out.connect(pan);
+    pan.connect(sp.far ? this.far : this.near);
+    pan.connect(this.revSend);
+    return out;
+  }
+
+  _play(buf, out, when, rate = 1, gain = 1) {
+    const ctx = this.ctx, src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = rate;
+    if (gain !== 1) {
+      const g = ctx.createGain(); g.gain.value = gain;
+      src.connect(g); g.connect(out);
+    } else src.connect(out);
+    src.start(when);
+    return when + buf.duration / rate;
+  }
+
+  _sp = { pan: 0, gain: 1, far: false };
+
+  // ------------------------------------------------------------- sons
+  /**
+   * Um disparo. Rajadas (mesmo `emitter` em sequência) reaproveitam a mesma voz,
+   * agendadas pelo relógio da simulação: a MG42 sai a ~1200 tiros/min exatos.
+   */
+  shot(kind, x, y, emitter, simTime) {
+    if (!this.live) return;
+    const bank = this.bufs[kind];
+    if (!bank) return;
+    const isMg = kind === 'mg42' || kind === 'm1919';
+    const sp = this._spatial(x, y, this._sp);
+    const base = (isMg ? 0.7 : kind === 'thompson' || kind === 'mp40' ? 0.6 : 0.75) * sp.gain;
+    const when = this._when(simTime);
+    let v = this.emitters.get(emitter);
+    if (v && v.end > this.ctx.currentTime - 0.05) {
+      v.end = Math.max(v.end, this._play(bank[(Math.random() * VARIANTS) | 0], v.out, when, 1 + (Math.random() - 0.5) * 0.06, 0.82 + Math.random() * 0.3));
+      return;
+    }
+    if (!this._alloc(isMg ? 'mg' : 'gun', base)) return;
+    const out = this._chain(sp, base);
+    const end = this._play(bank[(Math.random() * VARIANTS) | 0], out, when, 1 + (Math.random() - 0.5) * 0.05, 0.9 + Math.random() * 0.2);
+    v = { cat: isMg ? 'mg' : 'gun', gain: base, out, end, key: emitter };
+    this.voices.push(v);
+    this.emitters.set(emitter, v);
+  }
+
+  _oneShot(name, cat, x, y, gain, rate = 1) {
+    if (!this.live || !this.bufs[name]) return;
+    const sp = this._spatial(x, y, this._sp), g = gain * sp.gain;
+    if (!this._alloc(cat, g)) return;
+    const out = this._chain(sp, g);
+    const b = this.bufs[name];
+    const end = this._play(b[(Math.random() * b.length) | 0], out, this.ctx.currentTime, rate);
+    this.voices.push({ cat, gain: g, out, end });
+  }
+
+  ping(x, y) { this._oneShot('ping', 'misc', x, y, 0.5, 1 + (Math.random() - 0.5) * 0.04); }
+  mgSetup(x, y) { this._oneShot('clank', 'misc', x, y, 0.55, 0.8); }
+  throwSound(x, y) { this._oneShot('toss', 'misc', x, y, 0.6, 1.1); }
+  grenadeLand(x, y) { this._oneShot('tink', 'misc', x, y, 0.7, 1.2); }
+  rocketLaunch(x, y) { this._oneShot('whoosh', 'boom', x, y, 0.9, 0.95 + Math.random() * 0.1); }
+
+  explosion(x, y, size = 1) {
+    this._oneShot(size >= 1 ? 'boom' : 'boomS', 'boom', x, y, 1.0 * size + 0.2, 0.92 + Math.random() * 0.14);
+  }
+
+  // ------------------------------------------------------ rádio e vozes (ao vivo)
+  /** Bipes de rádio tático. kind: select | move | attack | ability | error | pinned | suppressed */
+  radio(kind, x, y, faction = 0) {
+    if (!this.live || !this._alloc('ui', 1)) return;
+    const ctx = this.ctx, t = ctx.currentTime + 0.01;
+    const out = ctx.createGain(); out.gain.value = 0.5;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1600; bp.Q.value = 0.8;
+    const sh = ctx.createWaveShaper(); sh.curve = this.radioCurve;
+    out.connect(sh); sh.connect(bp); bp.connect(this.master);
+    const pitch = faction === 0 ? 1 : 0.84;
+    let end = t + 0.3;
+    const beep = (at, f, d, a = 0.35, type = 'square') => {
+      const o = ctx.createOscillator(); o.type = type; o.frequency.value = f * pitch;
+      const g = ctx.createGain(); env(g.gain, at, a, 0.004, d);
+      o.connect(g); g.connect(out); o.start(at); o.stop(at + d + 0.02);
+      end = Math.max(end, at + d + 0.05);
+    };
+    const squelch = (at, d, a = 0.25) => {
+      const s = ctx.createBufferSource(); s.buffer = this.noise;
+      const g = ctx.createGain(); env(g.gain, at, a, 0.003, d);
+      s.connect(g); g.connect(out); s.start(at, Math.random()); s.stop(at + d + 0.02);
+      end = Math.max(end, at + d + 0.05);
+    };
+    switch (kind) {
+      case 'select':
+        squelch(t, 0.05, 0.18);
+        beep(t + 0.04, 1250, 0.05); beep(t + 0.11, 1650, 0.06);
+        end = Math.max(end, this._voice(out, t + 0.16, 2, faction));
+        break;
+      case 'move':
+        squelch(t, 0.07);
+        end = Math.max(end, this._voice(out, t + 0.06, 3, faction));
+        beep(end - 0.02, 1500, 0.06, 0.25);
+        squelch(end + 0.06, 0.08, 0.2);
+        break;
+      case 'attack':
+        squelch(t, 0.06);
+        end = Math.max(end, this._voice(out, t + 0.05, 3, faction, 1.12));
+        beep(end - 0.02, 1100, 0.05); beep(end + 0.06, 1100, 0.05);
+        break;
+      case 'ability':
+        squelch(t, 0.05);
+        end = Math.max(end, this._voice(out, t + 0.05, 2, faction, 1.2));
+        beep(end, 1900, 0.05);
+        break;
+      case 'pinned':
+      case 'suppressed':
+        squelch(t, 0.12, 0.3);
+        end = Math.max(end, this._voice(out, t + 0.1, kind === 'pinned' ? 4 : 3, faction, 1.3));
+        break;
+      default: // error
+        beep(t, 320, 0.09, 0.3, 'sawtooth'); beep(t + 0.12, 240, 0.12, 0.3, 'sawtooth');
+    }
+    this.voices.push({ cat: 'ui', gain: 1, out, end });
+  }
+
+  /**
+   * "Voz" sintetizada curta: pulso glotal (dente-de-serra) com contorno de
+   * altura passando por 3 filtros de formantes que saltam entre vogais.
+   */
+  _voice(out, t, syll, faction, urgency = 1) {
+    const ctx = this.ctx;
+    const VOW = [[730, 1090, 2440], [530, 1840, 2480], [300, 2200, 2950], [570, 840, 2410], [440, 1020, 2240], [660, 1720, 2410]];
+    const f0 = (faction === 0 ? 128 : 112) * urgency;
+    const src = ctx.createOscillator(); src.type = 'sawtooth';
+    const vg = ctx.createGain(); vg.gain.value = 0;
+    src.connect(vg);
+    const fs = [0, 1, 2].map((k) => {
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = k === 0 ? 6 : 9;
+      const g = ctx.createGain(); g.gain.value = [1.0, 0.55, 0.3][k];
+      vg.connect(f); f.connect(g); g.connect(out);
+      return f;
+    });
+    const sd = 0.085 / Math.sqrt(urgency);
+    let tt = t;
+    for (let s = 0; s < syll; s++) {
+      const v = VOW[(Math.random() * VOW.length) | 0];
+      for (let k = 0; k < 3; k++) fs[k].frequency.setTargetAtTime(v[k] * (faction === 0 ? 1 : 0.94), tt, 0.012);
+      src.frequency.setTargetAtTime(f0 * (1 + (s === 0 ? 0.12 : -0.05 * s) + (Math.random() - 0.5) * 0.08), tt, 0.02);
+      vg.gain.setTargetAtTime(0.9, tt, 0.008);
+      vg.gain.setTargetAtTime(0.12, tt + sd * 0.8, 0.012);
+      tt += sd + 0.015;
+    }
+    vg.gain.setTargetAtTime(0, tt, 0.015);
+    src.frequency.setValueAtTime(f0, t);
+    src.start(t); src.stop(tt + 0.1);
+    return tt + 0.05;
+  }
+}

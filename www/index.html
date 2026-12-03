@@ -36,8 +36,29 @@
       </button>
     </div>
 
+    <div id="topright">
+      <button id="btn-faction" class="tbtn" type="button">Comando: <b>Aliados</b></button>
+      <button id="btn-reinf" class="tbtn" type="button">Reforços AT</button>
+      <button id="btn-reset" class="tbtn" type="button">Reiniciar</button>
+      <button id="btn-sound" class="tbtn icon" type="button" aria-label="Som" aria-pressed="true">
+        <svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M16 9l6 6M22 9l-6 6"/></svg>
+      </button>
+    </div>
+
+    <div id="squadbar"></div>
+
+    <div id="actions">
+      <button id="btn-ability" type="button" hidden aria-label="Lançar granada">
+        <svg viewBox="0 0 24 24"><ellipse cx="12" cy="14" rx="6" ry="7"/><path d="M10 7h4M12 7V4l4-2M7 14h10M12 7v14"/></svg>
+        <span>Granada</span>
+      </button>
+      <button id="btn-clear" type="button" hidden aria-label="Limpar seleção">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
     <canvas id="minimap"></canvas>
-    <div id="hint" class="chip">1 dedo: prévia de movimento e cobertura · 2 dedos: arrastar e pinça (zoom)</div>
+    <div id="hint" class="chip">Toque num soldado: selecionar · Arraste 1 dedo: caixa de seleção · Toque no chão: mover para cobertura · Toque no inimigo: atacar · 2 dedos: câmera</div>
   </div>
 
   <div id="loading">

@@ -1,23 +1,32 @@
 /*
- * ui.js — entrada 100% touch e HUD.
+ * ui.js — entrada 100% touch e sobreposições de interface no canvas.
  *
  * Gestos (Pointer Events, sem depender de mouse/teclado):
- *  • 1 dedo (tocar/arrastar)  → prévia de ordem de mover com pontos de cobertura
- *                               (verde = pesada, amarelo = leve, vermelho = aberto);
- *                               ao soltar, indicador animado no destino.
- *                               Arrastar até a borda da tela rola a câmera.
- *  • 2 dedos                  → arrastar a câmera + pinça para zoom (ancorado nos dedos).
- *  • Botões laterais          → zoom +/− (segure para zoom contínuo), modo "mão"
- *                               (1 dedo passa a arrastar a câmera) e centralizar.
- *  • Minimapa                 → tocar/arrastar move a câmera.
+ *  • Tocar num soldado aliado            → seleciona o esquadrão.
+ *  • Arrastar 1 dedo a partir de um aliado
+ *    (ou sem nada selecionado)           → caixa de seleção (borda + preenchimento).
+ *  • Com esquadrão selecionado, tocar/arrastar no chão
+ *                                        → prévia: pontos de cobertura (verde/amarelo/
+ *                                          vermelho) + posições de cada soldado; ao
+ *                                          soltar, ordem de mover para a cobertura.
+ *  • Soltar sobre um inimigo             → ordem de ataque (marcador vermelho).
+ *  • Segurar parado sem seleção          → inspeção dos pontos de cobertura.
+ *  • Botão de habilidade (Granada)       → próximo toque escolhe o alvo.
+ *  • 2 dedos                             → arrastar câmera + pinça (zoom ancorado).
+ *  • Botões laterais                     → zoom +/−, modo "mão", centralizar.
  * Mouse (testes no PC): roda = zoom, botão direito/meio = arrastar.
  */
 import { COVER } from './map/cover.js';
 import { clamp, easeOutCubic, makeCanvas, TAU } from './engine.js';
+import { SquadHud } from './ui/hud.js';
 
 const COVER_COLORS = ['#e8483a', '#f4c430', '#3fd46a']; // aberto, leve, pesada
 const COVER_LABELS = ['CAMPO ABERTO', 'COBERTURA LEVE', 'COBERTURA PESADA'];
+const ATTACK_COLOR = '#ff3355';
+const ABILITY_COLOR = '#ffb020';
 const DRAG_THRESHOLD = 10;
+const HOLD_INSPECT = 0.28;
+const TOUCH_R = 26;  // raio de toque em px (alvo ≥ 48 dp)
 const EDGE = 42;
 const QUALITY_NAMES = ['Baixa', 'Média', 'Alta'];
 
@@ -50,22 +59,39 @@ export class UI {
     this.map = map;
     this.cam = engine.camera;
     this.canvas = engine.canvas;
+    this.units = null;
+    this.audio = null;
     this.pointers = new Map();
-    this.mode = 'idle'; // idle | command | pan | pinch | blocked
+    this.mode = 'idle'; // idle | pending | command | box | inspect | ability | pan | pinch | blocked
     this.panMode = false;
+    this.abilityArmed = null; // esquadrão que vai lançar granada no próximo toque
     this.time = 0;
-    this.preview = { active: false, sx: 0, sy: 0, fx: 0, fy: 0, wx: 0, wy: 0, v: 0, ok: true, t: 0, alpha: 0, mouse: false };
+    this.preview = { active: false, sx: 0, sy: 0, fx: 0, fy: 0, wx: 0, wy: 0, v: 0, ok: true, t: 0, alpha: 0, mouse: false, orders: false, enemy: null, ability: false };
+    this.box = { active: false, wx0: 0, wy0: 0, x0: 0, y0: 0, x1: 0, y1: 0, alpha: 0 };
+    this.ghosts = { list: null, x: 1e9, y: 1e9, t: 0 };
     this._res = { x: 0, y: 0, v: 0, ok: true };
-    this.indicators = Array.from({ length: 8 }, () => ({ alive: false, wx: 0, wy: 0, t: 0, v: 0, ok: true }));
+    this.indicators = Array.from({ length: 10 }, () => ({ alive: false, kind: 'move', wx: 0, wy: 0, t: 0, v: 0, ok: true, sq: null }));
     this.vel = { x: 0, y: 0, t: 0 };
     this.pinch = null;
     this.zoomHold = 0;
     this.zoomHoldDelay = 0;
     this.fpsTimer = 0;
+    this.mmTimer = 0;
     this.mm = null;
     this._buildSprites();
     this._bindCanvas();
     this._bindHud();
+  }
+
+  /** Liga o sistema de unidades e o áudio (após o carregamento). */
+  attach(units, audio) {
+    this.units = units;
+    this.audio = audio;
+    this.hud = new SquadHud(this, units, audio);
+    this.e.bus.on('unit:select', (list) => {
+      this.hud.dirty();
+      if (list.length) document.getElementById('hint')?.classList.add('hide'); // já aprendeu a selecionar
+    });
   }
 
   // ------------------------------------------------------------ sprites
@@ -105,6 +131,29 @@ export class UI {
       g.beginPath(); g.moveTo(3.5, 7.5); g.lineTo(12, 14.5); g.lineTo(20.5, 7.5);
       g.lineWidth = 0.8; g.strokeStyle = 'rgba(255,255,255,0.6)'; g.stroke();
     }));
+    // mira de ataque (vermelho/rosa, forma própria) e marcador de granada (âmbar)
+    const reticle = (col) => sprite(64, 64, (g) => {
+      const gl = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gl.addColorStop(0, rgba(col, 0.35)); gl.addColorStop(0.6, rgba(col, 0.1)); gl.addColorStop(1, rgba(col, 0));
+      g.fillStyle = gl; g.fillRect(0, 0, 64, 64);
+      g.lineCap = 'round';
+      for (const [w, c] of [[5, 'rgba(0,0,0,0.65)'], [2.6, col]]) {
+        g.lineWidth = w; g.strokeStyle = c;
+        g.beginPath(); g.arc(32, 32, 17, 0.35, Math.PI / 2 - 0.35); g.stroke();
+        g.beginPath(); g.arc(32, 32, 17, Math.PI / 2 + 0.35, Math.PI - 0.35); g.stroke();
+        g.beginPath(); g.arc(32, 32, 17, Math.PI + 0.35, 1.5 * Math.PI - 0.35); g.stroke();
+        g.beginPath(); g.arc(32, 32, 17, 1.5 * Math.PI + 0.35, TAU - 0.35); g.stroke();
+        g.beginPath(); g.moveTo(32, 8); g.lineTo(32, 20); g.moveTo(32, 44); g.lineTo(32, 56); g.moveTo(8, 32); g.lineTo(20, 32); g.moveTo(44, 32); g.lineTo(56, 32); g.stroke();
+      }
+      g.beginPath(); g.arc(32, 32, 3.2, 0, TAU); g.fillStyle = col; g.fill();
+    });
+    this.attackSpr = reticle(ATTACK_COLOR);
+    this.abilitySpr = reticle(ABILITY_COLOR);
+    this.attackChev = sprite(24, 24, (g) => {
+      g.beginPath(); g.moveTo(12, 2); g.lineTo(22, 20); g.lineTo(12, 15); g.lineTo(2, 20); g.closePath();
+      g.lineJoin = 'round'; g.lineWidth = 2.4; g.strokeStyle = 'rgba(0,0,0,0.7)'; g.stroke();
+      g.fillStyle = ATTACK_COLOR; g.fill();
+    });
     this.ringSpr = sprite(64, 64, (g) => {
       const gl = g.createRadialGradient(32, 32, 20, 32, 32, 32);
       gl.addColorStop(0, 'rgba(230,215,170,0)'); gl.addColorStop(0.7, 'rgba(230,215,170,0.55)'); gl.addColorStop(1, 'rgba(230,215,170,0)');
@@ -143,8 +192,18 @@ export class UI {
       g.fillStyle = col; g.fill();
       g.fillStyle = '#1a1a14'; g.fillRect(x - 0.9, y - 3, 1.8, 5); g.fillRect(x - 0.9, y + 3, 1.8, 1.6);
     };
+    const cross = (g, x, y, col) => {
+      g.strokeStyle = col; g.lineWidth = 2; g.lineCap = 'round';
+      g.beginPath(); g.arc(x, y, 5.5, 0, TAU); g.moveTo(x, y - 8); g.lineTo(x, y + 8); g.moveTo(x - 8, y); g.lineTo(x + 8, y); g.stroke();
+    };
+    const nade = (g, x, y, col) => {
+      g.beginPath(); g.ellipse(x, y + 1, 5, 6, 0, 0, TAU); g.fillStyle = col; g.fill();
+      g.fillStyle = '#1a1a14'; g.fillRect(x - 2, y - 7, 4, 3);
+    };
     this.labelSpr = [label(COVER_LABELS[0], COVER_COLORS[0], warn), label(COVER_LABELS[1], COVER_COLORS[1], shield(false)), label(COVER_LABELS[2], COVER_COLORS[2], shield(true))];
     this.labelBad = label('POSIÇÃO INVÁLIDA', COVER_COLORS[0], warn);
+    this.labelAttack = label('ATACAR', ATTACK_COLOR, cross);
+    this.labelAbility = label('LANÇAR GRANADA', ABILITY_COLOR, nade);
   }
 
   // ------------------------------------------------------------ entrada
@@ -161,11 +220,20 @@ export class UI {
     }, { passive: false });
   }
 
+  /** Esquadrão sob o dedo (raio fixo em px de tela → alvo de toque grande). */
+  _squadAt(sx, sy, faction) {
+    if (!this.units) return null;
+    const w = this.cam.screenToWorld(sx, sy);
+    return this.units.squadAt(w.x, w.y, TOUCH_R / this.cam.zoom, faction);
+  }
+
+  get _hasSel() { return !!this.units && this.units.selected.length > 0; }
+
   _down(e) {
     e.preventDefault();
     try { this.canvas.setPointerCapture(e.pointerId); } catch { /* ignora */ }
     if (e.pointerType === 'touch') this._tryFullscreen();
-    const p = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY, lt: e.timeStamp };
+    const p = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, lx: e.clientX, ly: e.clientY, lt: e.timeStamp, t0: e.timeStamp };
     this.pointers.set(e.pointerId, p);
     const n = this.pointers.size;
     const cam = this.cam;
@@ -174,13 +242,24 @@ export class UI {
       this.vel.x = this.vel.y = 0;
       if (e.pointerType === 'mouse' && e.button !== 0) { this.mode = 'pan'; cam.held = true; return; }
       if (this.panMode) { this.mode = 'pan'; cam.held = true; return; }
-      this.mode = 'command';
       this.cmdId = e.pointerId;
+      this.downOwn = this.units ? this._squadAt(e.clientX, e.clientY, this.units.player) : null;
+      this.holdT = 0;
       const pv = this.preview;
-      pv.active = true; pv.sx = e.clientX; pv.sy = e.clientY; pv.t = 0; pv.mouse = e.pointerType === 'mouse';
-      this._updatePreview(0);
+      pv.sx = e.clientX; pv.sy = e.clientY; pv.mouse = e.pointerType === 'mouse';
+      if (this.abilityArmed) {
+        this.mode = 'ability';
+        this._startPreview(true, true);
+      } else if (this._hasSel && !this.downOwn) {
+        this.mode = 'command';           // prévia imediata: pontos de cobertura + posições
+        this._startPreview(true, false);
+      } else {
+        this.mode = 'pending';           // decide no arrasto (caixa) ou ao soltar (toque)
+      }
     } else if (n === 2) {
-      this.preview.active = false; // segundo dedo cancela a ordem
+      // segundo dedo cancela ordem/caixa e passa para câmera
+      this.preview.active = false;
+      this.box.active = false;
       const [a, b] = [...this.pointers.values()];
       const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
       const w = cam.screenToWorld(mx, my);
@@ -193,6 +272,13 @@ export class UI {
     }
   }
 
+  _startPreview(orders, ability) {
+    const pv = this.preview;
+    pv.active = true; pv.t = 0; pv.orders = orders; pv.ability = ability; pv.enemy = null;
+    this.ghosts.list = null; this.ghosts.x = 1e9;
+    this._updatePreview(0);
+  }
+
   _move(e) {
     const p = this.pointers.get(e.pointerId);
     if (!p) return;
@@ -202,8 +288,16 @@ export class UI {
     const dt = Math.max(1, e.timeStamp - p.lt) / 1000;
     p.lt = e.timeStamp;
     const cam = this.cam;
-    if (this.mode === 'command' && e.pointerId === this.cmdId) {
+    if (e.pointerId === this.cmdId && (this.mode === 'command' || this.mode === 'inspect' || this.mode === 'ability')) {
       this.preview.sx = p.x; this.preview.sy = p.y;
+    } else if (e.pointerId === this.cmdId && this.mode === 'pending') {
+      if (Math.hypot(p.x - p.x0, p.y - p.y0) > DRAG_THRESHOLD) {
+        this.mode = 'box';
+        const b = this.box, w = cam.screenToWorld(p.x0, p.y0);
+        b.active = true; b.wx0 = w.x; b.wy0 = w.y; b.x0 = p.x0; b.y0 = p.y0; b.x1 = p.x; b.y1 = p.y;
+      }
+    } else if (e.pointerId === this.cmdId && this.mode === 'box') {
+      this.box.x1 = p.x; this.box.y1 = p.y;
     } else if (this.mode === 'pan') {
       const dx = p.x - p.lx, dy = p.y - p.ly;
       cam.panBy(dx, dy);
@@ -224,12 +318,19 @@ export class UI {
   }
 
   _up(e, cancel) {
-    if (!this.pointers.has(e.pointerId)) return;
+    const p = this.pointers.get(e.pointerId);
+    if (!p) return;
     this.pointers.delete(e.pointerId);
     const cam = this.cam;
-    if (this.mode === 'command' && e.pointerId === this.cmdId) {
-      if (!cancel && this.preview.active) { this._updatePreview(0); this._issueOrder(); }
+    if (e.pointerId === this.cmdId && this.mode !== 'pan' && this.mode !== 'pinch' && this.mode !== 'blocked') {
+      if (!cancel) {
+        if (this.mode === 'command' && this.preview.active) { this._updatePreview(0); this._issueOrder(); }
+        else if (this.mode === 'ability' && this.preview.active) { this._updatePreview(0); this._issueAbility(); }
+        else if (this.mode === 'box') this._finishBox();
+        else if (this.mode === 'pending') this._tap(p.x, p.y);
+      }
       this.preview.active = false;
+      this.box.active = false;
       this.mode = 'idle';
     } else if (this.mode === 'pan') {
       cam.held = false;
@@ -241,6 +342,33 @@ export class UI {
       this.mode = this.pointers.size ? 'blocked' : 'idle';
     }
     if (this.pointers.size === 0) this.mode = 'idle';
+  }
+
+  /** Toque simples sem arrasto (sem prévia ativa): seleciona aliado ou limpa a seleção. */
+  _tap(sx, sy) {
+    if (!this.units) return;
+    const own = this._squadAt(sx, sy, this.units.player);
+    if (own) {
+      this.units.select([own]);
+      this.audio?.radio('select', own.cx, own.cy, own.faction);
+      this._vibrate(10);
+    } else if (this._hasSel) {
+      this.units.select([]);
+    }
+  }
+
+  _finishBox() {
+    const b = this.box, cam = this.cam;
+    const a = cam.screenToWorld(Math.min(b.x0, b.x1), Math.min(b.y0, b.y1));
+    const x0 = a.x, y0 = a.y;
+    const c = cam.screenToWorld(Math.max(b.x0, b.x1), Math.max(b.y0, b.y1));
+    const list = this.units ? this.units.squadsInRect(x0, y0, c.x, c.y, this.units.player) : [];
+    if (!this.units) return;
+    this.units.select(list);
+    if (list.length) {
+      this.audio?.radio('select', list[0].cx, list[0].cy, list[0].faction);
+      this._vibrate(12);
+    }
   }
 
   _trackVel(vx, vy, t) {
@@ -261,12 +389,55 @@ export class UI {
     }
   }
 
+  _vibrate(p) { try { navigator.vibrate?.(p); } catch { /* sem vibração */ } }
+
+  _indicator(kind, wx, wy, v, ok, sq = null) {
+    let ind = this.indicators.find((i) => !i.alive);
+    if (!ind) ind = this.indicators.reduce((a, b) => (a.t > b.t ? a : b));
+    ind.alive = true; ind.kind = kind; ind.t = 0; ind.wx = wx; ind.wy = wy; ind.v = v; ind.ok = ok; ind.sq = sq;
+  }
+
   _issueOrder() {
-    const p = this.preview;
-    const ind = this.indicators.find((i) => !i.alive) || this.indicators[0];
-    ind.alive = true; ind.t = 0; ind.wx = p.wx; ind.wy = p.wy; ind.v = p.v; ind.ok = p.ok;
-    if (p.ok) this.e.bus.emit('command:move', { x: p.wx, y: p.wy, cover: p.v });
-    try { navigator.vibrate?.(p.ok ? 12 : [18, 40, 18]); } catch { /* sem vibração */ }
+    const p = this.preview, U = this.units;
+    if (!p.orders || !U || !U.selected.length) return;
+    const sel = U.selected;
+    if (p.enemy) {
+      U.orderAttack(sel, p.enemy);
+      this._indicator('attack', p.enemy.cx, p.enemy.cy, 0, true, p.enemy);
+      this.audio?.radio('attack', sel[0].cx, sel[0].cy, sel[0].faction);
+      this._vibrate([10, 30, 10]);
+      return;
+    }
+    this._indicator('move', p.wx, p.wy, p.v, p.ok);
+    if (p.ok) {
+      U.orderMove(sel, p.wx, p.wy);
+      this.audio?.radio('move', sel[0].cx, sel[0].cy, sel[0].faction);
+      this._vibrate(12);
+    } else {
+      this.audio?.radio('error', p.wx, p.wy, sel[0].faction);
+      this._vibrate([18, 40, 18]);
+    }
+  }
+
+  _issueAbility() {
+    const p = this.preview, sq = this.abilityArmed, U = this.units;
+    this.abilityArmed = null;
+    this.hud?.dirty();
+    if (!sq || !sq.alive || !U) return;
+    if (p.ok && U.orderAbility(sq, p.wx, p.wy)) {
+      this._indicator('ability', p.wx, p.wy, 0, true);
+      this.audio?.radio('ability', sq.cx, sq.cy, sq.faction);
+      this._vibrate([8, 20, 8]);
+    } else {
+      this._indicator('move', p.wx, p.wy, 0, false);
+      this.audio?.radio('error', p.wx, p.wy, sq.faction);
+    }
+  }
+
+  /** Arma a granada do esquadrão (botão de habilidade); o próximo toque é o alvo. */
+  armAbility(sq) {
+    this.abilityArmed = this.abilityArmed === sq ? null : sq;
+    this.hud?.dirty();
   }
 
   _updatePreview(dt) {
@@ -275,7 +446,20 @@ export class UI {
     p.fx = w.x; p.fy = w.y;
     const r = this.map.cover.resolve(w.x, w.y, this._res);
     p.wx = r.x; p.wy = r.y; p.ok = r.ok; p.v = r.ok ? r.v : COVER.OPEN;
+    p.enemy = null;
+    if (this.units && p.orders && !p.ability) p.enemy = this._squadAt(p.sx, p.sy, 1 - this.units.player);
     p.t += dt;
+    // posições de cada soldado (recalculadas no máximo ~8x/s ou ao mover o dedo)
+    const g = this.ghosts;
+    g.t -= dt;
+    if (this.units && p.orders && !p.ability && !p.enemy && p.ok && (g.t <= 0 || Math.hypot(p.wx - g.x, p.wy - g.y) > 10)) {
+      if (Math.hypot(p.wx - g.x, p.wy - g.y) > 3) {
+        g.list = this.units.previewSlots(this.units.selected, p.wx, p.wy);
+        g.x = p.wx; g.y = p.wy;
+      }
+      g.t = 0.12;
+    }
+    if (p.enemy || !p.ok) { g.list = null; g.x = 1e9; }
   }
 
   // ---------------------------------------------------------------- HUD
@@ -317,16 +501,18 @@ export class UI {
     }
   }
 
-  setLoading(p) {
+  setLoading(p, text) {
     const bar = document.getElementById('loading-bar');
     if (bar) bar.style.width = Math.round(p * 100) + '%';
+    const sub = document.querySelector('#loading .sub');
+    if (sub && text) sub.textContent = text;
   }
 
   hideLoading() {
     const el = document.getElementById('loading');
     el.classList.add('done');
     setTimeout(() => el.remove(), 700);
-    setTimeout(() => document.getElementById('hint')?.classList.add('hide'), 8000);
+    setTimeout(() => document.getElementById('hint')?.classList.add('hide'), 10000);
   }
 
   onMapReady() {
@@ -338,6 +524,7 @@ export class UI {
     const base = makeCanvas(c.width, c.height);
     this.map.drawOverview(base.getContext('2d'), c.width, c.height);
     this.mm = { c, g: c.getContext('2d'), base, dpr, dirty: true, v: { x0: 0, y0: 0, x1: 0, y1: 0 } };
+    this.map.onDecal = () => { if (this.mm) this.mm.dirty = true; };
     const move = (e, smooth) => {
       const b = c.getBoundingClientRect();
       const wx = ((e.clientX - b.left) / b.width) * this.map.W, wy = ((e.clientY - b.top) / b.height) * this.map.H;
@@ -361,6 +548,14 @@ export class UI {
     g.drawImage(m.base, 0, 0);
     g.fillStyle = 'rgba(255,150,50,0.95)';
     for (const f of this.map.data.fires) { g.beginPath(); g.arc(f.x * sx, f.y * sy, 1.8 * m.dpr, 0, TAU); g.fill(); }
+    // soldiers: verde = controlados pelo jogador, vermelho = inimigos, claro = selecionados
+    if (this.units) {
+      const r = 1.6 * m.dpr;
+      for (const sq of this.units.squads) {
+        g.fillStyle = sq.selected ? '#eaffb0' : sq.faction === this.units.player ? '#7fd34e' : '#ff5a3c';
+        for (const s of sq.members) if (s.alive) g.fillRect(s.x * sx - r, s.y * sy - r, r * 2, r * 2);
+      }
+    }
     const v = this.cam.viewRect(0, m.v);
     const x0 = Math.max(0, v.x0 * sx), y0 = Math.max(0, v.y0 * sy), x1 = Math.min(W, v.x1 * sx), y1 = Math.min(H, v.y1 * sy);
     g.fillStyle = 'rgba(255,248,220,0.12)';
@@ -378,12 +573,24 @@ export class UI {
   // ------------------------------------------------------------- quadro
   update(dt) {
     this.time += dt;
-    const cam = this.cam, p = this.preview;
-    if (this.mode === 'command' && p.active && !p.mouse) {
+    const cam = this.cam, p = this.preview, b = this.box;
+    // segurar parado sem seleção → inspeção de cobertura
+    if (this.mode === 'pending' && this.pointers.has(this.cmdId) && (this.holdT += dt) > HOLD_INSPECT) {
+      this.mode = 'inspect';
+      this._startPreview(false, false);
+    }
+    // rolagem pela borda enquanto arrasta uma ordem ou a caixa de seleção
+    const edging = (this.mode === 'command' || this.mode === 'ability' || this.mode === 'box') && !p.mouse;
+    if (edging) {
+      const sx = this.mode === 'box' ? b.x1 : p.sx, sy = this.mode === 'box' ? b.y1 : p.sy;
       let ex = 0, ey = 0;
-      if (p.sx < EDGE) ex = -(1 - p.sx / EDGE); else if (p.sx > cam.viewW - EDGE) ex = 1 - (cam.viewW - p.sx) / EDGE;
-      if (p.sy < EDGE) ey = -(1 - p.sy / EDGE); else if (p.sy > cam.viewH - EDGE) ey = 1 - (cam.viewH - p.sy) / EDGE;
+      if (sx < EDGE) ex = -(1 - sx / EDGE); else if (sx > cam.viewW - EDGE) ex = 1 - (cam.viewW - sx) / EDGE;
+      if (sy < EDGE) ey = -(1 - sy / EDGE); else if (sy > cam.viewH - EDGE) ey = 1 - (cam.viewH - sy) / EDGE;
       if (ex || ey) cam.panBy(-ex * 640 * dt, -ey * 640 * dt);
+    }
+    if (b.active) { // a origem da caixa acompanha o mundo quando a câmera rola
+      const s = cam.worldToScreen(b.wx0, b.wy0);
+      b.x0 = s.x; b.y0 = s.y;
     }
     if (p.active) {
       this._updatePreview(dt);
@@ -391,35 +598,83 @@ export class UI {
     } else if (p.alpha > 0) {
       p.alpha = Math.max(0, p.alpha - dt * 4.5);
     }
-    for (const ind of this.indicators) if (ind.alive && (ind.t += dt) > 0.95) ind.alive = false;
+    b.alpha = b.active ? Math.min(1, b.alpha + dt * 10) : Math.max(0, b.alpha - dt * 6);
+    for (const ind of this.indicators) if (ind.alive && (ind.t += dt) > (ind.kind === 'attack' ? 1.2 : 0.95)) ind.alive = false;
     if (this.zoomHold) {
       this.zoomHoldDelay -= dt;
       if (this.zoomHoldDelay <= 0) cam.zoomTo(cam.tz * Math.exp(this.zoomHold * 1.8 * dt));
     }
-    if (this.mm && (cam.moved || this.mm.dirty)) { this._drawMinimap(); this.mm.dirty = false; }
+    this.mmTimer -= dt;
+    if (this.mm && (cam.moved || this.mm.dirty || this.mmTimer <= 0)) { this._drawMinimap(); this.mm.dirty = false; this.mmTimer = 0.2; }
     if ((this.fpsTimer -= dt) <= 0) { this.fpsTimer = 0.5; this._updateFps(); }
+    this.hud?.update(dt);
   }
 
   render(ctx) {
     const ps = this.e.pixelScale;
+    const p = this.preview;
     ctx.setTransform(ps, 0, 0, ps, 0, 0);
-    if (this.preview.alpha > 0.01) this._renderPreview(ctx);
+    if (p.alpha > 0.01) this._renderPreview(ctx);
+    // posições de cada soldado por cima dos pontos de cobertura
+    if (p.alpha > 0.01 && this.units && this.ghosts.list && p.orders) {
+      this.units.view.renderGhosts(ctx, this.ghosts.list, p.alpha, this.time);
+      ctx.setTransform(ps, 0, 0, ps, 0, 0);
+    }
     this._renderIndicators(ctx, ps);
+    if (this.box.alpha > 0.01) this._renderBox(ctx);
     ctx.globalAlpha = 1;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
 
+  _renderBox(ctx) {
+    const b = this.box;
+    const x = Math.min(b.x0, b.x1), y = Math.min(b.y0, b.y1), w = Math.abs(b.x1 - b.x0), h = Math.abs(b.y1 - b.y0);
+    ctx.globalAlpha = b.alpha;
+    ctx.fillStyle = 'rgba(170,230,120,0.16)';
+    ctx.fillRect(x, y, w, h);
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+    ctx.strokeRect(x + 0.5, y + 0.5, w, h);
+    ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(200,255,150,0.95)';
+    ctx.strokeRect(x + 0.5, y + 0.5, w, h);
+    // cantos reforçados
+    const L = Math.min(14, w / 3, h / 3);
+    ctx.lineWidth = 3; ctx.strokeStyle = '#d8ff9a';
+    ctx.beginPath();
+    for (const [cx, cy, dx, dy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]]) {
+      ctx.moveTo(cx, cy + dy * L); ctx.lineTo(cx, cy); ctx.lineTo(cx + dx * L, cy);
+    }
+    ctx.stroke();
+  }
+
   _renderPreview(ctx) {
     const p = this.preview, cam = this.cam, cov = this.map.cover, cs = cov.cell, z = cam.zoom;
+    const hw = cam.viewW * 0.5, hh = cam.viewH * 0.5;
+    const ox = cam.x + cam.ox, oy = cam.y + cam.oy;
+
+    if (p.ability) {                               // alvo da granada
+      const tx = (p.wx - ox) * z + hw, ty = (p.wy - oy) * z + hh, s = 54 * (1 + 0.06 * Math.sin(this.time * 9));
+      ctx.globalAlpha = p.alpha;
+      ctx.drawImage(p.ok ? this.abilitySpr : this.invalidSpr, tx - s / 2, ty - s / 2, s, s);
+      this._label(ctx, p.ok ? this.labelAbility : this.labelBad, p);
+      return;
+    }
+    if (p.enemy) {                                 // soltar aqui = atacar
+      const e = p.enemy, tx = (e.cx - ox) * z + hw, ty = (e.cy - oy) * z + hh, s = 64 * (1 + 0.08 * Math.sin(this.time * 10));
+      ctx.globalAlpha = p.alpha;
+      ctx.drawImage(this.attackSpr, tx - s / 2, ty - s / 2, s, s);
+      this._label(ctx, this.labelAttack, p);
+      return;
+    }
+
     const R = Math.max(120, 100 / z);           // raio em unidades do mundo (≥100 px na tela)
     const stride = z < 0.6 ? 2 : 1;             // menos pontos com zoom afastado
     const reveal = (p.t / 0.28) * R;            // onda que revela os pontos a partir do dedo
     const ds = clamp(3.5 + 3.5 * z, 5, 9);      // diâmetro do ponto em px
     const sw = ds * 2.8;
-    const hw = cam.viewW * 0.5, hh = cam.viewH * 0.5;
     const i0 = Math.max(0, Math.floor((p.fx - R) / cs)), i1 = Math.min(cov.cols - 1, Math.floor((p.fx + R) / cs));
     const j0 = Math.max(0, Math.floor((p.fy - R) / cs)), j1 = Math.min(cov.rows - 1, Math.floor((p.fy + R) / cs));
     const R2 = R * R, data = cov.data, cols = cov.cols;
+    const dim = this.ghosts.list ? 0.75 : 1;
     for (let j = j0; j <= j1; j++) {
       if (j % stride) continue;
       const wy = (j + 0.5) * cs, dy = wy - p.fy;
@@ -431,12 +686,12 @@ export class UI {
         if (d2 > R2 || d2 > reveal * reveal) continue;
         const f = 1 - d2 / R2;
         const sz = sw * (0.7 + 0.3 * f);
-        ctx.globalAlpha = p.alpha * (0.22 + 0.78 * f);
-        ctx.drawImage(this.dotSpr[v], (wx - cam.x) * z + hw - sz * 0.5, (wy - cam.y) * z + hh - sz * 0.5, sz, sz);
+        ctx.globalAlpha = p.alpha * (0.22 + 0.78 * f) * dim;
+        ctx.drawImage(this.dotSpr[v], (wx - ox) * z + hw - sz * 0.5, (wy - oy) * z + hh - sz * 0.5, sz, sz);
       }
     }
     // alvo no destino (já encaixado fora de obstáculos)
-    const tx = (p.wx - cam.x) * z + hw, ty = (p.wy - cam.y) * z + hh;
+    const tx = (p.wx - ox) * z + hw, ty = (p.wy - oy) * z + hh;
     ctx.globalAlpha = p.alpha;
     if (p.ok) {
       const s = 46 * (1 + 0.07 * Math.sin(this.time * 8));
@@ -444,9 +699,12 @@ export class UI {
     } else {
       ctx.drawImage(this.invalidSpr, tx - 14, ty - 14, 28, 28);
     }
-    // rótulo acima do dedo (o polegar cobre o ponto tocado)
-    const lab = p.ok ? this.labelSpr[p.v] : this.labelBad;
-    const lw = lab.width / 2, lh = lab.height / 2;
+    this._label(ctx, p.ok ? this.labelSpr[p.v] : this.labelBad, p);
+  }
+
+  /** Rótulo acima do dedo (o polegar cobre o ponto tocado). */
+  _label(ctx, lab, p) {
+    const cam = this.cam, lw = lab.width / 2, lh = lab.height / 2;
     let ly = p.sy - (p.mouse ? 40 : 74) - lh;
     if (ly < 6) ly = p.sy + (p.mouse ? 26 : 44);
     const lx = clamp(p.sx - lw / 2, 6, cam.viewW - lw - 6);
@@ -455,14 +713,38 @@ export class UI {
 
   _renderIndicators(ctx, ps) {
     const cam = this.cam, z = cam.zoom, hw = cam.viewW * 0.5, hh = cam.viewH * 0.5;
+    const ox = cam.x + cam.ox, oy = cam.y + cam.oy;
     for (const ind of this.indicators) {
       if (!ind.alive) continue;
-      const sx = (ind.wx - cam.x) * z + hw, sy = (ind.wy - cam.y) * z + hh, t = ind.t;
+      if (ind.sq && ind.sq.alive) { ind.wx = ind.sq.cx; ind.wy = ind.sq.cy; }
+      const sx = (ind.wx - ox) * z + hw, sy = (ind.wy - oy) * z + hh, t = ind.t;
       if (!ind.ok) {
         const shake = Math.sin(t * 60) * 3 * Math.max(0, 1 - t * 3);
         ctx.setTransform(ps, 0, 0, ps, 0, 0);
         ctx.globalAlpha = Math.max(0, 1 - t / 0.9);
         ctx.drawImage(this.invalidSpr, sx - 14 + shake, sy - 14, 28, 28);
+        continue;
+      }
+      if (ind.kind === 'attack' || ind.kind === 'ability') {
+        // mira que se fecha sobre o alvo e pisca
+        const k = easeOutCubic(Math.min(1, t / 0.3)), dur = ind.kind === 'attack' ? 1.2 : 0.95;
+        const alpha = t < dur * 0.55 ? 1 : Math.max(0, 1 - (t - dur * 0.55) / (dur * 0.45));
+        const s = 110 - 54 * k;
+        ctx.setTransform(ps, 0, 0, ps, 0, 0);
+        ctx.globalAlpha = alpha * (0.75 + 0.25 * Math.sin(t * 30));
+        const spr = ind.kind === 'attack' ? this.attackSpr : this.abilitySpr;
+        const rot = (1 - k) * 1.2, c = Math.cos(rot) * ps, sn = Math.sin(rot) * ps;
+        ctx.setTransform(c, sn, -sn, c, sx * ps, sy * ps);
+        ctx.drawImage(spr, -s / 2, -s / 2, s, s);
+        if (ind.kind === 'attack') {
+          const r = 44 - 20 * k;
+          for (let q = 0; q < 3; q++) {
+            const a = (q * TAU) / 3 - Math.PI / 2 + t * 2, cc = Math.cos(a), ss = Math.sin(a);
+            const th = a - Math.PI / 2, ct = Math.cos(th) * ps, st = Math.sin(th) * ps;
+            ctx.setTransform(ct, st, -st, ct, (sx + cc * r) * ps, (sy + ss * r) * ps);
+            ctx.drawImage(this.attackChev, -9, -9, 18, 18);
+          }
+        }
         continue;
       }
       const k = easeOutCubic(Math.min(1, t / 0.35));

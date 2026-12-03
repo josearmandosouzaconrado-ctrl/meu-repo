@@ -1,0 +1,158 @@
+/*
+ * ui/hud.js — HUD em DOM dos esquadrões (fora do canvas, atualizado a 10 Hz):
+ *  • barra de cartões dos esquadrões do jogador (toque = selecionar,
+ *    toque duplo = centralizar a câmera), com saúde e estado;
+ *  • painel de ações: Granada (com recarga) e limpar seleção;
+ *  • canto superior direito: trocar facção controlada, reforços AT,
+ *    reiniciar a cena de teste e ligar/desligar o som.
+ * Todos os botões têm ≥ 48 px e dão retorno visual + sonoro + vibração.
+ */
+import { makeEmblem } from '../units/sprites.js';
+import { STATUS, FACTION_NAMES } from '../units/types.js';
+import { MG_SETUP } from '../units/types.js';
+
+const $ = (id) => document.getElementById(id);
+
+export class SquadHud {
+  constructor(ui, units, audio) {
+    this.ui = ui;
+    this.units = units;
+    this.audio = audio;
+    this.bar = $('squadbar');
+    this.abilityBtn = $('btn-ability');
+    this.clearBtn = $('btn-clear');
+    this.cards = new Map();
+    this.sig = '';
+    this.t = 0;
+    this._dirty = true;
+    this.emblems = new Map();
+    this._bind();
+  }
+
+  dirty() { this._dirty = true; }
+
+  _bind() {
+    const tap = (el, fn) => el.addEventListener('click', (e) => { e.preventDefault(); fn(); try { navigator.vibrate?.(8); } catch { /* */ } });
+    tap(this.abilityBtn, () => {
+      const sq = this._abilitySquad();
+      if (!sq) return;
+      if (sq.abilityCd > 0 || sq.status === STATUS.PINNED) { this.audio?.radio('error', sq.cx, sq.cy, sq.faction); return; }
+      this.ui.armAbility(sq);
+      this.audio?.radio('select', sq.cx, sq.cy, sq.faction);
+    });
+    tap(this.clearBtn, () => { this.units.select([]); this.ui.abilityArmed = null; });
+    const fbtn = $('btn-faction');
+    tap(fbtn, () => {
+      this.units.setPlayer(1 - this.units.player);
+      this.ui.abilityArmed = null;
+      fbtn.querySelector('b').textContent = FACTION_NAMES[this.units.player];
+      fbtn.classList.toggle('axis', this.units.player === 1);
+      this.sig = '';
+      this._dirty = true;
+      this.audio?.radio('select', this.ui.cam.x, this.ui.cam.y, this.units.player);
+    });
+    const rbtn = $('btn-reinf');
+    tap(rbtn, () => {
+      if (rbtn.disabled) return;
+      this.units.spawnReinforcements();
+      rbtn.disabled = true;
+      this._dirty = true;
+      this.audio?.radio('move', this.ui.cam.x, this.ui.cam.y, this.units.player);
+    });
+    tap($('btn-reset'), () => {
+      this.units.spawnScene();
+      rbtn.disabled = false;
+      this.ui.abilityArmed = null;
+      this.sig = '';
+      this._dirty = true;
+    });
+    const sbtn = $('btn-sound');
+    tap(sbtn, () => {
+      const on = !this.audio.enabled;
+      this.audio.unlock();
+      this.audio.setEnabled(on);
+      sbtn.classList.toggle('off', !on);
+      sbtn.setAttribute('aria-pressed', String(on));
+    });
+  }
+
+  _emblem(sq) {
+    const k = sq.key;
+    if (!this.emblems.has(k)) this.emblems.set(k, makeEmblem(sq.def.icon, sq.faction, 64));
+    return this.emblems.get(k);
+  }
+
+  _abilitySquad() {
+    for (const sq of this.units.selected) if (sq.ability && sq.alive) return sq;
+    return null;
+  }
+
+  _rebuild(list) {
+    this.bar.textContent = '';
+    this.cards.clear();
+    for (const sq of list) {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'card';
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 64;
+      cv.getContext('2d').drawImage(this._emblem(sq), 0, 0);
+      const info = document.createElement('div');
+      info.className = 'info';
+      info.innerHTML = '<div class="nm"></div><div class="hp"><i></i></div><div class="st"></div>';
+      info.querySelector('.nm').textContent = sq.name;
+      el.append(cv, info);
+      let last = 0;
+      el.addEventListener('click', (e) => {
+        e.preventDefault();
+        const now = performance.now();
+        if (now - last < 320) this.ui.cam.moveTo(sq.cx, sq.cy);
+        last = now;
+        this.units.select([sq]);
+        this.audio?.radio('select', sq.cx, sq.cy, sq.faction);
+        try { navigator.vibrate?.(8); } catch { /* */ }
+      });
+      this.bar.append(el);
+      this.cards.set(sq, { el, hp: info.querySelector('.hp i'), st: info.querySelector('.st') });
+    }
+  }
+
+  update(dt) {
+    if ((this.t -= dt) > 0 && !this._dirty) return;
+    this.t = 0.1;
+    this._dirty = false;
+    const U = this.units;
+    const list = U.squads.filter((s) => s.alive && s.faction === U.player);
+    const sig = list.map((s) => s.id).join(',');
+    if (sig !== this.sig) { this.sig = sig; this._rebuild(list); }
+    for (const [sq, c] of this.cards) {
+      let hp = 0;
+      for (const m of sq.members) hp += m.alive ? m.hp : 0;
+      c.hp.style.width = Math.round((hp / (sq.members.length * 100)) * 100) + '%';
+      c.el.classList.toggle('sel', sq.selected);
+      c.el.classList.toggle('supp', sq.status === STATUS.SUPPRESSED);
+      c.el.classList.toggle('pin', sq.status === STATUS.PINNED);
+      let st = `${sq.aliveCount}/${sq.members.length}`;
+      if (sq.status === STATUS.PINNED) st = 'IMOBILIZADO';
+      else if (sq.status === STATUS.SUPPRESSED) st = 'SUPRIMIDO';
+      else if (sq.mg && sq.mg.state === 'setup') st = `Montando ${Math.round((sq.mg.t / MG_SETUP) * 100)}%`;
+      else if (sq.mg && sq.mg.state === 'teardown') st = 'Desmontando';
+      else if (sq.mg && sq.mg.state === 'deployed') st = 'MG montada';
+      else if (sq.forced) st = 'Atacando';
+      if (c.st.textContent !== st) c.st.textContent = st;
+    }
+    // painel de ações
+    const asq = this._abilitySquad();
+    const ab = this.abilityBtn;
+    ab.hidden = !asq;
+    if (asq) {
+      const cd = asq.abilityCd / asq.ability.cooldown;
+      ab.style.setProperty('--cd', String(cd));
+      ab.classList.toggle('cooling', cd > 0);
+      ab.classList.toggle('on', this.ui.abilityArmed === asq);
+      ab.classList.toggle('blocked', asq.status === STATUS.PINNED);
+      ab.querySelector('span').textContent = cd > 0 ? `${Math.ceil(asq.abilityCd)}s` : asq.ability.short;
+    }
+    this.clearBtn.hidden = U.selected.length === 0;
+  }
+}
